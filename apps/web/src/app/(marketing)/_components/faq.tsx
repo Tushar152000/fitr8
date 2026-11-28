@@ -6,7 +6,8 @@ import { cn } from "@/lib/cn";
 import { CopyEmail } from "./copy-email";
 
 // Only the first answer is written in Figma; the rest describe what the app does today and need
-// product sign-off ("Is FITR8 free?" follows the free tier in docs/DESIGN.md).
+// product sign-off. 2026-11-28: "Is FITR8 free?" matches the real free plan (photo scans are
+// Premium, not 3 a day); added the coach and Apple Health questions.
 const FAQS = [
   {
     q: "What is FITR8?",
@@ -18,7 +19,15 @@ const FAQS = [
   },
   {
     q: "Can FITR8 help me improve my workouts?",
-    a: "Yes. FITR8 builds a weekly plan from your goal, experience and equipment, and uses your nutrition and training history to set a target for your next session.",
+    a: "Yes. FITR8 builds a weekly plan of gym, running, yoga or walks from your goal, experience and equipment, and every gym session sets the target for your next one. On the free plan you see your plan for the week and can do one full session each week; Premium unlocks every session.",
+  },
+  {
+    q: "What can the AI coach do?",
+    a: "The coach knows your goal, meals, workouts and progress. Ask what to eat, how your protein is going, or how to adjust your training, and it can draft a meal for you to review and log. It gives general guidance, not medical advice. The coach is part of FITR8 Premium.",
+  },
+  {
+    q: "Does FITR8 work with Apple Health?",
+    a: "Yes. On iPhone you can connect Apple Health, and on Android Health Connect, to see your steps, sleep, heart rate and recovery in FITR8. FITR8 only reads this data, never writes to it, and never uses it for advertising.",
   },
   {
     q: "Is FITR8 suitable for beginners?",
@@ -26,7 +35,7 @@ const FAQS = [
   },
   {
     q: "Is FITR8 free?",
-    a: "You can start for free. Typing meals and relogging usual meals are free, and the free plan currently includes 3 photo scans per day. Paid features may be offered separately when subscriptions are enabled.",
+    a: "Yes, you can start for free. Logging meals by typing, relogging your usual meals, water, streaks and your weekly workout preview (with one full session a week) are free. FITR8 Premium adds photo and barcode scanning, the AI coach and your full workout plan.",
   },
 ];
 
