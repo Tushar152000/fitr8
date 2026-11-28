@@ -5,6 +5,7 @@ import { FinalCta } from "./_components/final-cta";
 import { FromTheBlog } from "./_components/from-the-blog";
 import { Hero } from "./_components/hero";
 import { HowItWorks } from "./_components/how-it-works";
+import { Plans } from "./_components/plans";
 import { SiteFooter } from "./_components/site-footer";
 import { SiteHeader } from "./_components/site-header";
 import { Stats } from "./_components/stats";
@@ -30,6 +31,7 @@ export default function LandingPage() {
         <TargetCalculator />
         <Stats />
         <FromTheBlog />
+        <Plans />
         <Faq />
         <FinalCta />
       </main>

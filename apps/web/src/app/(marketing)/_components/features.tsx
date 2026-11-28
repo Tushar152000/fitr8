@@ -1,12 +1,25 @@
 "use client";
 
-import { Camera, Dumbbell, ScanBarcode, TrendingUp } from "lucide-react";
+import { Camera, Dumbbell, HeartPulse, MessageCircle, ScanBarcode, TrendingUp } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { CoachMock, HealthMock } from "./feature-mocks";
 import { PillWord, SectionHead } from "./section-head";
 
-const FEATURES = [
+type Feature = {
+  icon: typeof Camera;
+  title: string;
+  body: string;
+  note: string;
+} & (
+  | { src: string; width: number; height: number; art?: never }
+  | { art: () => React.ReactNode; src?: never }
+);
+
+// 2026-11-28: added the AI coach and Apple Health / Health Connect (HTML mockups, no screenshots
+// yet) and updated workouts to the weekly plan the app builds now.
+const FEATURES: readonly Feature[] = [
   {
     icon: Camera,
     title: "Snap it. FITR8 logs it.",
@@ -26,13 +39,27 @@ const FEATURES = [
     note: "Product details when available",
   },
   {
+    icon: MessageCircle,
+    title: "A coach that knows your day.",
+    body: "Ask what to eat, how your protein is going or how to start running. The AI coach knows your goal, meals and workouts, and can draft a meal for you to review and log.",
+    art: CoachMock,
+    note: "Drafts the meal for you",
+  },
+  {
     icon: Dumbbell,
-    title: "Know what to lift next.",
-    body: "FITR8 learns from your nutrition and training history to set a personalized target for your next workout.",
+    title: "Your week, planned for you.",
+    body: "A weekly plan of gym, running, yoga or walks, built from your goal, experience and equipment. Every gym session sets the target for the next one.",
     src: "/landing/feature-lift.png",
     width: 650,
     height: 520,
     note: "Next time: +2.5 kg",
+  },
+  {
+    icon: HeartPulse,
+    title: "Works with Apple Health.",
+    body: "Connect Apple Health or Health Connect to see your steps, sleep, heart rate and recovery next to your plan. FITR8 only reads, and never uses it for ads.",
+    art: HealthMock,
+    note: "Steps, sleep, recovery",
   },
   {
     icon: TrendingUp,
@@ -43,7 +70,7 @@ const FEATURES = [
     height: 520,
     note: "Weekly trend vs your plan",
   },
-] as const;
+];
 
 const AUTOPLAY_MS = 6000;
 
@@ -203,20 +230,33 @@ export function Features() {
               <NoteIcon className="size-[15px]" aria-hidden />
               {current.note}
             </span>
-            {FEATURES.map((f, i) => (
-              <Image
-                key={f.src}
-                src={f.src}
-                alt={i === active ? `FITR8 app: ${f.title}` : ""}
-                width={f.width}
-                height={f.height}
-                sizes="(min-width: 1024px) 600px, 100vw"
-                className={cn(
-                  "absolute inset-0 size-full object-contain object-bottom px-7 pt-7 transition-[opacity,transform] duration-[380ms] ease-out",
-                  i === active ? "opacity-100" : "translate-y-4 scale-[0.98] opacity-0",
-                )}
-              />
-            ))}
+            {FEATURES.map((f, i) => {
+              const fade = cn(
+                "absolute inset-0 transition-[opacity,transform] duration-[380ms] ease-out",
+                i === active
+                  ? "opacity-100"
+                  : "pointer-events-none translate-y-4 scale-[0.98] opacity-0",
+              );
+              if (f.art) {
+                const Art = f.art;
+                return (
+                  <div key={f.title} className={fade} aria-hidden={i !== active}>
+                    <Art />
+                  </div>
+                );
+              }
+              return (
+                <Image
+                  key={f.src}
+                  src={f.src}
+                  alt={i === active ? `FITR8 app: ${f.title}` : ""}
+                  width={f.width}
+                  height={f.height}
+                  sizes="(min-width: 1024px) 600px, 100vw"
+                  className={cn(fade, "size-full object-contain object-bottom px-7 pt-7")}
+                />
+              );
+            })}
           </div>
         </div>
       </div>

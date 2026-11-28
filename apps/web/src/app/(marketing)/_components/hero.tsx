@@ -19,7 +19,7 @@ export function Hero() {
             <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold tracking-[0.04em] text-fitr8 uppercase">
               Free
             </span>
-            Snap, say, type or scan your meals
+            Type meals, water &amp; streaks · Premium adds photo scans
           </p>
           <h1 className="mt-6 flex flex-col items-start gap-2.5 text-[42px] leading-[1.1] font-semibold tracking-[-0.025em] text-balance sm:text-[56px] lg:text-[68px]">
             <span>Nutrition, workouts</span>
