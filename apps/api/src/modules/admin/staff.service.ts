@@ -3,6 +3,7 @@ import type { StaffInviteInput } from "@fitr8/contracts";
 import { blogCan } from "@fitr8/domain/blog";
 import { feedbackCan } from "@fitr8/domain/feedback";
 import { supportCan } from "@fitr8/domain/support";
+import { usersAdminCan } from "@fitr8/domain/users-admin";
 import { staffCan, type StaffAction, type StaffRole } from "@fitr8/domain/staff";
 import { AppError, notFound } from "../../common/errors.js";
 import { InjectEnv, type Env } from "../../config/config.module.js";
@@ -111,6 +112,7 @@ export class StaffService {
           read: supportCan(actor.role, "read"),
           manage: supportCan(actor.role, "manage"),
         },
+        users: { read: usersAdminCan(actor.role, "read") },
       },
     };
   }

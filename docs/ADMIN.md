@@ -36,7 +36,7 @@ Staff sign in with their normal Google account; that creates an ordinary FITR8 u
 ## API
 
 - `GET /api/admin/me` → `AdminMeDto`: the staff member, `can.manageTeam`, and one permission block
-  per section (`sections.blog`, `sections.feedback`). The web builds its menu from it.
+  per section (`sections.blog`, `sections.feedback`, `sections.users`). The web builds its menu from it.
 - `GET/POST /api/admin/staff`, `PATCH/DELETE /api/admin/staff/:id`.
 - Every `/api/admin/**` controller uses `@UseGuards(StaffGuard)` (after the global AuthGuard) and gets
   the caller with `@Staff() actor: StaffActor`. Not staff → 403 with the "no access" message.
@@ -63,6 +63,24 @@ first, 50 a page, with the sender's id, name and email so the team can reply. On
 them (`@fitr8/domain/feedback` `feedbackCan`; others get 403 and the menu group is hidden). Web:
 `app/admin/(panel)/feedback/page.tsx`, menu group "Support", card on the admin home. e2e
 `test/feedback.e2e.spec.ts`.
+
+## Users section
+
+`GET /api/admin/users` (ADMIN only, `@fitr8/domain/users-admin` `usersAdminCan`; others get 403 and
+the menu group is hidden) returns `AdminUsersOverviewDto`: totals (accounts, onboarded, Premium now),
+**active users** = distinct people with a session seen in the last 24 h / 7 days / 30 days (plus app
+vs web for the week), signups for the same windows and per UTC day for the last 14 days, and the 25
+most recently active people (name, email, last seen, app/web, plan, joined). A session's last seen
+time is refreshed at most once a day, so "today" can lag by up to a day. Code: `modules/users/
+users-admin.{controller,service}.ts`; web `app/admin/(panel)/users/page.tsx`, menu group "Users",
+card on the admin home; e2e `test/admin-users.e2e.spec.ts`.
+
+`GET /api/admin/users/:id` (ADMIN only, unknown id → 404) → `AdminUserDetailDto`: one person's
+**basics** for `/admin/users/[id]` (each row of the recently active list links there): account
+(name, email, phone, joined, onboarded, timezone), plan (Premium or Free, store, renews/ends), the
+active goal's kind and dates, usage counts (meals total and last 7 days, last meal, water logs,
+workouts, coach messages typed) and up to 10 signed-in devices. By design **no health values**
+(weight, measurements, birth date, sex, health-app data) and no meal contents; the e2e checks it.
 
 ## Chat questions section (support bot)
 

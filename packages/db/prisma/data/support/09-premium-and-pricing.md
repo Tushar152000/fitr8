@@ -3,11 +3,11 @@ section: Premium and pricing
 ---
 
 ## Is FITR8 free?
-Yes, you can start free. Free includes typed meals and saved meals, water, weight and body progress tracking, reminders (up to 3 of your own) and Apple Health / Health Connect.
+Yes, you can start free. Free includes typed meals and saved meals, water, weight and body progress tracking, reminders (up to 3 of your own), Apple Health / Health Connect, and a weekly workout preview with one full session to try.
 Keywords: cost, price, pay, paid, premium, free plan, free scans, free photo scans, what is free
 
 ## What does Premium add?
-Barcode scanning, AI photo scanning of meals and labels, the AI coach, the personalised weekly workout plan, detailed reports and health insights, unlimited reminders and formatted data export.
+Barcode scanning, AI photo scanning of meals and labels, the AI coach, the full personalised workout plan (every session, adjusted each day), detailed reports and health insights, unlimited reminders and formatted data export.
 Keywords: photo scan, free photo scans, scans per day, features included, locked
 
 ## How much is Premium?

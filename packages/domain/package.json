@@ -73,6 +73,10 @@
     "./progress": {
       "types": "./dist/progress.d.ts",
       "default": "./dist/progress.js"
+    },
+    "./users-admin": {
+      "types": "./dist/users-admin.d.ts",
+      "default": "./dist/users-admin.js"
     }
   },
   "files": [

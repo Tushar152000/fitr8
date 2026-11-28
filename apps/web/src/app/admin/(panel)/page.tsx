@@ -1,8 +1,16 @@
-import { ArrowRight, CircleHelp, MessageSquareText, Newspaper, Users } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  CircleHelp,
+  MessageSquareText,
+  Newspaper,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import type {
   AdminFeedbackPageDto,
   AdminSupportQuestionsDto,
+  AdminUsersOverviewDto,
   BlogStatsDto,
   StaffMemberDto,
 } from "@fitr8/contracts";
@@ -15,11 +23,14 @@ export const metadata = { title: "Home" };
 /** The admin's home: one card per section (the blog first) and the team. */
 export default async function AdminHome() {
   const me = await requireStaff();
-  const [blog, staff, feedback, support] = await Promise.all([
+  const [blog, staff, feedback, users, support] = await Promise.all([
     blogServerApi<BlogStatsDto>("/stats"),
     adminServerApi<StaffMemberDto[]>("/staff"),
     me.sections.feedback.read
       ? adminServerApi<AdminFeedbackPageDto>("/feedback?page=1")
+      : Promise.resolve(null),
+    me.sections.users.read
+      ? adminServerApi<AdminUsersOverviewDto>("/users")
       : Promise.resolve(null),
     me.sections.support.read
       ? adminServerApi<AdminSupportQuestionsDto>("/support/questions?status=OPEN&page=1")
@@ -45,6 +56,19 @@ export default async function AdminHome() {
             { label: "Drafts", value: blog.counts.DRAFT },
           ]}
         />
+        {users && (
+          <SectionCard
+            href="/admin/users"
+            icon={<Activity className="size-6" aria-hidden />}
+            title="Active users"
+            body="Who's using FITR8: active today, this week and this month, and new signups."
+            stats={[
+              { label: "Today", value: users.active.day },
+              { label: "This week", value: users.active.week },
+              { label: "Accounts", value: users.totals.users },
+            ]}
+          />
+        )}
         {feedback && (
           <SectionCard
             href="/admin/feedback"

@@ -298,6 +298,7 @@ jobs:
           REVENUECAT: ${{ vars.REVENUECAT_ENABLED }}
           SMTP_USER: ${{ vars.SMTP_USER }}
           SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
+          SUPPORT_GEMINI_MODEL: ${{ vars.SUPPORT_GEMINI_MODEL }}
           # A repository variable, or a secret of the same name (either works).
           ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS || secrets.ADMIN_EMAILS }}
         run: |
@@ -328,6 +329,13 @@ jobs:
           if [ -n "$SMTP_USER" ]; then
             envs+=",SMTP_HOST=$SMTP_HOST,SMTP_USER=$SMTP_USER"
             secrets+=",SMTP_PASS=SMTP_PASS:latest"
+          fi
+          # The website help bot on Gemini (docs/CHATBOT.md): on when the repository variable
+          # SUPPORT_GEMINI_MODEL (a model ID from AI Studio) is set, and then the Secret Manager secret
+          # GEMINI_API_KEY must exist. Unset: the bot runs on its keyword-search fallback.
+          if [ -n "$SUPPORT_GEMINI_MODEL" ]; then
+            envs+=",SUPPORT_GEMINI_MODEL=$SUPPORT_GEMINI_MODEL"
+            secrets+=",GEMINI_API_KEY=GEMINI_API_KEY:latest"
           fi
           # /admin's first admins (docs/ADMIN.md). Commas become ";" because commas separate this
           # list; the API accepts either. Unset: the service keeps whatever value it already has.

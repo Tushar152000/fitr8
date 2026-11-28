@@ -3,7 +3,7 @@ section: Workouts and training
 ---
 
 ## Does FITR8 plan my workouts?
-Yes. The Workout tab builds a weekly plan from your goal, experience and equipment, and adjusts it each day. This is a Premium feature.
+Yes. The Workout tab builds a weekly plan from your goal, experience and equipment. On the free plan you see this week as a preview, with one full session to try. Premium gives you the full plan, every session, adjusted each day.
 Keywords: routine, plan, program, schedule, split, exercise plan, gym plan
 
 ## Which workout types are included?
@@ -19,7 +19,7 @@ Yes. In setup you choose where you train: gym, home with dumbbells, or bodyweigh
 You choose 2 to 7 days in setup. If you're a beginner, start with 3 and build up. The coach can help you decide.
 
 ## Can I log my own workout without Premium?
-Logging your own sessions on the free plan is planned but not built yet. For now, the Workout tab needs Premium.
+Yes, you can log and undo sessions from your weekly plan on the free plan. Choosing your own exercises and entering sets from scratch isn't available yet.
 
 ## What if I miss a workout?
 No problem. FITR8 doesn't shame missed days; your plan carries on and the coach can suggest how to pick up.

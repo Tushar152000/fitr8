@@ -41,23 +41,28 @@ understand rewording, typos or Hindi.
 2. Restart the API (`pnpm stop:all && pnpm start:lite`, or restart `pnpm dev`).
 3. Open the site (http://localhost:3000), click **Ask FITR8** and try the checks in §5.
 
-### Production (Cloud Run): not wired yet
+### Production (Cloud Run)
 
-The key and model ID are read from env, but the deploy workflow only mounts `OPENAI_API_KEY` or
-`ANTHROPIC_API_KEY` today (`.github/workflows/ci-cd.yml`). Before launch someone with admin access must:
+Wired in `.github/workflows/ci-cd.yml`, off until you opt in (nothing changes on deploy until step 2):
 
-1. Store the key: `printf %s "$KEY" | gcloud secrets create GEMINI_API_KEY --data-file=- --project=fitlens-prod`
-   (or `versions add` to rotate; docs/DEPLOY.md).
-2. Add `GEMINI_API_KEY=GEMINI_API_KEY:latest` to the mounted secrets, and the GitHub variable
-   `SUPPORT_GEMINI_MODEL` to the deployed env, in `ci-cd.yml` (next to the `AI_PROVIDER` lines).
+1. Create the secret once, with the key from AI Studio (never commit it or paste it into a chat):
+   `printf %s "$KEY" | gcloud secrets create GEMINI_API_KEY --data-file=- --project=fitlens-prod`.
+   To rotate it later: `gcloud secrets versions add GEMINI_API_KEY --data-file=-`, then deploy.
+2. Set the GitHub repository variable `SUPPORT_GEMINI_MODEL` to the model ID (Settings, Secrets and
+   variables, Actions, Variables). The next deploy sets it on the API and mounts `GEMINI_API_KEY`.
+
+If the variable is set but the secret doesn't exist, the deploy fails (same as the other optional
+features). With the variable unset, production runs the bot on its keyword-search fallback.
+Settings table: docs/RELEASE.md, docs/DEPLOY.md.
 
 ### Free tier: read before launch
 
 - **Data use.** Google's free tier may use prompts and responses to improve its products
   (https://ai.google.dev/gemini-api/docs/pricing). The bot only sends the visitor's question, the last
-  few chat turns and our public FAQ, but visitors can type anything. **Update the Privacy Policy**
-  (`apps/web/src/app/(marketing)/privacy`, section 4 lists the AI providers) to name Google, or move to a
-  paid Gemini key, before launch.
+  few chat turns and our public FAQ, but visitors can type anything. The Privacy Policy
+  (`apps/web/src/app/(marketing)/privacy`, 29 Nov 2026) already names Google (Gemini) and tells visitors
+  not to put personal information in the chat. A paid Gemini key stops Google using the questions to
+  improve its products; if you switch, update that line.
 - **Limits.** The free tier has low per-minute and per-day request limits per Google project, not
   guaranteed. When Gemini answers 429 or fails, the bot falls back to the best keyword match instead of an
   error, so visitors still get an answer; the failure is logged as a failed `ai_calls` row. Watch that
@@ -103,8 +108,8 @@ editors): the list is most asked first. Add an answer to the FAQ (§3), then mar
   removed, and the cleaned text is what is searched, sent to Gemini and saved. No IP, session or other
   identity is stored. Details: docs/ADMIN.md "Chat questions section".
 - Greetings, off-topic questions and ones the FAQ answers are not saved.
-- **Privacy Policy:** it must say the website help chat saves questions it can't answer (without contact
-  details) to improve the FAQ. Add that with the Google line (see the free-tier note in §1) before launch.
+- **Privacy Policy:** it already says the help chat saves questions it can't answer, without contact
+  details, to improve the FAQ. Keep it in step if what is saved changes.
 
 ## 3. Change or add answers
 

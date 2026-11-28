@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   ArrowUpRight,
   FileText,
   FolderTree,
@@ -78,6 +79,13 @@ const SECTIONS: {
       },
       { href: "/admin/blog/profile", label: "Author profile", icon: UserRound },
     ],
+  },
+  {
+    key: "users",
+    label: "Users",
+    href: "/admin/users",
+    show: (m) => m.sections.users.read,
+    items: [{ href: "/admin/users", label: "Active users", icon: Activity }],
   },
   {
     key: "feedback",

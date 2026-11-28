@@ -41,5 +41,4 @@ Triggers: every PR, push to main, manual (`workflow_dispatch` inputs: `deploy` (
 `turbo.json`: build `^build`, outputs dist/.next; test passes `TEST_DATABASE_URL`. Read installed turbo docs before changing config (AGENTS.md).
 
 - 2026-11-26: `apps/mobile/app.json` expo-camera / expo-image-picker permission strings now also mention the profile photo (native change → takes effect in the next store build; 0.5.0 needs one anyway). Font packages changed (Inter added, Figtree removed) — JS only, OTA-safe.
-- Support bot env (`.env.example`, docs/CHATBOT.md): `GEMINI_API_KEY` + `SUPPORT_GEMINI_MODEL` (the help bot's own Gemini model, never `AI_PROVIDER`; the API refuses to boot with a key and no model) and `SUPPORT_DAILY_LIMIT` (30/IP/day). **Not wired in `ci-cd.yml` yet**, so production has no Gemini key.
-
+- Support bot env (`.env.example`, docs/CHATBOT.md): `GEMINI_API_KEY` + `SUPPORT_GEMINI_MODEL` (the help bot's own Gemini model, never `AI_PROVIDER`; the API refuses to boot with a key and no model) and `SUPPORT_DAILY_LIMIT` (30/IP/day). Production: `ci-cd.yml` mounts the key only when the repo variable `SUPPORT_GEMINI_MODEL` is set.
