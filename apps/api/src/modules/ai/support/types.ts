@@ -22,14 +22,14 @@ export interface SupportModelReply {
  * Writes the website support bot's reply. Behind a port so the vendor can change (or be mocked)
  * without touching the support module, like FOOD_EXTRACTOR.
  *
- * `grounding: "all"` models read the whole FAQ (cached in the prompt) and find the answer themselves;
+ * `grounding: "all"` models read the whole FAQ (in the system message) and find the answer themselves;
  * `"matches"` (the mock) only sees what the keyword search found.
  */
 export interface SupportAnswerer {
   readonly name: string;
   readonly grounding: "all" | "matches";
   answer(input: {
-    /** The whole FAQ, in a fixed order so the prompt cache hits. */
+    /** The whole FAQ, in a fixed order. */
     knowledge: SupportFact[];
     /** The best keyword-search matches for this question (may be empty). */
     matches: SupportFact[];

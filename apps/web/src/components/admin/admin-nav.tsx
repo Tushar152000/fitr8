@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Link2,
   LogOut,
+  CircleHelp,
   MessageSquareText,
   Tags,
   UserRound,
@@ -82,8 +83,21 @@ const SECTIONS: {
     key: "feedback",
     label: "Support",
     href: "/admin/feedback",
-    show: (m) => m.sections.feedback.read,
-    items: [{ href: "/admin/feedback", label: "Feedback", icon: MessageSquareText }],
+    show: (m) => m.sections.feedback.read || m.sections.support.read,
+    items: [
+      {
+        href: "/admin/feedback",
+        label: "Feedback",
+        icon: MessageSquareText,
+        show: (m) => m.sections.feedback.read,
+      },
+      {
+        href: "/admin/support",
+        label: "Chat questions",
+        icon: CircleHelp,
+        show: (m) => m.sections.support.read,
+      },
+    ],
   },
 ];
 

@@ -58,6 +58,10 @@
       "types": "./dist/health.d.ts",
       "default": "./dist/health.js"
     },
+    "./support": {
+      "types": "./dist/support.d.ts",
+      "default": "./dist/support.js"
+    },
     "./feedback": {
       "types": "./dist/feedback.d.ts",
       "default": "./dist/feedback.js"

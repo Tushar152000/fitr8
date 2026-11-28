@@ -1,6 +1,11 @@
-import { ArrowRight, MessageSquareText, Newspaper, Users } from "lucide-react";
+import { ArrowRight, CircleHelp, MessageSquareText, Newspaper, Users } from "lucide-react";
 import Link from "next/link";
-import type { AdminFeedbackPageDto, BlogStatsDto, StaffMemberDto } from "@fitr8/contracts";
+import type {
+  AdminFeedbackPageDto,
+  AdminSupportQuestionsDto,
+  BlogStatsDto,
+  StaffMemberDto,
+} from "@fitr8/contracts";
 import { STAFF_ROLE_LABELS } from "@fitr8/domain/staff";
 import { PageHead } from "@/components/admin/ui";
 import { adminServerApi, blogServerApi, requireStaff } from "@/lib/admin/server";
@@ -10,11 +15,14 @@ export const metadata = { title: "Home" };
 /** The admin's home: one card per section (the blog first) and the team. */
 export default async function AdminHome() {
   const me = await requireStaff();
-  const [blog, staff, feedback] = await Promise.all([
+  const [blog, staff, feedback, support] = await Promise.all([
     blogServerApi<BlogStatsDto>("/stats"),
     adminServerApi<StaffMemberDto[]>("/staff"),
     me.sections.feedback.read
       ? adminServerApi<AdminFeedbackPageDto>("/feedback?page=1")
+      : Promise.resolve(null),
+    me.sections.support.read
+      ? adminServerApi<AdminSupportQuestionsDto>("/support/questions?status=OPEN&page=1")
       : Promise.resolve(null),
   ]);
   const invited = staff.filter((s) => !s.joined).length;
@@ -44,6 +52,15 @@ export default async function AdminHome() {
             title="Feedback"
             body="What people send from the app's Help & support screen."
             stats={[{ label: "Messages", value: feedback.total }]}
+          />
+        )}
+        {support && (
+          <SectionCard
+            href="/admin/support"
+            icon={<CircleHelp className="size-6" aria-hidden />}
+            title="Chat questions"
+            body="What the website help bot couldn't answer, to turn into FAQ answers."
+            stats={[{ label: "To answer", value: support.open }]}
           />
         )}
         <SectionCard

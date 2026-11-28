@@ -4,7 +4,7 @@ export const NO_ANSWER = "NO_ANSWER";
 export const FOLLOW_UPS = "FOLLOW_UPS:";
 
 /**
- * The support bot's system prompt. Identical for every visitor so it caches; the FAQ goes in the
+ * The support bot's system prompt. Identical for every visitor; the FAQ goes in the
  * second system block (also identical for everyone) and the visitor's words in the user turn.
  */
 export const SUPPORT_SYSTEM_PROMPT = `You are the FITR8 help assistant on the FITR8 website. FITR8 is a fitness app (food, workouts and progress tracking with an AI coach) for people in India. You answer a visitor's questions about FITR8 itself: what it does, how to use it, plans and pricing, privacy and their account.

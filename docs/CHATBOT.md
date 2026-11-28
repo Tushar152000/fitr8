@@ -7,50 +7,62 @@ thing as the signed-in AI **coach** (`modules/coach`, Premium, docs/ARCHITECTURE
 - **Answers:** `packages/db/prisma/data/support/*.md` (102 questions, 10 files). Human-readable copy of the
   first version: `docs/CHATBOT-FAQ.md`. The `.md` files in `data/support/` are the source of truth.
 - **API:** `POST /api/support/chat` in `apps/api/src/modules/support` (public, rate-limited).
-- **Model access:** `apps/api/src/modules/ai/support/` (the `SUPPORT_ANSWERER` port: Claude, OpenAI, mock).
+- **Model access:** `apps/api/src/modules/ai/support/` (the `SUPPORT_ANSWERER` port: Gemini, or the keyword mock without a key).
 - **Widget:** `apps/web/src/app/(marketing)/_components/support-chat.tsx`, mounted in the marketing layout.
 
-## 1. Add the AI keys (what your colleague needs)
+## 1. Add the Gemini key (what your colleague needs)
 
-The bot uses the **same two settings as photo scanning and the coach**: `AI_PROVIDER` and the matching
-API key. There is no separate key. Without a key it runs on a **mock** that returns the best keyword
-match word for word, which is fine for UI work but does not understand rewording, typos or Hindi.
+The bot runs on **Google Gemini with its own key**. It does **not** use `AI_PROVIDER` or the OpenAI /
+Anthropic keys: those stay for photo scanning and the coach only. Without a Gemini key it runs on a
+**mock** that returns the best keyword match word for word, which is fine for UI work but does not
+understand rewording, typos or Hindi.
+
+### Get a key and a model ID (free)
+
+1. Open https://aistudio.google.com/apikey, sign in with a Google account, **Create API key** (the free
+   tier needs no card).
+2. Pick a current model: https://ai.google.dev/gemini-api/docs/models. Use a fast, cheap **Flash**-class
+   model that the free tier includes (check the free-tier column on
+   https://ai.google.dev/gemini-api/docs/rate-limits). Copy its exact model ID. Google renames and
+   retires models often, which is why the ID is an env setting, not code.
 
 ### Local
 
-1. Edit `.env` in the repo root (never commit it). One of:
+1. Edit `.env` in the repo root (never commit it):
 
    ```bash
-   # OpenAI
-   AI_PROVIDER="openai"
-   OPENAI_API_KEY="sk-..."
-
-   # or Anthropic (Claude)
-   AI_PROVIDER="anthropic"
-   ANTHROPIC_API_KEY="sk-ant-..."
+   GEMINI_API_KEY="AIza..."
+   SUPPORT_GEMINI_MODEL="<the model ID from step 2>"
    ```
+
+   Leave `AI_PROVIDER` as it is (photo scans and the coach). The API refuses to start if the key is set
+   without a model ID.
 
 2. Restart the API (`pnpm stop:all && pnpm start:lite`, or restart `pnpm dev`).
 3. Open the site (http://localhost:3000), click **Ask FITR8** and try the checks in §5.
 
-Switching the provider also switches photo scans and the coach to the real model, and it spends real
-credits.
+### Production (Cloud Run): not wired yet
 
-### Production (Cloud Run)
+The key and model ID are read from env, but the deploy workflow only mounts `OPENAI_API_KEY` or
+`ANTHROPIC_API_KEY` today (`.github/workflows/ci-cd.yml`). Before launch someone with admin access must:
 
-Production already has the secrets mounted for photo scans (docs/DEPLOY.md, docs/RELEASE.md). The bot
-needs nothing new:
+1. Store the key: `printf %s "$KEY" | gcloud secrets create GEMINI_API_KEY --data-file=- --project=fitlens-prod`
+   (or `versions add` to rotate; docs/DEPLOY.md).
+2. Add `GEMINI_API_KEY=GEMINI_API_KEY:latest` to the mounted secrets, and the GitHub variable
+   `SUPPORT_GEMINI_MODEL` to the deployed env, in `ci-cd.yml` (next to the `AI_PROVIDER` lines).
 
-| What                    | Where                                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Provider                | GitHub repo variable `AI_PROVIDER` (`openai` by default, or `anthropic`)                                                       |
-| The key                 | Secret Manager secret `OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`), mounted by `.github/workflows/ci-cd.yml`                      |
-| Rotate or set a new key | `printf %s "$KEY" \| gcloud secrets versions add OPENAI_API_KEY --data-file=- --project=fitlens-prod`, then the next deploy    |
-| First-time setup        | `infra/gcp/setup.sh` asks for the key (hidden input)                                                                           |
-| Per-visitor cost cap    | env `SUPPORT_DAILY_LIMIT` (default 30 questions per IP per day; in memory per instance), plus the strict per-minute rate limit |
+### Free tier: read before launch
 
-Models are chosen in code, not env: `apps/api/src/modules/ai/models.ts` (`support`): Claude Haiku 5.5
-on Anthropic, `gpt-6-luna` on OpenAI. Changing one is a reviewed code change.
+- **Data use.** Google's free tier may use prompts and responses to improve its products
+  (https://ai.google.dev/gemini-api/docs/pricing). The bot only sends the visitor's question, the last
+  few chat turns and our public FAQ, but visitors can type anything. **Update the Privacy Policy**
+  (`apps/web/src/app/(marketing)/privacy`, section 4 lists the AI providers) to name Google, or move to a
+  paid Gemini key, before launch.
+- **Limits.** The free tier has low per-minute and per-day request limits per Google project, not
+  guaranteed. When Gemini answers 429 or fails, the bot falls back to the best keyword match instead of an
+  error, so visitors still get an answer; the failure is logged as a failed `ai_calls` row. Watch that
+  count: many failures means it is time for a paid key.
+- `SUPPORT_DAILY_LIMIT` (30 per IP per day) also caps what one visitor can use.
 
 ## 2. How a question is answered
 
@@ -58,17 +70,15 @@ on Anthropic, `gpt-6-luna` on OpenAI. Changing one is a reviewed code change.
 visitor question (≤ 500 chars) + last 6 turns
   → greeting / thanks / off-topic?  → fixed reply, no model call
   → keyword search over the FAQ (typo-tolerant)  → best matches
-  → AI model reads the WHOLE FAQ (cached prompt) and answers from it
+  → AI model (Gemini) reads the WHOLE FAQ and answers from it
         ├─ answer + up to 3 follow-up questions (only real FAQ questions are kept)
         └─ NO_ANSWER → "I'm not sure, email us" + a "Talk to the team" button
 ```
 
-- **With a key** the model sees all 102 answers (about 9k tokens, prompt-cached, so it costs very little
-  per question) and finds the right one even when the visitor misspells or rewords. It replies in the
+- **With a Gemini key** the model sees all 102 answers (about 5k tokens per question, measured; free on the free tier) and finds the right one even when the visitor misspells or rewords. It replies in the
   visitor's language and says `NO_ANSWER` when the FAQ doesn't cover the question, instead of guessing.
-- **Without a key (mock)** only the top keyword matches are used; no match means "not sure".
-- The prompt lives in `apps/api/src/modules/ai/support/prompt.ts` (frozen text: every edit invalidates
-  the prompt cache for everyone, so change it deliberately).
+- **Without a key (mock), or if Gemini fails** only the top keyword matches are used; with the mock, no match means "not sure".
+- The prompt lives in `apps/api/src/modules/ai/support/prompt.ts` (plain text sent with the FAQ on every question).
 - The only thing stored is an `ai_calls` row (type `SUPPORT_CHAT`: model, tokens, time). Never the
   visitor's words.
 
@@ -80,6 +90,21 @@ visitor question (≤ 500 chars) + last 6 turns
 - Links in answers work: Privacy Policy, Terms, emails and web addresses.
 - **Talk to the team** (shown when the bot has no answer) opens `/contact?message=…` with the visitor's
   question already in the message box.
+
+### Questions the bot couldn't answer
+
+Every question the bot can't answer (the model says `NO_ANSWER`, or the keyword mock finds nothing) is
+saved for the team in `support_questions`. Open **/admin/support** (Support → Chat questions; admins and
+editors): the list is most asked first. Add an answer to the FAQ (§3), then mark the question
+**Answered**, or **Ignore** the ones not worth an answer. "Copy as FAQ stubs" gives ready-made
+`## Question` headings to paste into a file in `packages/db/prisma/data/support/`.
+
+- Visitor text is sanitised before anything happens to it: emails, web addresses and phone numbers are
+  removed, and the cleaned text is what is searched, sent to Gemini and saved. No IP, session or other
+  identity is stored. Details: docs/ADMIN.md "Chat questions section".
+- Greetings, off-topic questions and ones the FAQ answers are not saved.
+- **Privacy Policy:** it must say the website help chat saves questions it can't answer (without contact
+  details) to improve the FAQ. Add that with the Google line (see the free-tier note in §1) before launch.
 
 ## 3. Change or add answers
 
@@ -119,7 +144,7 @@ bot follows the billing rules).
 pnpm --filter @fitr8/api test        # unit + e2e (needs Docker for the e2e database)
 ```
 
-By hand, in the chat, with a real key set:
+By hand, in the chat, with a Gemini key set:
 
 | Ask                                  | Expect                                                |
 | ------------------------------------ | ----------------------------------------------------- |
@@ -133,7 +158,6 @@ By hand, in the chat, with a real key set:
 
 ## 6. Not built yet
 
-- Thumbs up/down on answers, and logging unanswered questions to find FAQ gaps (needs a privacy-policy
-  line: visitor text would be stored).
+- Thumbs up/down on answers (a thumbs-down could feed the same Chat questions list).
 - Streaming replies (word by word). Replies are one plain response today.
 - The same bot inside the mobile app (Help screen). The endpoint is ready for it.

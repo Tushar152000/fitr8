@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { StaffInviteInput } from "@fitr8/contracts";
 import { blogCan } from "@fitr8/domain/blog";
 import { feedbackCan } from "@fitr8/domain/feedback";
+import { supportCan } from "@fitr8/domain/support";
 import { staffCan, type StaffAction, type StaffRole } from "@fitr8/domain/staff";
 import { AppError, notFound } from "../../common/errors.js";
 import { InjectEnv, type Env } from "../../config/config.module.js";
@@ -106,6 +107,10 @@ export class StaffService {
           assignAuthor: blogCan(actor.role, "assign-author"),
         },
         feedback: { read: feedbackCan(actor.role, "read") },
+        support: {
+          read: supportCan(actor.role, "read"),
+          manage: supportCan(actor.role, "manage"),
+        },
       },
     };
   }

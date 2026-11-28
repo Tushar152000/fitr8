@@ -115,7 +115,15 @@ export const EnvSchema = z
     AI_PROVIDER: z.enum(["mock", "anthropic", "openai"]).default("mock"),
     ANTHROPIC_API_KEY: optional,
     OPENAI_API_KEY: optional,
-    // Models are chosen in code (modules/ai/models.ts), never from env.
+    // Models are chosen in code (modules/ai/models.ts), never from env (the one exception: SUPPORT_GEMINI_MODEL).
+    /**
+     * The website support bot runs on Google's Gemini, with its own key: it never uses AI_PROVIDER
+     * (that is photo scans and the coach). Free-tier key from https://aistudio.google.com/apikey.
+     * Unset = the keyword-search mock (docs/CHATBOT.md).
+     */
+    GEMINI_API_KEY: optional,
+    /** A current Gemini model ID from AI Studio. Env, not code, because Google renames and retires them often. */
+    SUPPORT_GEMINI_MODEL: optional,
     /** Premium coach messages per user per local day. */
     COACH_DAILY_LIMIT: z.coerce.number().int().positive().default(40),
 
@@ -204,6 +212,13 @@ export const EnvSchema = z
         code: "custom",
         path: ["ANTHROPIC_API_KEY"],
         message: "required when AI_PROVIDER=anthropic",
+      });
+    }
+    if (env.GEMINI_API_KEY && !env.SUPPORT_GEMINI_MODEL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SUPPORT_GEMINI_MODEL"],
+        message: "required when GEMINI_API_KEY is set (a current model ID from AI Studio)",
       });
     }
     if (env.AI_PROVIDER === "openai" && !env.OPENAI_API_KEY) {

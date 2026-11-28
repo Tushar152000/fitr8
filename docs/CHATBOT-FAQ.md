@@ -5,6 +5,11 @@ Written from `origin/main` at `e3cae55` (2026-11-24): `docs/PREMIUM.md`, `docs/H
 and its FAQ, the privacy policy, onboarding, the mobile screens and the coach prompt. Answers are in the
 voice the bot should use: short, plain, friendly, no medical advice.
 
+> **Snapshot.** This is the first version of the list (100 Q&A, 2026-11-24). The bot reads
+> `packages/db/prisma/data/support/*.md`, which is now the source of truth (102 entries, with later
+> additions such as "Do I get any free photo scans?" and "Is my data private and safe?"). Edit answers
+> there, not here. See `docs/CHATBOT.md`.
+
 ## Items to confirm before this goes live
 
 Where the docs and the code disagree, or a fact isn't in the repo, the answer below is written

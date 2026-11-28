@@ -36,3 +36,39 @@ export interface SupportChatReply {
 }
 
 export type SupportChatInput = z.infer<typeof SupportChatSchema>;
+
+// ── Unanswered questions (admin: /admin/support) ───────────────────────────
+
+export const SUPPORT_QUESTION_STATUSES = ["OPEN", "ANSWERED", "IGNORED"] as const;
+export type SupportQuestionStatus = (typeof SUPPORT_QUESTION_STATUSES)[number];
+
+/** GET /api/admin/support/questions?status=&page= */
+export const SupportQuestionsQuerySchema = z.object({
+  status: z.enum(SUPPORT_QUESTION_STATUSES).default("OPEN"),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export type SupportQuestionsQuery = z.infer<typeof SupportQuestionsQuerySchema>;
+
+/** PATCH /api/admin/support/questions/:id */
+export const SupportQuestionUpdateSchema = z.object({ status: z.enum(SUPPORT_QUESTION_STATUSES) });
+export type SupportQuestionUpdateInput = z.infer<typeof SupportQuestionUpdateSchema>;
+
+export interface AdminSupportQuestionDto {
+  id: string;
+  question: string;
+  /** How many times visitors asked it. */
+  count: number;
+  status: SupportQuestionStatus;
+  firstAskedAt: string;
+  lastAskedAt: string;
+}
+
+export interface AdminSupportQuestionsDto {
+  items: AdminSupportQuestionDto[];
+  page: number;
+  pages: number;
+  /** Questions in the requested status. */
+  total: number;
+  /** Open questions overall, for the menu and the admin home. */
+  open: number;
+}
