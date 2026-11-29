@@ -21,12 +21,12 @@ import { planQuery } from "@/lib/queries";
 import { MEAL_LABEL, formatInt } from "@/lib/format";
 import { makeStyles, radius, useColors } from "@/lib/theme";
 
-// Figma "Home" calorie card: a 130 px ring (8 px track, 10 px round-capped arc) 20 px from the left,
-// macros in a column to its right.
-const TRACK = 8;
-const ARC = 10;
-const SIZE = 130;
-const R = 61;
+// Home calorie card: a 150 px ring (2026-11-28, user: bigger; Figma had 130) with a 9 px track and an
+// 11 px round-capped arc, macros in a column to its right. R keeps the arc just inside the box.
+const TRACK = 9;
+const ARC = 11;
+const SIZE = 150;
+const R = (SIZE - ARC) / 2 - 1;
 /** Gap between meal segments, as a fraction of the ring. */
 const GAP = 0.014;
 /** Slow, smooth arrival (user feedback 2026-11-28: 0.9 s felt rushed). */
@@ -52,7 +52,7 @@ type Macros = { proteinG: number; carbsG: number; fatG: number };
  * - Front: the ring is split into the day's meals (breakfast → dinner, ink shades with small gaps)
  *   and sweeps in on arrival and after each log; the centre number counts to its new value. Today,
  *   an olive tick marks where the day "should" be by now and the line under the number says so
- *   ("On track", "A bit ahead", "Room for a good dinner"). Protein has its own line; carbs and fat
+ *   ("On track", "A bit ahead", "Plenty of room", "Room for dinner"). Protein has its own line; carbs and fat
  *   are two small bars; "eaten of target" sits under them.
  * - Over target (docs/DESIGN.md 6c, never red): the ring is fully ink with a grey overflow arc,
  *   centre "212 kcal over", macro bars past their target fill ink.
@@ -82,6 +82,8 @@ export function CalorieCard({
   const left = Math.round(target.kcal - eaten.kcal);
   const over = left < 0;
   const shown = useCountTo(Math.abs(left), !reduce);
+  // Sized by the final number's length (not the counting one), so it never jumps mid-count.
+  const heroSize = heroFontSize(formatInt(Math.abs(left)));
 
   // Segments: kcal per meal type (confirmed or ready meals), scaled so all of them fill `fill`.
   const logged = meals.filter((m) => m.status === "CONFIRMED" || m.status === "READY");
@@ -202,7 +204,16 @@ export function CalorieCard({
             {pace && !over && <PaceTick fraction={pace.expected} color={c.brand} edge={c.surface} />}
             {burst}
             <View style={[StyleSheet.absoluteFill, styles.centre]}>
-              <Text weight={700} size={36} tabular style={{ letterSpacing: -1.2, lineHeight: 40 }}>
+              {/* Never touches the ring (2026-11-28): one line, kept inside with air, shrinking if long. */}
+              <Text
+                weight={700}
+                size={heroSize}
+                tabular
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                style={[styles.hero, { lineHeight: Math.round(heroSize * 1.12) }]}
+              >
                 {formatInt(shown)}
               </Text>
               <Text variant="labelMedium" color={c.ink2}>
@@ -213,7 +224,12 @@ export function CalorieCard({
                 size={10}
                 color={(pace || perfect) && !over ? c.brandText : c.ink2}
                 tabular
-                style={{ marginTop: 5 }}
+                // Stays inside the ring (2026-11-28: "Room for a good dinner" spilled out): one line,
+                // no wider than the ring's inside, shrinking a touch if it must.
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={styles.paceLine}
               >
                 {perfect
                   ? "Perfect day"
@@ -359,8 +375,7 @@ function paceOf(eaten: number, target: number, now: Date) {
   const h = now.getHours() + now.getMinutes() / 60;
   const expected = Math.min(1, Math.max(0, (h - DAY_START_H) / (DAY_END_H - DAY_START_H)));
   const diff = (eaten - expected * target) / target;
-  const text =
-    diff > 0.1 ? "A bit ahead" : diff < -0.1 ? (h >= 17 ? "Room for a good dinner" : "Plenty of room") : "On track";
+  const text = diff > 0.1 ? "A bit ahead" : diff < -0.1 ? (h >= 17 ? "Room for dinner" : "Plenty of room") : "On track";
   return { expected, text };
 }
 
@@ -491,6 +506,18 @@ function usePerfectBurst(perfect: boolean, animate: boolean) {
   );
 }
 
+/**
+ * The hero number's size from how many characters it shows (2026-11-28: responsive to the number):
+ * up to 3 ("850") is the boldest, "1,836" a step down, "12,345" smaller again, so it always sits
+ * well inside the ring. The maxWidth + adjustsFontSizeToFit guard still covers anything longer.
+ */
+function heroFontSize(text: string): number {
+  if (text.length <= 3) return 42;
+  if (text.length <= 5) return 36;
+  if (text.length <= 6) return 30;
+  return 26;
+}
+
 /** Counts from the last shown value to `value` (ease-out); `animate={false}` jumps. */
 function useCountTo(value: number, animate: boolean) {
   const [n, setN] = useState(animate ? 0 : value);
@@ -525,6 +552,10 @@ const useStyles = makeStyles((c, shadows) => ({
   },
   back: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "stretch", paddingVertical: 16 },
   centre: { alignItems: "center", justifyContent: "center" },
+  // The hero number: as wide as the ring's inside minus generous air, so it never meets the arc.
+  hero: { letterSpacing: -1.2, maxWidth: SIZE - 2 * ARC - 34, textAlign: "center" },
+  // The ring's inside: SIZE minus both arcs and a little air.
+  paceLine: { marginTop: 5, maxWidth: SIZE - 2 * ARC - 16, textAlign: "center" },
   accent: { width: 4, height: 14, borderRadius: 2, backgroundColor: c.brand },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 26 },
   chip: {
@@ -536,7 +567,7 @@ const useStyles = makeStyles((c, shadows) => ({
     borderRadius: 100,
   },
   body: { flexDirection: "row", alignItems: "center" },
-  macros: { flex: 1, marginLeft: 24, gap: 14 },
+  macros: { flex: 1, marginLeft: 18, gap: 14 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   small: { flexDirection: "row", gap: 12 },
   track: { height: 8, borderRadius: 4, backgroundColor: c.track, overflow: "hidden" },
