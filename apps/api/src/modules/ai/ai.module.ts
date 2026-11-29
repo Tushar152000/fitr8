@@ -1,8 +1,8 @@
 import { Global, Module } from "@nestjs/common";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { GoogleGenAI } from "@google/genai";
-import type OpenAI from "openai";
-import { ENV } from "../../config/config.module.js";
+import OpenAI from "openai";
+import { ENV, type Env } from "../../config/config.module.js";
 import { ANTHROPIC, createAnthropic } from "./anthropic.client.js";
 import { ClaudeExtractor } from "./extraction/claude.extractor.js";
 import { GeminiExtractor } from "./extraction/gemini.extractor.js";
@@ -13,6 +13,9 @@ import { FOOD_EXTRACTOR, type FoodExtractor } from "./extraction/types.js";
 import { GEMINI, createGemini } from "./gemini.client.js";
 import { AI_MODELS } from "./models.js";
 import { OPENAI, createOpenAI } from "./openai.client.js";
+import { GEMINI_OPENAI_BASE_URL, GeminiSupportAnswerer } from "./support/gemini.answerer.js";
+import { MockSupportAnswerer } from "./support/mock.answerer.js";
+import { SUPPORT_ANSWERER } from "./support/types.js";
 
 /**
  * Model access. The only module that knows a vendor SDK exists. AI_PROVIDER picks Claude or OpenAI;
@@ -48,7 +51,25 @@ import { OPENAI, createOpenAI } from "./openai.client.js";
         );
       },
     },
+    {
+      provide: SUPPORT_ANSWERER,
+      inject: [ENV],
+      // The website help bot has its own model: Gemini when GEMINI_API_KEY and SUPPORT_GEMINI_MODEL are
+      // set, else the keyword mock (the key alone only turns on Gemini meal reading). It never follows
+      // AI_PROVIDER (that is meal reading and the coach).
+      useFactory: (env: Env) => {
+        if (!env.GEMINI_API_KEY || !env.SUPPORT_GEMINI_MODEL) return new MockSupportAnswerer();
+        const client = new OpenAI({
+          apiKey: env.GEMINI_API_KEY,
+          baseURL: GEMINI_OPENAI_BASE_URL,
+          // Free-tier limits answer 429 fast: one retry, then the bot falls back to keyword matches.
+          maxRetries: 1,
+          timeout: 30_000,
+        });
+        return new GeminiSupportAnswerer(client, env.SUPPORT_GEMINI_MODEL);
+      },
+    },
   ],
-  exports: [ANTHROPIC, OPENAI, FOOD_EXTRACTOR],
+  exports: [ANTHROPIC, OPENAI, FOOD_EXTRACTOR, SUPPORT_ANSWERER],
 })
 export class AiModule {}

@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="24 November 2026"
+      updated="29 November 2026"
       intro={
         <p className="!mt-0 !text-lg">
           FITR8 helps you track food, water, workouts and fitness progress. Some of this information
@@ -90,6 +90,13 @@ export default function PrivacyPage() {
           measurements.
         </li>
         <li>Messages you send to the AI coach and the coach’s responses.</li>
+        <li>
+          Questions you type into the website help chat (“Ask FITR8”) and its replies. Email
+          addresses, web addresses and phone numbers are removed from your question before it is
+          processed. The chat itself is kept only in your browser tab. We save the questions the
+          chat could not answer, without your name, account or any contact details, so we can add
+          answers to our help pages.
+        </li>
         <li>Your reminder preferences and other settings.</li>
       </ul>
       <h3>Device and security information</h3>
@@ -153,6 +160,12 @@ export default function PrivacyPage() {
           descriptions and AI-coach messages may be sent to the provider selected for the service,
           to generate food estimates or coach responses. The active provider can depend on our
           deployment configuration.
+        </li>
+        <li>
+          <b>Google (Gemini):</b> questions typed into the website help chat, with contact details
+          removed, are sent to Google’s Gemini service to write the answer. Google may use these
+          questions to improve its products under the terms of the service we use, so please don’t
+          put personal information into the help chat.
         </li>
         <li>
           <b>Google Cloud:</b> application servers and database infrastructure.

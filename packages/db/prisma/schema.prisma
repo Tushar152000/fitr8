@@ -96,6 +96,7 @@ enum AiCallType {
   COACH_CHAT
   LABEL_SCAN
   REMINDER_PARSE
+  SUPPORT_CHAT
 }
 
 // ---------- Identity & auth (users module owns `users`; auth module owns the rest) ----------
@@ -848,6 +849,45 @@ model KnowledgeNote {
   updatedAt DateTime @updatedAt
 
   @@map("knowledge_notes")
+}
+
+/// The website support bot's FAQ answers (prisma/data/support/*.md, loaded by the seed). Owned by `support`.
+model SupportFaq {
+  slug      String   @id
+  section   String
+  question  String
+  answer    String
+  keywords  String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@map("support_faqs")
+}
+
+/// Where a support-chat question stands in the admin's review (/admin/support).
+enum SupportQuestionStatus {
+  /// The bot couldn't answer it and nobody has looked yet.
+  OPEN
+  /// Someone added a FAQ answer for it.
+  ANSWERED
+  /// Not worth an FAQ answer (spam, off-topic, a one-off).
+  IGNORED
+}
+
+/// Questions the website help bot couldn't answer, collected for the team to turn into FAQ answers.
+/// One row per distinct question (`key` = the normalised text); `count` says how often it was asked.
+/// Visitor text is sanitised first (emails, phone numbers and long digit runs removed) and never tied
+/// to a person. Owned by `support`.
+model SupportQuestion {
+  id           String                @id @default(cuid())
+  question     String
+  key          String                @unique
+  count        Int                   @default(1)
+  status       SupportQuestionStatus @default(OPEN)
+  firstAskedAt DateTime              @default(now())
+  lastAskedAt  DateTime              @default(now())
+
+  @@index([status, lastAskedAt])
+  @@map("support_questions")
 }
 
 /// FITR8 Pro access from RevenueCat, one row per user who has ever subscribed. Owned by `billing`.

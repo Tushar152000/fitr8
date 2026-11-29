@@ -1,7 +1,15 @@
-import { Activity, ArrowRight, MessageSquareText, Newspaper, Users } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  CircleHelp,
+  MessageSquareText,
+  Newspaper,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import type {
   AdminFeedbackPageDto,
+  AdminSupportQuestionsDto,
   AdminUsersOverviewDto,
   BlogStatsDto,
   StaffMemberDto,
@@ -15,7 +23,7 @@ export const metadata = { title: "Home" };
 /** The admin's home: one card per section (the blog first) and the team. */
 export default async function AdminHome() {
   const me = await requireStaff();
-  const [blog, staff, feedback, users] = await Promise.all([
+  const [blog, staff, feedback, users, support] = await Promise.all([
     blogServerApi<BlogStatsDto>("/stats"),
     adminServerApi<StaffMemberDto[]>("/staff"),
     me.sections.feedback.read
@@ -23,6 +31,9 @@ export default async function AdminHome() {
       : Promise.resolve(null),
     me.sections.users.read
       ? adminServerApi<AdminUsersOverviewDto>("/users")
+      : Promise.resolve(null),
+    me.sections.support.read
+      ? adminServerApi<AdminSupportQuestionsDto>("/support/questions?status=OPEN&page=1")
       : Promise.resolve(null),
   ]);
   const invited = staff.filter((s) => !s.joined).length;
@@ -65,6 +76,15 @@ export default async function AdminHome() {
             title="Feedback"
             body="What people send from the app's Help & support screen."
             stats={[{ label: "Messages", value: feedback.total }]}
+          />
+        )}
+        {support && (
+          <SectionCard
+            href="/admin/support"
+            icon={<CircleHelp className="size-6" aria-hidden />}
+            title="Chat questions"
+            body="What the website help bot couldn't answer, to turn into FAQ answers."
+            stats={[{ label: "To answer", value: support.open }]}
           />
         )}
         <SectionCard

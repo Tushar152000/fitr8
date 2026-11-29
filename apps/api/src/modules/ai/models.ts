@@ -6,6 +6,9 @@
  * visual reasoning, half the price of Sol; the coach on gpt-6-luna — high-volume chat whose numbers
  * come from tools. Extraction runs at low effort (perception), the coach at medium.
  *
+ * The website support bot is not here: it runs on Gemini with its own model (SUPPORT_GEMINI_MODEL in
+ * env, same GEMINI_API_KEY, docs/CHATBOT.md), never on AI_PROVIDER.
+ *
  * Gemini, when GEMINI_API_KEY is set (ai.module.ts), for meal photos and typed meals only:
  * - photos on gemini-3.8-flash (stable): Gemini Flash led a 2026 independent calorie-from-photo
  *   benchmark (Nutrition5k); fast and about 5x cheaper per scan than Opus. Image at high resolution.

@@ -209,3 +209,10 @@ Both use the site header and footer.
 
 - **`/about`** (`about/page.tsx`): "About us" kicker, H1 "Eat smarter, train better, see progress.", one paragraph on what FITR8 is, three white cards (Log meals your way · Train with a plan · See your progress), then a lilac strip with the company name, address, not-medical-advice line and a Contact us button → `/contact`.
 - **`/contact`** (`contact/page.tsx`, `contact-section.tsx`, `contact.ts`): left, "Questions? Write to us.", the email with Copy, company name and address; right, a name, email and message form (checked with the API's `ContactMessageSchema`, message ≤2000) with a hidden honeypot field. Send posts to `POST /api/contact`, which emails `CONTACT_TO` (askfitr8@gmail.com) over SMTP with Reply-To set to the visitor; the form then turns into a thank-you card. Errors (rate limit, SMTP off or down) show above the button. Needs SMTP configured on the API (`docs/RELEASE.md`).
+
+## 5. Help chat ("Ask FITR8")
+
+A round launcher (bottom right, label above it) on every public page opens the help chat: answers about
+FITR8 from the FAQ, follow-up chips, and "Talk to the team", which opens `/contact?message=…` with the
+visitor's question filled in. Built in `app/(marketing)/_components/support-chat.tsx`; how it works, how
+to add the Gemini key and how to edit answers: `docs/CHATBOT.md`.

@@ -41,5 +41,6 @@ Triggers: every PR, push to main, manual (`workflow_dispatch` inputs: `deploy` (
 `turbo.json`: build `^build`, outputs dist/.next; test passes `TEST_DATABASE_URL`. Read installed turbo docs before changing config (AGENTS.md).
 
 - 2026-11-26: `apps/mobile/app.json` expo-camera / expo-image-picker permission strings now also mention the profile photo (native change → takes effect in the next store build; 0.5.0 needs one anyway). Font packages changed (Inter added, Figtree removed) — JS only, OTA-safe.
-
+- Support bot env (`.env.example`, docs/CHATBOT.md): `GEMINI_API_KEY` + `SUPPORT_GEMINI_MODEL` (the help bot's own Gemini model, never `AI_PROVIDER`; the API refuses to boot with a model and no key) and `SUPPORT_DAILY_LIMIT` (30/IP/day). Production: `ci-cd.yml` mounts the key only when the repo variable `SUPPORT_GEMINI_MODEL` is set.
 - Gemini meal photos (2026-11-28): repo variable `GEMINI_PHOTOS_ENABLED=true` makes `ci-cd.yml` mount secret `GEMINI_API_KEY`; `infra/gcp/setup.sh` asks for it as optional (and grants the runtime SA access via OPTIONAL_SECRETS); `infra/release-check.sh` requires it when the variable is true. Env templates list `GEMINI_API_KEY`.
+- One `GEMINI_API_KEY` serves both (2026-11-29 merge): `ci-cd.yml` mounts it once when `GEMINI_PHOTOS_ENABLED=true` or `SUPPORT_GEMINI_MODEL` is set; the key alone is valid (env only requires the key when a model ID is set; the bot uses the mock without a model). `release-check.sh` requires the key for either.
