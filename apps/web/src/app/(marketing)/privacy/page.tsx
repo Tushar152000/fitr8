@@ -26,9 +26,8 @@ export default function PrivacyPage() {
     >
       <h2>1. Who provides FITR8</h2>
       <p>
-        FITR8 is provided by Fitr8 Health &amp; Wellness Pvt. Ltd. (“FITR8”, “we”, “us”). Our
-        correspondence address is House No-61, Gali No-2, Near Narayan Farm House, Akash Nagar,
-        Ghaziabad, India. For privacy questions, requests or complaints, contact us at{" "}
+        FITR8 is provided by Fitr8 Health &amp; Wellness (“FITR8”, “we”, “us”). For privacy
+        questions, requests or complaints, contact us at{" "}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
 

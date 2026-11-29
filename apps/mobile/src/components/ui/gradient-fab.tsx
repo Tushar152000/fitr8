@@ -21,7 +21,8 @@ export function GradientFab({
     >
       <View style={[styles.fill, round]}>
         <MovingGradient width={size} height={size} />
-        {children}
+        {/* Its own layer: on web an icon (svg) right after the absolute gradient paints under it. */}
+        <View>{children}</View>
       </View>
     </Pressable>
   );

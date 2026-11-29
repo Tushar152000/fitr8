@@ -45,6 +45,7 @@
   --color-fitr8-footer: #101010;
   --color-fitr8-footer-text: #cbcddf;
   --color-fitr8-lilac-soft: #f3e8ff; /* features stage, stories band, selected rows */
+  --color-on-brand: #ffffff; /* text on a brand-filled surface (black under .site-dark's lime) */
 
   /* The landing page's signature: a hard deep-purple offset, only on things you can press or try. */
   --shadow-hard-sm: 4px 4px 0 var(--color-fitr8-deep);
@@ -381,5 +382,85 @@
   }
   .blog-prose .selectedCell {
     background: var(--color-fitr8-lilac-soft);
+  }
+}
+
+/* Hero phone demo (2026-11-30): a slow cinematic camera around the phone, the screen "scrolling",
+   and a tap ripple. */
+@keyframes hero-camera {
+  0%,
+  100% {
+    transform: translateY(0) rotateY(-16deg) rotateX(6deg) scale(0.96);
+  }
+  30% {
+    transform: translateY(-14px) rotateY(10deg) rotateX(2deg) scale(1.02);
+  }
+  55% {
+    transform: translateY(-6px) rotateY(4deg) rotateX(-4deg) scale(1.06);
+  }
+  80% {
+    transform: translateY(-12px) rotateY(-8deg) rotateX(4deg) scale(1);
+  }
+}
+
+/* Landing nav "Download": the arrow drops out of its box while the next one drops in. */
+@keyframes nav-drop {
+  0%,
+  15% {
+    transform: translateY(0);
+  }
+  60%,
+  100% {
+    transform: translateY(100%);
+  }
+}
+@keyframes nav-drop-in {
+  0%,
+  15% {
+    transform: translateY(-100%);
+  }
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* The dark website theme (new Figma, 2026-11-30), set on the (marketing) layout: black pages, lime
+   accent. It re-points the shared tokens, so every token-styled part of /about, /blog, /privacy,
+   /terms and /contact follows without per-page colour changes. Literal white/black utilities are
+   unaffected (use bg-surface for cards, text-on-brand on brand fills). */
+.site-dark {
+  --color-ground: #000000;
+  --color-surface: #161616;
+  --color-sunken: #1c1c1c;
+  --color-track: #262626;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-line-strong: rgb(255 255 255 / 0.18);
+  --color-ink: #ffffff;
+  --color-ink-2: rgb(255 255 255 / 0.72);
+  --color-ink-3: rgb(255 255 255 / 0.5);
+  --color-chip: #1c1c1c;
+  --color-fitr8: #d4f54a;
+  --color-brand: #d4f54a;
+  --color-brand-hover: #c4e43c;
+  --color-fitr8-deep: #2c3606;
+  --color-fitr8-lilac: #d4f54a;
+  --color-fitr8-ink: #ffffff;
+  --color-fitr8-soft: #161616;
+  --color-fitr8-lilac-soft: #1c1c1c;
+  --color-on-brand: #000000;
+  color-scheme: dark;
+}
+
+/* Hero QR brackets: a slow breathe outward and back. */
+@keyframes qr-breathe {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(var(--qr-dx, 0), var(--qr-dy, 0));
+    opacity: 1;
   }
 }

@@ -3,10 +3,8 @@ import { ContactMessageSchema } from "@fitr8/contracts";
 /** Public contact details (footer, contact section, Privacy, Terms) and the contact form checks. */
 export const CONTACT_EMAIL = "askfitr8@gmail.com";
 
-export const COMPANY_NAME = "Fitr8 Health & Wellness Pvt. Ltd.";
-
-export const CONTACT_ADDRESS =
-  "House No-61, Gali No-2, Near Narayan Farm House, Akash Nagar, Ghaziabad";
+/** Shown without "Pvt. Ltd." and without a postal address (user request 2026-11-30). */
+export const COMPANY_NAME = "Fitr8 Health & Wellness";
 
 export type ContactFields = { name: string; email: string; message: string };
 export type ContactErrors = Partial<Record<keyof ContactFields, string>>;

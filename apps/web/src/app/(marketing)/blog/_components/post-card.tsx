@@ -8,7 +8,7 @@ export function PostCard({ post, large }: { post: BlogPostSummaryDto; large?: bo
   return (
     <article
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-[20px] border border-line bg-white transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-hard-sm",
+        "group relative flex flex-col overflow-hidden rounded-[20px] border border-line bg-surface transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-hard-sm",
         large && "md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]",
       )}
     >

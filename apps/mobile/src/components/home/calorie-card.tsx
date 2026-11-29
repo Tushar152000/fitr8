@@ -138,7 +138,9 @@ export function CalorieCard({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      // On web a button role renders a <button>, and the goal chip inside is a button too: nested
+      // buttons are invalid HTML (dev error on the web preview). Phones keep the button role.
+      accessibilityRole={Platform.OS === "web" ? undefined : "button"}
       accessibilityLabel={back ? "Today's meals. Tap to show calories" : label}
       accessibilityHint={back ? undefined : "Shows today's meals"}
       onPress={toggle}

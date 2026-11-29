@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Wordmark } from "@/components/wordmark";
 import { CONTACT_EMAIL } from "./contact";
+import { FooterReveal } from "./footer-reveal";
 
 const COMPANY_LINKS = [
   { label: "Blog", href: "/blog" },
@@ -8,52 +10,68 @@ const COMPANY_LINKS = [
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms of Use", href: "/terms" },
 ];
-/** Dark footer: wordmark, live links and contact. */
+
+/**
+ * Footer (new Figma, 2026-11-30): black fading into olive at the bottom, the FITR8 wordmark and
+ * line, "Who are we" links and contact split by a hairline, then copyright and Site map. Only live
+ * links (no social icons until FITR8 has profiles, per docs/WEBSITE.md). `FooterReveal` gives the
+ * scroll parallax: the content settles into place and the olive light brightens as you arrive.
+ */
 export function SiteFooter() {
   return (
-    <footer className="bg-fitr8-footer pt-14 pb-10 text-[15px] text-fitr8-footer-text">
-      <div className="mx-auto max-w-[1300px] px-4 sm:px-6 lg:px-10">
-        <div className="grid gap-8 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div>
-            <p className="text-2xl font-extrabold tracking-[-0.02em] text-white">
-              FIT<span className="text-fitr8-lilac">R8</span>
-            </p>
-            <p className="mt-3 max-w-[26em]">
-              Helping you eat smarter, train better and see real progress, all in one app.
-            </p>
+    <footer className="bg-black text-[14px] text-white/75">
+      <FooterReveal
+        glow={
+          <>
+            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,#000_0%,#0d1002_28%,#2c3606_58%,#4d5f0b_82%,#5f7510_100%)]" />
+            <div className="absolute -bottom-40 left-1/2 h-[320px] w-[80%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(190,225,60,0.35),transparent_70%)] blur-2xl" />
+          </>
+        }
+      >
+        <div className="mx-auto max-w-[1100px] px-5 pt-16 pb-8 sm:px-8 sm:pt-20">
+          <div className="grid gap-10 md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,0.8fr)]">
+            <div>
+              <Link href="/" aria-label="FITR8 home" className="inline-block text-white">
+                <Wordmark className="h-[18px] w-auto" />
+              </Link>
+              <p className="mt-4 max-w-[24em] leading-relaxed text-white/70">
+                Helping you eat smarter, train better and see real progress, all in one app.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-4 text-[12px] font-semibold tracking-[0.08em] text-white uppercase">
+                Who are we
+              </h2>
+              <ul className="flex flex-col gap-2.5">
+                {COMPANY_LINKS.map((l) => (
+                  <li key={l.label}>
+                    <Link href={l.href} className="transition-colors hover:text-white">
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="md:border-l md:border-white/15 md:pl-8">
+              <h2 className="mb-4 text-[12px] font-semibold tracking-[0.08em] text-white uppercase">
+                Contact us
+              </h2>
+              <a href={`mailto:${CONTACT_EMAIL}`} className="transition-colors hover:text-white">
+                E-mail: {CONTACT_EMAIL}
+              </a>
+            </div>
           </div>
-          <div>
-            <h2 className="mb-3.5 text-[13px] font-semibold tracking-[0.08em] text-fitr8-lilac uppercase">
-              Who are we
-            </h2>
-            <ul className="flex flex-col gap-2.5">
-              {COMPANY_LINKS.map((l) => (
-                <li key={l.label}>
-                  <Link href={l.href} className="hover:text-white hover:underline">
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h2 className="mb-3.5 text-[13px] font-semibold tracking-[0.08em] text-fitr8-lilac uppercase">
-              Contact us
-            </h2>
-            <ul className="flex flex-col gap-2.5">
-              <li>
-                <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-white hover:underline">
-                  Email: {CONTACT_EMAIL}
-                </a>
-              </li>
-            </ul>
+          <div className="mt-14 flex flex-wrap justify-between gap-3 border-t border-white/15 pt-6 text-[12px] text-white/55">
+            <p>© 2026 Fitr8 Health &amp; Wellness. All rights reserved.</p>
+            <p className="flex gap-5">
+              <span>General fitness guidance, not medical advice.</span>
+              <a href="/sitemap.xml" className="transition-colors hover:text-white">
+                Site map
+              </a>
+            </p>
           </div>
         </div>
-        <div className="mt-11 flex flex-wrap justify-between gap-3 border-t border-white/12 pt-[22px] text-[13px] text-[#8d8fa3]">
-          <p>© 2026 Fitr8 Health &amp; Wellness Pvt. Ltd. All rights reserved.</p>
-          <p>General fitness guidance, not medical advice.</p>
-        </div>
-      </div>
+      </FooterReveal>
     </footer>
   );
 }
