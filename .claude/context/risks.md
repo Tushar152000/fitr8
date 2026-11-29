@@ -54,7 +54,7 @@ ARCHITECTURE §3.6 "Google only" + "worker cleanup hourly"; §3.2 ownership tabl
 
 ## Support chatbot (feat/ai-chatbot, 2026-11-29)
 
-- **Gemini key in production is opt-in.** `ci-cd.yml` mounts `GEMINI_API_KEY` and sets `SUPPORT_GEMINI_MODEL` only when the repo variable `SUPPORT_GEMINI_MODEL` is set (the secret must exist first, else the deploy fails). Until then prod runs the keyword fallback. Steps: docs/CHATBOT.md §1.
+- **Gemini key in production is opt-in.** `ci-cd.yml` mounts `GEMINI_API_KEY` and sets `SUPPORT_GEMINI_MODEL` only when the repo variable `SUPPORT_GEMINI_MODEL` is set (the secret must exist first, else the deploy fails). Until then prod runs the bot on OpenAI (`AI_MODELS.openai.support` on `OPENAI_API_KEY`, 2026-11-29). Steps: docs/CHATBOT.md §1.
 - **Free-tier privacy.** Google's free tier may use prompts to improve its products. Visitor questions (emails/phones removed first) go to Gemini. `/privacy` (29 Nov 2026) now names Google (Gemini) and says unanswered questions are saved without contact details; a paid key would remove Google's use, then update that line.
 - **Free-tier limits** (15 RPM, 500 RPD on gemini-3.5-flash-lite, per project, not guaranteed). On a Gemini failure the bot answers from the best keyword match and logs a failed `ai_calls` row; watch that count.
 - **`support_questions` has no cap or pruning.** One row per distinct question; abuse is bounded only by the per-IP daily cap (`SUPPORT_DAILY_LIMIT`, in memory per instance, resets on deploy) and the strict rate limit. Add pruning if it grows.

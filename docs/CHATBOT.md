@@ -7,7 +7,7 @@ thing as the signed-in AI **coach** (`modules/coach`, Premium, docs/ARCHITECTURE
 - **Answers:** `packages/db/prisma/data/support/*.md` (102 questions, 10 files). Human-readable copy of the
   first version: `docs/CHATBOT-FAQ.md`. The `.md` files in `data/support/` are the source of truth.
 - **API:** `POST /api/support/chat` in `apps/api/src/modules/support` (public, rate-limited).
-- **Model access:** `apps/api/src/modules/ai/support/` (the `SUPPORT_ANSWERER` port: Gemini, or the keyword mock without a key).
+- **Model access:** `apps/api/src/modules/ai/support/` (the `SUPPORT_ANSWERER` port, `chat.answerer.ts`: Gemini when `GEMINI_API_KEY` + `SUPPORT_GEMINI_MODEL` are set, else OpenAI on the main `OPENAI_API_KEY` when `AI_PROVIDER=openai` (model `AI_MODELS.openai.support` in `modules/ai/models.ts`), else the keyword mock).
 - **Widget:** `apps/web/src/app/(marketing)/_components/support-chat.tsx`, mounted in the marketing layout.
 
 ## 1. Add the Gemini key (what your colleague needs)
@@ -37,7 +37,7 @@ understand rewording, typos or Hindi.
 
    Leave `AI_PROVIDER` as it is (the coach, and the fallback for meal reading). The same key also sends
    meal photos and typed meals to Gemini (`apps/api/src/modules/ai/models.ts`). The key alone is fine
-   (the bot then stays on its keyword fallback); a model ID without the key stops the API from starting.
+   (the bot then stays on OpenAI, or the keyword fallback with `AI_PROVIDER=mock`); a model ID without the key stops the API from starting.
 
 2. Restart the API (`pnpm stop:all && pnpm start:lite`, or restart `pnpm dev`).
 3. Open the site (http://localhost:3000), click **Ask FITR8** and try the checks in §5.
@@ -54,7 +54,7 @@ Wired in `.github/workflows/ci-cd.yml`, off until you opt in (nothing changes on
    `GEMINI_PHOTOS_ENABLED=true` uses for meal reading; it is mounted once either way).
 
 If the variable is set but the secret doesn't exist, the deploy fails (same as the other optional
-features). With the variable unset, production runs the bot on its keyword-search fallback.
+features). With the variable unset, production runs the bot on OpenAI (`AI_PROVIDER=openai` and its key, already set); switching to Gemini is only the secret and this variable, no code change.
 Settings table: docs/RELEASE.md, docs/DEPLOY.md.
 
 ### Free tier: read before launch

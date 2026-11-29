@@ -158,7 +158,7 @@ describe("parseEnv", () => {
 });
 
 describe("support bot model (Gemini)", () => {
-  it("needs nothing: without a key the bot runs on the keyword mock", () => {
+  it("needs nothing: without a Gemini key the bot runs on OpenAI or the keyword mock", () => {
     const env = parseEnv(base);
     expect(env.GEMINI_API_KEY).toBeUndefined();
   });
