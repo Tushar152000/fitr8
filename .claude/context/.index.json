@@ -456,8 +456,8 @@
   }
  },
  "mobile": {
-  "syncedAt": "2026-11-27T22:51:26.033Z",
-  "head": "e6ea777",
+  "syncedAt": "2026-11-29T18:30:42.698Z",
+  "head": "edde32d",
   "files": {
    "apps/mobile/.claude/settings.json": "14b797af98bf",
    "apps/mobile/.gitignore": "1b3d2a4eff0b",
@@ -544,7 +544,7 @@
    "apps/mobile/src/components/health/sample.ts": "db87fb0e631c",
    "apps/mobile/src/components/health/status.ts": "8e4c5ae66ac2",
    "apps/mobile/src/components/health/today-card.tsx": "27dd437289a7",
-   "apps/mobile/src/components/home/calorie-card.tsx": "a8d31a88c102",
+   "apps/mobile/src/components/home/calorie-card.tsx": "105d3243d5d6",
    "apps/mobile/src/components/home/day-page.tsx": "65d49a86ab78",
    "apps/mobile/src/components/home/day-pager.tsx": "b66600a25942",
    "apps/mobile/src/components/home/day-switcher.tsx": "8135168afff8",
