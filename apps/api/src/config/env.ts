@@ -115,6 +115,8 @@ export const EnvSchema = z
     AI_PROVIDER: z.enum(["mock", "anthropic", "openai"]).default("mock"),
     ANTHROPIC_API_KEY: optional,
     OPENAI_API_KEY: optional,
+    /** Set to send meal photos and typed meals to Gemini (models.ts); AI_PROVIDER still answers everything else and is the fallback. */
+    GEMINI_API_KEY: optional,
     // Models are chosen in code (modules/ai/models.ts), never from env.
     /** Premium coach messages per user per local day. */
     COACH_DAILY_LIMIT: z.coerce.number().int().positive().default(40),

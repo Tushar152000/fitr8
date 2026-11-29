@@ -41,3 +41,5 @@ Triggers: every PR, push to main, manual (`workflow_dispatch` inputs: `deploy` (
 `turbo.json`: build `^build`, outputs dist/.next; test passes `TEST_DATABASE_URL`. Read installed turbo docs before changing config (AGENTS.md).
 
 - 2026-11-26: `apps/mobile/app.json` expo-camera / expo-image-picker permission strings now also mention the profile photo (native change → takes effect in the next store build; 0.5.0 needs one anyway). Font packages changed (Inter added, Figtree removed) — JS only, OTA-safe.
+
+- Gemini meal photos (2026-11-28): repo variable `GEMINI_PHOTOS_ENABLED=true` makes `ci-cd.yml` mount secret `GEMINI_API_KEY`; `infra/gcp/setup.sh` asks for it as optional (and grants the runtime SA access via OPTIONAL_SECRETS); `infra/release-check.sh` requires it when the variable is true. Env templates list `GEMINI_API_KEY`.

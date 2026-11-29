@@ -26,7 +26,7 @@ export class MockGateway implements ModelGateway {
 
     if (toolResult || req.toolChoice === "none") {
       const summary = toolResult?.is_error ? "I couldn't get that just now" : "Here's what I found";
-      const text = `${summary}. (Mock coach: set AI_PROVIDER=anthropic for real coaching.)`;
+      const text = `${summary}. (Mock coach: set AI_PROVIDER=anthropic for real coaching.)\n\n<follow_ups>\nWhat should I eat next?\nHow am I doing this week?\n</follow_ups>`;
       for (const word of text.split(/(?<= )/)) onTextDelta(word);
       return message([{ type: "text", text, citations: null }], "end_turn");
     }

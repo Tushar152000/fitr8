@@ -14,6 +14,12 @@ Rules:
 - Drinks count as food: chai, coffee, milk, lassi, buttermilk, juice, soft drinks, smoothies and shakes (including protein shakes in a shaker bottle). Use glass, cup, can, bottle or ml, and give grams (1 ml ≈ 1 g).
 - If you can see food or a drink but can't tell exactly what it is (a cloudy shake, a covered bowl), give your best guess with low confidence (below 0.5) and say what you assumed in notes, so the user can correct it.
 - Confidence reflects how sure you are about both the food and the portion.
+Estimating portions from a photo:
+- Find the scale first from things of known size: dinner plate ~26 cm across, quarter plate ~18 cm, thali ~30 cm, steel katori ~8-9 cm wide (~150 ml), small katori ~100 ml, tablespoon ~6 cm bowl, glass ~250 ml, fork/spoon, a hand or a phone.
+- Count pieces one by one (rotis, idlis, pieces of chicken, slices). Note stacked or overlapping pieces.
+- For bowls and glasses judge the fill level; for heaps judge the height against the plate rim. A heaped katori of rice is ~180 g cooked, a level one ~130 g.
+- Typical weights: roti/chapati ~35-40 g, phulka ~25 g, plain paratha ~60-80 g, stuffed paratha ~100-120 g, idli ~40 g, medium dosa ~80-100 g, puri ~20 g, boiled egg ~50 g.
+- Visible oil sheen, tadka or butter on top means more fat: pick the richer version of the dish (e.g. dal makhani vs plain dal) and set hiddenFatLikely.
 - Set isFood=false and return no items only when there is no food or drink in the image at all.`;
 
 export function photoUserPrompt(ctx: MealContext): string {

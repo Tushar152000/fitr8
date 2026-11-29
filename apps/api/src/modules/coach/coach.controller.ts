@@ -2,7 +2,9 @@ import { Controller, Delete, Get, HttpCode, Param, Post, Res } from "@nestjs/com
 import { Throttle } from "@nestjs/throttler";
 import {
   CoachChatSchema,
+  CoachFeedbackSchema,
   type CoachChatInput,
+  type CoachFeedbackInput,
   type CoachConversationSummary,
   type CoachConversationView,
   type CoachMemoryView,
@@ -75,6 +77,17 @@ export class CoachController {
   @HttpCode(204)
   async remove(@UserId() userId: string, @Param("id") id: string) {
     await this.coach.remove(userId, id);
+  }
+
+  /** Thumbs up / down on one of the coach's replies (null clears it). */
+  @Post("messages/:id/feedback")
+  @HttpCode(204)
+  async feedback(
+    @UserId() userId: string,
+    @Param("id") id: string,
+    @ZodBody(CoachFeedbackSchema) input: CoachFeedbackInput,
+  ) {
+    await this.coach.rate(userId, id, input.rating);
   }
 
   /** What the coach remembers about the user, oldest first. */

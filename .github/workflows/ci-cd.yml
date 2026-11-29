@@ -296,6 +296,7 @@ jobs:
           AI_PROVIDER: ${{ vars.AI_PROVIDER || 'openai' }}
           APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
           REVENUECAT: ${{ vars.REVENUECAT_ENABLED }}
+          GEMINI_PHOTOS: ${{ vars.GEMINI_PHOTOS_ENABLED }}
           SMTP_USER: ${{ vars.SMTP_USER }}
           SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
           # A repository variable, or a secret of the same name (either works).
@@ -314,6 +315,10 @@ jobs:
             secrets+=",ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest"
           else
             secrets+=",OPENAI_API_KEY=OPENAI_API_KEY:latest"
+          fi
+          # Meal photos and typed meals on Gemini (AI_PROVIDER stays the fallback). Off: the key is not mounted.
+          if [ "$GEMINI_PHOTOS" = true ]; then
+            secrets+=",GEMINI_API_KEY=GEMINI_API_KEY:latest"
           fi
           if [ -n "$APPLE_CLIENT_ID" ]; then
             envs+=",APPLE_CLIENT_ID=$APPLE_CLIENT_ID"
