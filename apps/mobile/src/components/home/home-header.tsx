@@ -61,7 +61,9 @@ export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) 
           >
             <View style={styles.premiumFill}>
               <MovingGradient />
-              <Crown size={14} color={c.highlight} fill={c.highlight} strokeWidth={2.2} />
+              <View>
+                <Crown size={14} color={c.highlight} fill={c.highlight} strokeWidth={2.2} />
+              </View>
               <Text variant="labelStrong" color={c.white}>
                 Go Premium
               </Text>

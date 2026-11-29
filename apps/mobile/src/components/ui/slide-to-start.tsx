@@ -100,7 +100,9 @@ export function SlideToStart({ label, onComplete }: { label: string; onComplete:
       <GestureDetector gesture={pan}>
         <Animated.View style={[styles.thumb, thumb]}>
           <MovingGradient width={THUMB} height={THUMB} />
-          <Play size={20} color="#ffffff" fill="#ffffff" />
+          <View>
+            <Play size={20} color="#ffffff" fill="#ffffff" />
+          </View>
         </Animated.View>
       </GestureDetector>
     </View>

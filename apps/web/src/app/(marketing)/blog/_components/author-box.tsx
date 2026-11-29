@@ -18,7 +18,7 @@ export function AuthorBox({ author }: { author: BlogAuthorDto }) {
         // eslint-disable-next-line @next/next/no-img-element -- served by the API
         <img src={author.avatarUrl} alt="" className="size-14 shrink-0 rounded-full object-cover" />
       ) : (
-        <div className="grid size-14 shrink-0 place-items-center rounded-full bg-fitr8 text-xl font-bold text-white">
+        <div className="grid size-14 shrink-0 place-items-center rounded-full bg-fitr8 text-xl font-bold text-on-brand">
           {author.name.slice(0, 1)}
         </div>
       )}

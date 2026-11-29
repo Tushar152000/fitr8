@@ -120,7 +120,9 @@ export function Shutter({
           ) : (
             <View style={[StyleSheet.absoluteFill, styles.center]}>
               <MovingGradient width={68} height={68} />
-              <Camera size={27.5} color={cam.white} strokeWidth={2} />
+              <View>
+                <Camera size={27.5} color={cam.white} strokeWidth={2} />
+              </View>
             </View>
           )}
         </View>

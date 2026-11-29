@@ -60,7 +60,7 @@ Yes, there is an app for both. Apple Health is supported on iPhone and Health Co
 Yes. You can sign in at fitr8.com, finish setup, view your home summary and chat with the coach on the web. Meal logging, scanning and the Workout tab are in the phone app.
 
 **Q7. Who makes FITR8?**
-FITR8 is provided by Fitr8 Health & Wellness Pvt. Ltd., based in India.
+FITR8 is provided by Fitr8 Health & Wellness, based in India.
 
 **Q8. Is FITR8 a replacement for a doctor or dietitian?**
 No. FITR8 gives general fitness and nutrition guidance. It does not diagnose or treat anything. For medical conditions, medication, pregnancy or injuries, talk to a qualified professional.

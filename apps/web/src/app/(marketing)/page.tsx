@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
+import { ContactSection } from "./_components/contact-section";
 import { Faq } from "./_components/faq";
-import { Features } from "./_components/features";
-import { FinalCta } from "./_components/final-cta";
-import { FromTheBlog } from "./_components/from-the-blog";
-import { Hero } from "./_components/hero";
-import { HowItWorks } from "./_components/how-it-works";
-import { Plans } from "./_components/plans";
+import { GlassNav } from "./_components/glass-nav";
+import { HeroDark } from "./_components/hero-dark";
+import { Mission } from "./_components/mission";
+import { Proof } from "./_components/proof";
 import { SiteFooter } from "./_components/site-footer";
-import { SiteHeader } from "./_components/site-header";
-import { Stats } from "./_components/stats";
-import { TargetCalculator } from "./_components/target-calculator";
-import { TrackBand } from "./_components/track-band";
+import { WhyFitr8 } from "./_components/why-fitr8";
 
 export const metadata: Metadata = {
   title: "FITR8 | Nutrition, workouts & progress together",
@@ -22,18 +18,15 @@ export const metadata: Metadata = {
 export default function LandingPage() {
   return (
     <>
-      <SiteHeader />
-      <main>
-        <Hero />
-        <TrackBand />
-        <Features />
-        <HowItWorks />
-        <TargetCalculator />
-        <Stats />
-        <FromTheBlog />
-        <Plans />
+      <GlassNav />
+      <main className="bg-black">
+        {/* The new Figma landing (2026-11-30): the old light sections were removed at the user's request. */}
+        <HeroDark />
+        <Mission />
+        <WhyFitr8 />
+        <Proof />
         <Faq />
-        <FinalCta />
+        <ContactSection heading="h2" />
       </main>
       <SiteFooter />
     </>

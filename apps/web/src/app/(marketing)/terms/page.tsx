@@ -16,7 +16,7 @@ export default function TermsPage() {
       intro={
         <p className="!mt-0 !text-lg">
           These terms apply when you use the FITR8 app or website (the “service”), provided by Fitr8
-          Health &amp; Wellness Pvt. Ltd. By creating an account you agree to them. Our{" "}
+          Health &amp; Wellness. By creating an account you agree to them. Our{" "}
           <Link href="/privacy">Privacy Policy</Link> explains how we handle your data.
         </p>
       }

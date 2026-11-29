@@ -1,31 +1,31 @@
 "use client";
 
 import { CONTACT_MESSAGE_MAX } from "@fitr8/contracts";
-import { ArrowRight, CircleCheck, Loader2, Mail, MapPin } from "lucide-react";
+import { ArrowRight, CircleCheck, Loader2, Mail } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { FieldError } from "@/components/ui/field-error";
 import { api, ApiError } from "@/lib/client/api";
-import {
-  COMPANY_NAME,
-  CONTACT_ADDRESS,
-  CONTACT_EMAIL,
-  type ContactErrors,
-  type ContactFields,
-  validateContact,
-} from "./contact";
+import { CONTACT_EMAIL, type ContactErrors, type ContactFields, validateContact } from "./contact";
 import { CopyEmail } from "./copy-email";
-import { ctaArrow, hardButton } from "./cta";
-import { PillWord } from "./section-head";
 
+const LIME = "#d4f54a";
 const input =
-  "w-full rounded-input border border-line-strong bg-surface px-4 text-base outline-none placeholder:text-ink-3/60 focus:border-ink aria-invalid:border-caution";
+  "w-full rounded-[12px] border border-white/10 bg-white/[0.04] px-4 text-base text-white outline-none transition-[border-color,background-color] duration-200 placeholder:text-white/30 hover:border-white/20 focus:border-[#d4f54a] focus:bg-white/[0.06] aria-invalid:border-caution";
 
 /**
- * The /contact page body (`initialMessage` comes from /contact?message=…, e.g. the help chat's "Talk to the team"): the address on the left, a short form on the right.
+ * The /contact page body (`initialMessage` comes from /contact?message=…, e.g. the help chat's "Talk to the team"): the email on the left, a short form on the right.
  * Send posts to POST /api/contact, which emails the team (Reply-To = the visitor); on success the
  * form is replaced by a thank-you card.
  */
-export function ContactSection({ initialMessage = "" }: { initialMessage?: string }) {
+export function ContactSection({
+  initialMessage = "",
+  heading = "h1",
+}: {
+  initialMessage?: string;
+  /** "h1" on /contact; "h2" where the form sits under the landing FAQ. */
+  heading?: "h1" | "h2";
+}) {
+  const Heading = heading;
   const id = useId();
   const [fields, setFields] = useState<ContactFields>({
     name: "",
@@ -86,146 +86,171 @@ export function ContactSection({ initialMessage = "" }: { initialMessage?: strin
   });
 
   return (
-    <section aria-labelledby="contact-heading" className="bg-white py-16 sm:py-24">
-      <div className="mx-auto grid max-w-[1300px] gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16 lg:px-10">
-        <div>
-          <p className="mb-3 text-[13px] font-semibold tracking-[0.08em] text-fitr8 uppercase">
-            Contact us
-          </p>
-          <h1
-            id="contact-heading"
-            className="max-w-[12em] text-[34px] leading-[1.1] font-semibold tracking-[-0.025em] text-balance sm:text-[48px]"
+    <section
+      id="contact"
+      aria-labelledby={`${id}-heading`}
+      className="scroll-mt-24 bg-black py-20 text-white sm:py-28"
+    >
+      <div className="mx-auto max-w-[1100px] px-5 sm:px-8">
+        <div className="flex items-center gap-6">
+          <Heading
+            id={`${id}-heading`}
+            className="shrink-0 text-[30px] leading-tight font-light tracking-[-0.02em] sm:text-[44px]"
           >
-            Questions? <PillWord>Write to us.</PillWord>
-          </h1>
-          <p className="mt-4 max-w-[30em] text-[17px] text-ink-2">
-            Feedback, a problem with your account, or something you’d like FITR8 to do. Send us a
-            message and we’ll get back to you as soon as we can.
-          </p>
-
-          <div className="mt-8 flex flex-col gap-6">
-            <div className="flex gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-fitr8 text-white shadow-hard-sm">
-                <Mail className="size-5" aria-hidden />
-              </span>
-              <div className="flex flex-col gap-2">
-                <p className="font-semibold">Email us directly</p>
-                <CopyEmail />
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-fitr8 text-white shadow-hard-sm">
-                <MapPin className="size-5" aria-hidden />
-              </span>
-              <div className="text-[15px] text-ink-2">
-                <p className="font-semibold text-fitr8-ink">{COMPANY_NAME}</p>
-                <address className="mt-1 not-italic">{CONTACT_ADDRESS}</address>
-              </div>
-            </div>
-          </div>
+            Contact Us
+          </Heading>
+          <span aria-hidden className="hidden h-px flex-1 bg-white/25 sm:block" />
         </div>
 
-        {status === "sent" ? (
-          <div
-            role="status"
-            className="flex flex-col items-start gap-4 self-start rounded-[24px] bg-fitr8-lilac-soft p-6 sm:p-9"
-          >
-            <span className="grid size-12 place-items-center rounded-xl bg-fitr8 text-white shadow-hard-sm">
-              <CircleCheck className="size-6" aria-hidden />
-            </span>
-            <h3 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">
-              Thanks, {fields.name.trim().split(/\s+/)[0]}. Your message is on its way.
-            </h3>
-            <p className="max-w-[30em] text-[17px] text-ink-2">
-              We’ll reply to {fields.email.trim()} as soon as we can.
+        <div className="mt-10 grid gap-10 sm:mt-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14">
+          <div>
+            <p className="text-[22px] leading-snug font-medium tracking-[-0.01em]">
+              Questions? <span style={{ color: LIME }}>Write to us.</span>
             </p>
-            <button
-              type="button"
-              onClick={reset}
-              className="mt-2 inline-flex h-11 items-center rounded-full bg-white px-5 text-[15px] font-semibold shadow-[0_0_0_1px_var(--color-line)] transition-colors hover:text-fitr8"
-            >
-              Send another message
-            </button>
-          </div>
-        ) : (
-          <form
-            noValidate
-            onSubmit={submit}
-            className="relative flex flex-col gap-5 self-start rounded-[24px] bg-fitr8-lilac-soft p-6 sm:p-9"
-          >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <label htmlFor={`${id}-name`} className="text-[15px] font-semibold">
-                  Your name
-                </label>
-                <input {...field("name")} autoComplete="name" className={`${input} h-[52px]`} />
-                {errors.name && <FieldError id={`${id}-name-error`}>{errors.name}</FieldError>}
-              </div>
-              <div className="flex flex-col gap-2">
-                <label htmlFor={`${id}-email`} className="text-[15px] font-semibold">
-                  Your email
-                </label>
-                <input
-                  {...field("email")}
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  className={`${input} h-[52px]`}
-                />
-                {errors.email && <FieldError id={`${id}-email-error`}>{errors.email}</FieldError>}
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <label htmlFor={`${id}-message`} className="text-[15px] font-semibold">
-                  Message
-                </label>
-                <span className="text-[13px] text-ink-3" aria-hidden>
-                  {fields.message.length}/{CONTACT_MESSAGE_MAX}
+            <p className="mt-3 max-w-[30em] text-[15px] leading-relaxed text-white/65">
+              Feedback, a problem with your account, or something you’d like FITR8 to do. Send us a
+              message and we’ll get back to you as soon as we can.
+            </p>
+
+            <div className="mt-8 flex flex-col gap-6">
+              <div className="flex gap-4">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[#d4f54a] ring-1 ring-white/10">
+                  <Mail className="size-5" aria-hidden />
                 </span>
+                <div className="flex flex-col gap-2">
+                  <p className="font-semibold">Email us directly</p>
+                  <CopyEmail tone="dark" />
+                </div>
               </div>
-              <textarea
-                {...field("message")}
-                rows={6}
-                maxLength={CONTACT_MESSAGE_MAX}
-                placeholder="How can we help?"
-                className={`${input} resize-y py-3`}
-              />
-              {errors.message && (
-                <FieldError id={`${id}-message-error`}>{errors.message}</FieldError>
-              )}
             </div>
-            {/* Honeypot: hidden from people and screen readers; bots that fill it are dropped server-side. */}
-            <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
-              <label htmlFor={`${id}-website`}>Website</label>
-              <input
-                ref={honeypot}
-                id={`${id}-website`}
-                name="website"
-                tabIndex={-1}
-                autoComplete="off"
-              />
-            </div>
-            {failure && <FieldError>{failure}</FieldError>}
-            <button
-              type="submit"
-              disabled={status === "sending"}
-              className={`${hardButton} self-start bg-fitr8 text-white disabled:pointer-events-none disabled:opacity-80`}
-            >
-              {status === "sending" ? (
-                <>
-                  Sending…
-                  <Loader2 className="size-5 animate-spin" aria-hidden />
-                </>
-              ) : (
-                <>
-                  Send message
-                  <ArrowRight className={ctaArrow} aria-hidden />
-                </>
-              )}
-            </button>
-          </form>
-        )}
+          </div>
+
+          {/* Error lines (FieldError) are ink on light pages; white here. */}
+          <div className="[&_p.text-ink]:text-white/85">
+            {status === "sent" ? (
+              <div
+                role="status"
+                className="flex flex-col items-start gap-4 rounded-[20px] bg-[#1c1c1c] p-6 ring-1 ring-white/[0.06] sm:p-9"
+              >
+                <span
+                  className="grid size-12 place-items-center rounded-xl text-black"
+                  style={{ background: LIME }}
+                >
+                  <CircleCheck className="size-6" aria-hidden />
+                </span>
+                <h3 className="text-[24px] leading-tight font-semibold tracking-[-0.02em]">
+                  Thanks, {fields.name.trim().split(/\s+/)[0]}. Your message is on its way.
+                </h3>
+                <p className="max-w-[30em] text-[15px] text-white/65">
+                  We’ll reply to {fields.email.trim()} as soon as we can.
+                </p>
+                <button
+                  type="button"
+                  onClick={reset}
+                  className="mt-2 inline-flex h-11 items-center rounded-full border border-white/15 px-5 text-[15px] font-semibold transition-colors hover:border-white/40"
+                >
+                  Send another message
+                </button>
+              </div>
+            ) : (
+              <form
+                noValidate
+                onSubmit={submit}
+                className="relative flex flex-col gap-5 rounded-[20px] bg-[#1c1c1c] p-6 ring-1 ring-white/[0.06] sm:p-8"
+              >
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor={`${id}-name`} className="text-[14px] font-medium text-white/80">
+                      Your name
+                    </label>
+                    <input
+                      {...field("name")}
+                      autoComplete="name"
+                      placeholder="Aarav Sharma"
+                      className={`${input} h-[52px]`}
+                    />
+                    {errors.name && <FieldError id={`${id}-name-error`}>{errors.name}</FieldError>}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label
+                      htmlFor={`${id}-email`}
+                      className="text-[14px] font-medium text-white/80"
+                    >
+                      Your email
+                    </label>
+                    <input
+                      {...field("email")}
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder="you@example.com"
+                      className={`${input} h-[52px]`}
+                    />
+                    {errors.email && (
+                      <FieldError id={`${id}-email-error`}>{errors.email}</FieldError>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <label
+                      htmlFor={`${id}-message`}
+                      className="text-[14px] font-medium text-white/80"
+                    >
+                      Message
+                    </label>
+                    <span className="text-[12px] text-white/40 tabular-nums" aria-hidden>
+                      {fields.message.length}/{CONTACT_MESSAGE_MAX}
+                    </span>
+                  </div>
+                  <textarea
+                    {...field("message")}
+                    rows={6}
+                    maxLength={CONTACT_MESSAGE_MAX}
+                    placeholder="How can we help?"
+                    className={`${input} resize-y py-3`}
+                  />
+                  {errors.message && (
+                    <FieldError id={`${id}-message-error`}>{errors.message}</FieldError>
+                  )}
+                </div>
+                {/* Honeypot: hidden from people and screen readers; bots that fill it are dropped server-side. */}
+                <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                  <label htmlFor={`${id}-website`}>Website</label>
+                  <input
+                    ref={honeypot}
+                    id={`${id}-website`}
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </div>
+                {failure && <FieldError>{failure}</FieldError>}
+                <button
+                  type="submit"
+                  disabled={status === "sending"}
+                  className="group inline-flex h-12 items-center gap-2 self-start rounded-full px-6 text-[15px] font-semibold text-black transition-[transform,filter] duration-200 hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-80"
+                  style={{ background: LIME }}
+                >
+                  {status === "sending" ? (
+                    <>
+                      Sending…
+                      <Loader2 className="size-5 animate-spin" aria-hidden />
+                    </>
+                  ) : (
+                    <>
+                      Send message
+                      <ArrowRight
+                        className="size-5 transition-transform duration-300 group-hover:translate-x-1"
+                        aria-hidden
+                      />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
