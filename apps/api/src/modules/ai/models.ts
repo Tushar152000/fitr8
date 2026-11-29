@@ -6,10 +6,18 @@
  * visual reasoning, half the price of Sol; the coach on gpt-6-luna — high-volume chat whose numbers
  * come from tools. Extraction runs at low effort (perception), the coach at medium.
  *
- * The website support bot is not here: it runs on Gemini with its own key (GEMINI_API_KEY and
- * SUPPORT_GEMINI_MODEL in env, docs/CHATBOT.md), never on AI_PROVIDER.
+ * The website support bot is not here: it runs on Gemini with its own model (SUPPORT_GEMINI_MODEL in
+ * env, same GEMINI_API_KEY, docs/CHATBOT.md), never on AI_PROVIDER.
+ *
+ * Gemini, when GEMINI_API_KEY is set (ai.module.ts), for meal photos and typed meals only:
+ * - photos on gemini-3.8-flash (stable): Gemini Flash led a 2026 independent calorie-from-photo
+ *   benchmark (Nutrition5k); fast and about 5x cheaper per scan than Opus. Image at high resolution.
+ * - typed meals on gemini-3.5-flash-lite (stable): Google's fastest, cheapest 3.5 model; turning
+ *   words into foods and portions needs no vision, and the food database prices matched items.
+ * Both at thinking LOW. The AI_PROVIDER model answers when Gemini fails.
  */
 export const AI_MODELS = {
   anthropic: { extraction: "claude-opus-5-5", coach: "claude-opus-5-5", coachEffort: "medium" },
   openai: { extraction: "gpt-6.1-terra", coach: "gpt-6-luna", coachEffort: "medium" },
+  gemini: { mealPhoto: "gemini-3.8-flash", mealText: "gemini-3.5-flash-lite" },
 } as const;

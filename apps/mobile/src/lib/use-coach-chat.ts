@@ -2,6 +2,8 @@ import type {
   CoachCard,
   CoachChatInput,
   CoachConversationView,
+  CoachFeedbackInput,
+  CoachFeedbackRating,
   CoachMessageView,
   CoachStreamEvent,
 } from "@fitr8/contracts";
@@ -9,6 +11,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, apiStream, errorMessage } from "@/lib/api";
 import { track } from "@/lib/analytics";
+import { haptic } from "@/lib/haptics";
 import { readConversationId, writeConversationId } from "@/lib/coach-store";
 import { openPremium, premiumFeatureOf } from "@/lib/premium";
 import { queryClient } from "@/lib/query";
@@ -19,11 +22,16 @@ export type ToolStatus = ToolEvent["status"];
 export type ToolChip = { id: string; label: string; status: ToolStatus };
 export type CoachMessage = {
   id: string;
+  /** The reply's id on the server (for feedback): set when it finished, or loaded from a past chat. */
+  serverId?: string;
   role: CoachMessageView["role"];
   text: string;
   tools: ToolChip[];
-  /** Cards a tool made for this reply (e.g. the drafted meal), live only. */
+  /** Cards a tool made for this reply (the drafted meal, water, a weigh-in). */
   cards?: CoachCard[];
+  /** Follow-up questions the coach offered (shown under the latest reply only). */
+  suggestions?: string[];
+  feedback?: CoachFeedbackRating | null;
   streaming?: boolean;
   /** The reply stopped before the coach finished (user stop, dropped connection, server error). */
   cut?: boolean;
@@ -32,12 +40,19 @@ export type CoachMessage = {
 export type CoachProblem = { kind: "limit" | "error"; message: string };
 
 export const COACH_MAX_LENGTH = 2000; // CoachChatSchema
+/** React Query key of the past-chats list (GET /api/coach/conversations). */
+export const COACH_CHATS_KEY = ["coach-chats"] as const;
 
 const fromView = (m: CoachMessageView): CoachMessage => ({
   id: m.id,
+  serverId: m.role === "assistant" ? m.id : undefined,
   role: m.role,
   text: m.text,
   tools: m.actions.map((label, i) => ({ id: `${m.id}-${i}`, label, status: "done" })),
+  // `?? []`: older API builds don't send these yet.
+  cards: m.cards ?? [],
+  suggestions: m.suggestions ?? [],
+  feedback: m.feedback ?? null,
 });
 
 function upsertTool(tools: ToolChip[], e: ToolEvent): ToolChip[] {
@@ -49,6 +64,7 @@ function upsertTool(tools: ToolChip[], e: ToolEvent): ToolChip[] {
  * The coach conversation: reopens the last thread, streams replies over SSE (text and tool chips),
  * and keeps the draft. When `locked` (free plan), sending keeps the draft and opens Premium.
  * `/coach?ask=…` opens with that question in the composer (not sent), e.g. the Meals suggestion card.
+ * Also: follow-up chips, rating replies, how many messages are left today, opening past chats.
  * Leaving the screen stops the reply (the server aborts the model stream on disconnect).
  */
 export function useCoachChat({ locked }: { locked: boolean }) {
@@ -61,6 +77,8 @@ export function useCoachChat({ locked }: { locked: boolean }) {
   const [draft, setDraft] = useState(() => (typeof ask === "string" ? ask.slice(0, COACH_MAX_LENGTH) : ""));
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<CoachProblem | null>(null);
+  /** Messages left today, from the last reply (null until one arrives). */
+  const [left, setLeft] = useState<number | null>(null);
   const streamRef = useRef<AbortController | null>(null);
 
   // Reopen the last thread, if there is one.
@@ -119,7 +137,8 @@ export function useCoachChat({ locked }: { locked: boolean }) {
     setDraft("");
     setSending(true);
     setMessages((all) => [
-      ...all,
+      // The previous reply's follow-ups are spent once something new is asked.
+      ...all.map((m) => (m.suggestions?.length ? { ...m, suggestions: [] } : m)),
       { id: userId, role: "user", text: message, tools: [] },
       { id: replyId, role: "assistant", text: "", tools: [], streaming: true },
     ]);
@@ -155,8 +174,13 @@ export function useCoachChat({ locked }: { locked: boolean }) {
                 ...(e.card ? { cards: [...(m.cards ?? []), e.card] } : {}),
               }));
               break;
+            case "suggestions":
+              patch((m) => ({ ...m, suggestions: e.items }));
+              break;
             case "done":
-              patch((m) => ({ ...m, streaming: false }));
+              patch((m) => ({ ...m, streaming: false, serverId: e.messageId, feedback: null }));
+              if (typeof e.left === "number") setLeft(e.left);
+              haptic.tap();
               break;
             case "error":
               serverError = e.message;
@@ -204,6 +228,7 @@ export function useCoachChat({ locked }: { locked: boolean }) {
       setSending(false);
       // The coach may have logged water or a weigh-in: refresh Today and Progress.
       if (usedTools) queryClient.invalidateQueries();
+      else void queryClient.invalidateQueries({ queryKey: COACH_CHATS_KEY });
     }
   }
 
@@ -222,6 +247,44 @@ export function useCoachChat({ locked }: { locked: boolean }) {
     writeConversationId(null);
   }
 
+  /** Reopen a past chat (from the history sheet). */
+  async function openChat(id: string) {
+    if (id === conversationId) return;
+    streamRef.current?.abort();
+    setProblem(null);
+    setMessages([]);
+    setStatus("loading");
+    await writeConversationId(id);
+    setReloads((n) => n + 1);
+  }
+
+  /** Delete a past chat; deleting the open one starts a new chat. */
+  async function deleteChat(id: string) {
+    await api(`/api/coach/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (id === conversationId) newChat();
+    void queryClient.invalidateQueries({ queryKey: COACH_CHATS_KEY });
+  }
+
+  /** Thumbs up / down on a reply (tap the same one again to clear). Optimistic; reverts on failure. */
+  async function rate(message: CoachMessage, rating: CoachFeedbackRating) {
+    if (!message.serverId) return;
+    const before = message.feedback ?? null;
+    const next = before === rating ? null : rating;
+    const set = (feedback: CoachFeedbackRating | null) =>
+      setMessages((all) => all.map((m) => (m.id === message.id ? { ...m, feedback } : m)));
+    set(next);
+    haptic.select();
+    try {
+      const body: CoachFeedbackInput = { rating: next };
+      await api(`/api/coach/messages/${encodeURIComponent(message.serverId)}/feedback`, {
+        method: "POST",
+        json: body,
+      });
+    } catch {
+      set(before);
+    }
+  }
+
   return {
     conversationId,
     messages,
@@ -235,5 +298,9 @@ export function useCoachChat({ locked }: { locked: boolean }) {
     send,
     stop,
     newChat,
+    openChat,
+    deleteChat,
+    rate,
+    left,
   };
 }

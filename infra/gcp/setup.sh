@@ -197,6 +197,9 @@ else
   echo "secret APPLE_PRIVATE_KEY exists"
 fi
 
+step "Gemini for meal photos and typed meals (optional; set repo variable GEMINI_PHOTOS_ENABLED=true to use it)"
+ask_optional_secret GEMINI_API_KEY "Gemini API key (from Google AI Studio)"
+
 step "RevenueCat / FITR8 Pro (optional)"
 ask_optional_secret REVENUECAT_SECRET_KEY "RevenueCat secret API key (sk_...)"
 if secret_exists REVENUECAT_SECRET_KEY && ! secret_exists REVENUECAT_WEBHOOK_AUTH; then
@@ -216,7 +219,7 @@ secret_exists REVENUECAT_SECRET_KEY && secret_exists REVENUECAT_WEBHOOK_AUTH && 
 
 step "IAM"
 SECRETS=(DATABASE_URL AUTH_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET "$AI_KEY" S3_ENDPOINT S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY)
-OPTIONAL_SECRETS=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY REVENUECAT_SECRET_KEY REVENUECAT_WEBHOOK_AUTH SMTP_PASS)
+OPTIONAL_SECRETS=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY REVENUECAT_SECRET_KEY REVENUECAT_WEBHOOK_AUTH SMTP_PASS GEMINI_API_KEY)
 for s in "${SECRETS[@]}" "${OPTIONAL_SECRETS[@]}"; do
   secret_exists "$s" || continue
   gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$RUNTIME_SA" \

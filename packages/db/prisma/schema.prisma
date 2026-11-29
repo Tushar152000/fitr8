@@ -803,6 +803,12 @@ model CoachMessage {
   text            String   @default("")
   /// Human labels of tools used in this turn ("Checked today's meals").
   actions         String[] @default([])
+  /// Cards the turn's tools made for the app (CoachCard[] from @fitr8/contracts), e.g. a drafted meal.
+  cards           Json?
+  /// Follow-up questions the coach offered after its reply (tappable chips in the app).
+  suggestions     String[] @default([])
+  /// The user's rating of this reply: "up" | "down" (null = not rated).
+  feedback        String?
   tokensIn        Int?
   tokensOut       Int?
   cacheReadTokens Int?

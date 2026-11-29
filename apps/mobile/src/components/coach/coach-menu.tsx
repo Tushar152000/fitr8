@@ -1,21 +1,26 @@
 import { router } from "expo-router";
-import { Brain, SquarePen, type LucideIcon } from "lucide-react-native";
+import { Brain, History, SquarePen, type LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { Sheet } from "@/components/sheet";
 import { Text } from "@/components/ui";
 import { makeStyles, radius, useColors } from "@/lib/theme";
 
-/** The coach header's sheet: start a new chat (when there is one to leave) or see what the coach remembers. */
+/**
+ * The coach header's sheet: start a new chat (when there is one to leave), past chats, or what the
+ * coach remembers.
+ */
 export function CoachMenu({
   open,
   onClose,
   canStartNew,
   onNewChat,
+  onPastChats,
 }: {
   open: boolean;
   onClose: () => void;
   canStartNew: boolean;
   onNewChat: () => void;
+  onPastChats: () => void;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title="Your coach">
@@ -31,6 +36,15 @@ export function CoachMenu({
             }}
           />
         )}
+        <MenuRow
+          icon={History}
+          label="Past chats"
+          hint="Reopen or delete an earlier conversation."
+          onPress={() => {
+            onClose();
+            onPastChats();
+          }}
+        />
         <MenuRow
           icon={Brain}
           label="What your coach remembers"

@@ -163,8 +163,14 @@ describe("support bot model (Gemini)", () => {
     expect(env.GEMINI_API_KEY).toBeUndefined();
   });
 
-  it("needs a model ID whenever the Gemini key is set, whatever AI_PROVIDER is", () => {
-    expect(() => parseEnv({ ...base, GEMINI_API_KEY: "k" })).toThrow(/SUPPORT_GEMINI_MODEL/);
+  it("takes the key alone (Gemini meal reading; the bot stays on the mock)", () => {
+    expect(parseEnv({ ...base, GEMINI_API_KEY: "k" }).SUPPORT_GEMINI_MODEL).toBeUndefined();
+  });
+
+  it("needs the key whenever a model ID is set, whatever AI_PROVIDER is", () => {
+    expect(() => parseEnv({ ...base, SUPPORT_GEMINI_MODEL: "some-model-id" })).toThrow(
+      /GEMINI_API_KEY/,
+    );
     const env = parseEnv({
       ...base,
       AI_PROVIDER: "mock",

@@ -35,8 +35,9 @@ understand rewording, typos or Hindi.
    SUPPORT_GEMINI_MODEL="<the model ID from step 2>"
    ```
 
-   Leave `AI_PROVIDER` as it is (photo scans and the coach). The API refuses to start if the key is set
-   without a model ID.
+   Leave `AI_PROVIDER` as it is (the coach, and the fallback for meal reading). The same key also sends
+   meal photos and typed meals to Gemini (`apps/api/src/modules/ai/models.ts`). The key alone is fine
+   (the bot then stays on its keyword fallback); a model ID without the key stops the API from starting.
 
 2. Restart the API (`pnpm stop:all && pnpm start:lite`, or restart `pnpm dev`).
 3. Open the site (http://localhost:3000), click **Ask FITR8** and try the checks in §5.
@@ -49,7 +50,8 @@ Wired in `.github/workflows/ci-cd.yml`, off until you opt in (nothing changes on
    `printf %s "$KEY" | gcloud secrets create GEMINI_API_KEY --data-file=- --project=fitlens-prod`.
    To rotate it later: `gcloud secrets versions add GEMINI_API_KEY --data-file=-`, then deploy.
 2. Set the GitHub repository variable `SUPPORT_GEMINI_MODEL` to the model ID (Settings, Secrets and
-   variables, Actions, Variables). The next deploy sets it on the API and mounts `GEMINI_API_KEY`.
+   variables, Actions, Variables). The next deploy sets it on the API and mounts `GEMINI_API_KEY` (the same secret
+   `GEMINI_PHOTOS_ENABLED=true` uses for meal reading; it is mounted once either way).
 
 If the variable is set but the secret doesn't exist, the deploy fails (same as the other optional
 features). With the variable unset, production runs the bot on its keyword-search fallback.

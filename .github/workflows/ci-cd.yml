@@ -296,6 +296,7 @@ jobs:
           AI_PROVIDER: ${{ vars.AI_PROVIDER || 'openai' }}
           APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
           REVENUECAT: ${{ vars.REVENUECAT_ENABLED }}
+          GEMINI_PHOTOS: ${{ vars.GEMINI_PHOTOS_ENABLED }}
           SMTP_USER: ${{ vars.SMTP_USER }}
           SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
           SUPPORT_GEMINI_MODEL: ${{ vars.SUPPORT_GEMINI_MODEL }}
@@ -330,11 +331,14 @@ jobs:
             envs+=",SMTP_HOST=$SMTP_HOST,SMTP_USER=$SMTP_USER"
             secrets+=",SMTP_PASS=SMTP_PASS:latest"
           fi
-          # The website help bot on Gemini (docs/CHATBOT.md): on when the repository variable
-          # SUPPORT_GEMINI_MODEL (a model ID from AI Studio) is set, and then the Secret Manager secret
-          # GEMINI_API_KEY must exist. Unset: the bot runs on its keyword-search fallback.
+          # Gemini, one Secret Manager secret GEMINI_API_KEY for both (mounted once):
+          # - GEMINI_PHOTOS_ENABLED=true: meal photos and typed meals on Gemini (AI_PROVIDER stays the fallback).
+          # - SUPPORT_GEMINI_MODEL (a model ID from AI Studio): the website help bot on Gemini
+          #   (docs/CHATBOT.md); unset, the bot runs on its keyword-search fallback.
           if [ -n "$SUPPORT_GEMINI_MODEL" ]; then
             envs+=",SUPPORT_GEMINI_MODEL=$SUPPORT_GEMINI_MODEL"
+          fi
+          if [ "$GEMINI_PHOTOS" = true ] || [ -n "$SUPPORT_GEMINI_MODEL" ]; then
             secrets+=",GEMINI_API_KEY=GEMINI_API_KEY:latest"
           fi
           # /admin's first admins (docs/ADMIN.md). Commas become ";" because commas separate this

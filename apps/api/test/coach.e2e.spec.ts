@@ -11,6 +11,21 @@ function events(body: string): CoachStreamEvent[] {
     .map((chunk) => JSON.parse(chunk.slice(6)) as CoachStreamEvent);
 }
 
+type Agent = Awaited<ReturnType<TestApp["signIn"]>>["agent"];
+
+/** POST /api/coach/chat with the SSE body buffered as text. */
+const chatWith = (agent: Agent, body: object) =>
+  agent
+    .post("/api/coach/chat")
+    .send(body)
+    .buffer(true)
+    .parse((res, cb) => {
+      let data = "";
+      res.setEncoding("utf8");
+      res.on("data", (c: string) => (data += c));
+      res.on("end", () => cb(null, data));
+    });
+
 describe("coach (agent loop, mock model)", () => {
   let t: TestApp;
   beforeAll(async () => {
@@ -24,17 +39,7 @@ describe("coach (agent loop, mock model)", () => {
     return user;
   }
 
-  const chat = (agent: Awaited<ReturnType<TestApp["signIn"]>>["agent"], body: object) =>
-    agent
-      .post("/api/coach/chat")
-      .send(body)
-      .buffer(true)
-      .parse((res, cb) => {
-        let data = "";
-        res.setEncoding("utf8");
-        res.on("data", (c: string) => (data += c));
-        res.on("end", () => cb(null, data));
-      });
+  const chat = chatWith;
 
   it("requires sign-in and a message", async () => {
     await t.http().post("/api/coach/chat").send({ message: "hi" }).expect(401);
@@ -276,5 +281,165 @@ describe("coach (agent loop, mock model)", () => {
     });
     const res = await agent.post("/api/coach/chat").send({ message: "one more" }).expect(429);
     expect(res.body.error).toMatch(/today's coach limit/);
+  });
+});
+
+// Its own app: chat is throttled per IP (20 a minute), and every test here chats.
+describe("coach replies: follow-ups, cards, messages left, feedback", () => {
+  let t: TestApp;
+  beforeAll(async () => {
+    t = await createTestApp({ premium: true });
+  });
+  afterAll(() => t.close());
+
+  async function onboardedUser() {
+    const user = await t.signIn("Coach Tester");
+    await user.agent.post("/api/onboarding").send(onboardingPayload()).expect(201);
+    return user;
+  }
+  const chat = chatWith;
+
+  it("offers follow-ups as chips, never as text, and keeps them only on the latest reply", async () => {
+    const { agent } = await onboardedUser();
+    const stream = events(
+      (await chat(agent, { message: "How am I doing today?" }).expect(200)).body,
+    );
+    const text = stream
+      .filter((e) => e.type === "text")
+      .map((e) => (e as { delta: string }).delta)
+      .join("");
+    expect(text).not.toContain("follow_ups");
+    expect(text.trim()).toMatch(/real coaching\.\)$/);
+    const suggestions = stream.find((e) => e.type === "suggestions");
+    expect(suggestions).toEqual({
+      type: "suggestions",
+      items: ["What should I eat next?", "How am I doing this week?"],
+    });
+    // Sent before done.
+    expect(stream.indexOf(suggestions!)).toBe(stream.length - 2);
+    const conversationId = (stream[0] as { conversationId: string }).conversationId;
+
+    let view = await agent.get(`/api/coach/conversations/${conversationId}`).expect(200);
+    expect(view.body.messages[1].text).not.toContain("follow_ups");
+    expect(view.body.messages[1].suggestions).toEqual(suggestions!.items);
+
+    await chat(agent, { conversationId, message: "And my week?" }).expect(200);
+    view = await agent.get(`/api/coach/conversations/${conversationId}`).expect(200);
+    const replies = view.body.messages.filter((m: { role: string }) => m.role === "assistant");
+    expect(replies[0].suggestions).toEqual([]);
+    expect(replies[1].suggestions).toHaveLength(2);
+  });
+
+  it("stores tool cards with the reply; a reopened meal card shows the meal as it is now", async () => {
+    const { agent } = await onboardedUser();
+    const stream = events(
+      (await chat(agent, { message: "I ate 2 roti and dal" }).expect(200)).body,
+    );
+    const conversationId = (stream[0] as { conversationId: string }).conversationId;
+    const card = (
+      stream.find((e) => e.type === "tool" && e.status === "done") as { card: { mealId: string } }
+    ).card;
+
+    const reply = async () =>
+      (await agent.get(`/api/coach/conversations/${conversationId}`).expect(200)).body.messages[1];
+    expect((await reply()).cards).toEqual([
+      expect.objectContaining({ kind: "meal_draft", mealId: card.mealId }),
+    ]);
+    expect((await reply()).cards[0].status).not.toBe("CONFIRMED");
+
+    // Logged since: the card says so. Deleted: it reads as DELETED.
+    const meal = (await agent.get(`/api/meals/${card.mealId}`).expect(200)).body;
+    await agent
+      .put(`/api/meals/${card.mealId}`)
+      .send({
+        items: meal.items.map(
+          (i: { name: string; quantity: number; unit: string; grams: number }) => ({
+            name: i.name,
+            quantity: i.quantity,
+            unit: i.unit,
+            grams: i.grams,
+          }),
+        ),
+      })
+      .expect(200);
+    expect((await reply()).cards[0].status).toBe("CONFIRMED");
+    await agent.delete(`/api/meals/${card.mealId}`).expect(204);
+    expect((await reply()).cards[0].status).toBe("DELETED");
+  });
+
+  it("logs water and a weigh-in with cards, including the change since last time", async () => {
+    const { agent, userId } = await onboardedUser();
+    const water = events(
+      (await chat(agent, { message: "I drank 500 ml of water" }).expect(200)).body,
+    );
+    expect(water.find((e) => e.type === "tool" && e.status === "done")).toMatchObject({
+      card: { kind: "water_logged", ml: 500, consumedMl: 500 },
+    });
+
+    // Onboarding saved today's 82 kg; today's weigh-in replaces it, so the change is against the
+    // last earlier day with a weight.
+    const now = new Date();
+    await t.prisma.bodyMetric.create({
+      data: {
+        userId,
+        date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 3)),
+        weightKg: 80,
+      },
+    });
+    const weigh = events(
+      (await chat(agent, { message: "I weigh 78.4 kg today" }).expect(200)).body,
+    );
+    const card = (weigh.find((e) => e.type === "tool" && e.status === "done") as { card: object })
+      .card;
+    expect(card).toEqual({ kind: "weigh_in", weightKg: 78.4, changeKg: -1.6, waistCm: null });
+  });
+
+  it("tells the app how many messages are left today", async () => {
+    const { agent } = await onboardedUser();
+    const stream = events((await chat(agent, { message: "hello" }).expect(200)).body);
+    // Premium: 40 a day, this was the first.
+    expect(stream.at(-1)).toMatchObject({ type: "done", left: 39 });
+  });
+
+  it("rates the coach's replies, only the user's own", async () => {
+    const { agent } = await onboardedUser();
+    const stream = events((await chat(agent, { message: "hello" }).expect(200)).body);
+    const conversationId = (stream[0] as { conversationId: string }).conversationId;
+    const view = await agent.get(`/api/coach/conversations/${conversationId}`).expect(200);
+    const [mine, reply] = view.body.messages as { id: string; feedback: string | null }[];
+    expect(reply!.feedback).toBeNull();
+    // The id sent with "done" is the reply's id in the listed conversation.
+    expect(stream.at(-1)).toMatchObject({ type: "done", messageId: reply!.id });
+
+    await t
+      .http()
+      .post(`/api/coach/messages/${reply!.id}/feedback`)
+      .send({ rating: "up" })
+      .expect(401);
+    await agent
+      .post(`/api/coach/messages/${reply!.id}/feedback`)
+      .send({ rating: "great" })
+      .expect(400);
+    await agent.post(`/api/coach/messages/nope/feedback`).send({ rating: "up" }).expect(404);
+    // Only replies can be rated.
+    await agent.post(`/api/coach/messages/${mine!.id}/feedback`).send({ rating: "up" }).expect(404);
+    const other = await onboardedUser();
+    await other.agent
+      .post(`/api/coach/messages/${reply!.id}/feedback`)
+      .send({ rating: "down" })
+      .expect(404);
+
+    await agent
+      .post(`/api/coach/messages/${reply!.id}/feedback`)
+      .send({ rating: "down" })
+      .expect(204);
+    let after = await agent.get(`/api/coach/conversations/${conversationId}`).expect(200);
+    expect(after.body.messages[1].feedback).toBe("down");
+    await agent
+      .post(`/api/coach/messages/${reply!.id}/feedback`)
+      .send({ rating: null })
+      .expect(204);
+    after = await agent.get(`/api/coach/conversations/${conversationId}`).expect(200);
+    expect(after.body.messages[1].feedback).toBeNull();
   });
 });
