@@ -16,16 +16,26 @@ import { Line } from "@/components/skeletons";
 import { MovingGradient, Text } from "@/components/ui";
 import type { CoachMessage } from "@/lib/use-coach-chat";
 import { makeStyles, radius, useColors } from "@/lib/theme";
+import type { CoachFeedbackRating } from "@fitr8/contracts";
+import { WaterLoggedCard, WeighInCard } from "./log-cards";
 import { MealDraftCard } from "./meal-draft-card";
+import { ReplyActions } from "./reply-actions";
 import { RichText } from "./rich-text";
 import { ToolStatusChip } from "./tool-status-chip";
 
 /**
  * One message in the coach thread. Yours sits right on the strong tone; the coach's sits left on
  * the surface next to its avatar, with its tool chips above, pulsing dots until the first words,
- * its formatting drawn (`RichText`), any cards a tool made (the drafted meal) and a note if cut.
+ * its formatting drawn (`RichText`, long-press to copy once finished), any cards a tool made (the
+ * drafted meal, water, a weigh-in), a note if cut, and helpful / not helpful / share underneath.
  */
-export function Bubble({ message: m }: { message: CoachMessage }) {
+export function Bubble({
+  message: m,
+  onRate,
+}: {
+  message: CoachMessage;
+  onRate?: (message: CoachMessage, rating: CoachFeedbackRating) => void;
+}) {
   const c = useColors();
   const styles = useStyles();
   const reduce = useReducedMotion();
@@ -54,13 +64,22 @@ export function Bubble({ message: m }: { message: CoachMessage }) {
         )}
         {(m.text || thinking) && (
           <View style={[styles.bubble, styles.theirs]} accessibilityLiveRegion={m.streaming ? "polite" : "none"}>
-            {m.text ? <RichText text={m.text} /> : <ThinkingDots />}
+            {m.text ? <RichText text={m.text} selectable={!m.streaming} /> : <ThinkingDots />}
           </View>
         )}
         {m.cards?.map((card, i) =>
-          card.kind === "meal_draft" ? <MealDraftCard key={`${card.mealId}-${i}`} card={card} /> : null,
+          card.kind === "meal_draft" ? (
+            <MealDraftCard key={`meal-${card.mealId}-${i}`} card={card} />
+          ) : card.kind === "water_logged" ? (
+            <WaterLoggedCard key={`water-${i}`} card={card} />
+          ) : card.kind === "weigh_in" ? (
+            <WeighInCard key={`weigh-${i}`} card={card} />
+          ) : null,
         )}
         {m.cut && <Text variant="meta">Reply stopped before it finished.</Text>}
+        {!m.streaming && m.serverId && m.text && onRate && (
+          <ReplyActions text={m.text} feedback={m.feedback ?? null} onRate={(r) => onRate(m, r)} />
+        )}
       </View>
     </View>
   );

@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type {
+  CoachCard,
   CoachConversationSummary,
   CoachConversationView,
+  CoachFeedbackRating,
   CoachMessageView,
   CoachStreamEvent,
 } from "@fitr8/contracts";
@@ -19,6 +21,8 @@ import {
 } from "./agent/model-gateway.js";
 import { COACH_SYSTEM_PROMPT } from "./coach.prompt.js";
 import { CoachContext } from "./context.js";
+import { FollowUpStream, splitFollowUps } from "./follow-ups.js";
+import { MealsService, type CoachMealState } from "../meals/meals.service.js";
 import { isOffTopic, OFF_TOPIC_REPLY } from "./scope.js";
 import { BillingService } from "../billing/billing.service.js";
 import { CoachToolbox } from "./tools/coach-toolbox.js";
@@ -39,6 +43,8 @@ export interface PreparedTurn {
   history: BetaMessageParam[];
   /** Clearly not about fitness or health: answered with OFF_TOPIC_REPLY, no model call. */
   offTopic: boolean;
+  /** Messages the user can still send today after this one. */
+  left: number;
   release: () => Promise<void>;
 }
 
@@ -57,6 +63,7 @@ export class CoachService {
     private readonly lock: TurnLock,
     private readonly billing: BillingService,
     private readonly context: CoachContext,
+    private readonly meals: MealsService,
     @Inject(MODEL_GATEWAY) private readonly gateway: ModelGateway,
   ) {}
 
@@ -137,6 +144,7 @@ export class CoachService {
         conversationId: conversation.id,
         history,
         offTopic: isOffTopic(input.message),
+        left: Math.max(0, limit - sentToday - 1),
         release,
       };
     } catch (err) {
@@ -148,7 +156,8 @@ export class CoachService {
   /** Runs the agent for a prepared turn, streaming events. Never throws: failures become an `error` event. */
   async runTurn(turn: PreparedTurn, send: (event: CoachStreamEvent) => void, signal: AbortSignal) {
     send({ type: "conversation", conversationId: turn.conversationId });
-    let lastMessageId: string | null = null;
+    // The reply's id as `get` lists it: its first stored row (a reply with tool calls spans several).
+    let replyId: string | null = null;
     try {
       if (turn.offTopic) {
         const reply = await this.prisma.coachMessage.create({
@@ -161,28 +170,40 @@ export class CoachService {
           select: { id: true },
         });
         send({ type: "text", delta: OFF_TOPIC_REPLY });
-        send({ type: "done", messageId: reply.id });
+        send({ type: "done", messageId: reply.id, left: turn.left });
         return;
       }
+      // The reply's <follow_ups> block never reaches the screen as text: it becomes chips.
+      const followUps = new FollowUpStream();
+      let suggestions: string[] = [];
       const outcome = await runAgent({
         gateway: this.gateway,
         system: SYSTEM,
         tools: this.toolbox.forUser(turn.userId, turn.conversationId),
         history: turn.history,
         signal,
-        onEvent: (e) => send(e),
+        onEvent: (e) => {
+          if (e.type !== "text") return send(e);
+          const shown = followUps.push(e.delta);
+          if (shown) send({ type: "text", delta: shown });
+        },
         onStep: async (step) => {
-          lastMessageId = await this.persistStep(turn.conversationId, step);
+          const held = followUps.flush();
+          if (held) send({ type: "text", delta: held });
+          const saved = await this.persistStep(turn.conversationId, step);
+          replyId ??= saved.id;
+          suggestions = saved.suggestions;
         },
         onModelCall: (call) => this.recordCall(turn.userId, call),
       });
 
-      if (outcome.status === "completed" && lastMessageId) {
+      if (outcome.status === "completed" && replyId) {
         await this.prisma.coachConversation.update({
           where: { id: turn.conversationId },
           data: { updatedAt: new Date() },
         });
-        send({ type: "done", messageId: lastMessageId });
+        if (suggestions.length) send({ type: "suggestions", items: suggestions });
+        send({ type: "done", messageId: replyId, left: turn.left });
       } else if (outcome.status === "refused") {
         send({
           type: "error",
@@ -226,17 +247,42 @@ export class CoachService {
           // transcript JSON to find them.
           where: { NOT: { role: "user", text: "" } },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-          select: { id: true, role: true, text: true, actions: true, createdAt: true },
+          select: {
+            id: true,
+            role: true,
+            text: true,
+            actions: true,
+            cards: true,
+            suggestions: true,
+            feedback: true,
+            createdAt: true,
+          },
         },
       },
     });
     if (!conversation) throw notFound("Conversation");
+    const messages = toViews(conversation.messages);
+    // Meal cards show the meal as it is now (logged since, or deleted), not as it was drafted.
+    const mealIds = messages.flatMap((m) =>
+      m.cards.flatMap((c) => (c.kind === "meal_draft" ? [c.mealId] : [])),
+    );
+    const states = await this.meals.cardStates(userId, mealIds);
+    for (const m of messages) m.cards = m.cards.map((c) => withMealState(c, states));
     return {
       id: conversation.id,
       title: conversation.title,
       updatedAt: conversation.updatedAt.toISOString(),
-      messages: toViews(conversation.messages),
+      messages,
     };
+  }
+
+  /** Rate one of the coach's replies (the id of the reply as listed by `get`). 404 if not theirs. */
+  async rate(userId: string, messageId: string, rating: CoachFeedbackRating | null) {
+    const { count } = await this.prisma.coachMessage.updateMany({
+      where: { id: messageId, role: "assistant", conversation: { userId } },
+      data: { feedback: rating },
+    });
+    if (!count) throw notFound("Message");
   }
 
   async remove(userId: string, id: string) {
@@ -244,9 +290,17 @@ export class CoachService {
     if (!count) throw notFound("Conversation");
   }
 
-  /** Writes one agent step atomically (assistant turn + its tool results). Returns the assistant message id. */
-  private async persistStep(conversationId: string, step: AgentStep): Promise<string> {
+  /**
+   * Writes one agent step atomically (assistant turn + its tool results). Returns the assistant
+   * message id and the follow-ups its text offered. The display text drops the <follow_ups> block;
+   * the transcript (`content`) keeps it, so the model sees what it offered.
+   */
+  private async persistStep(
+    conversationId: string,
+    step: AgentStep,
+  ): Promise<{ id: string; suggestions: string[] }> {
     const usage = step.response.usage;
+    const { text, suggestions } = splitFollowUps(step.text);
     const rows = await this.prisma.$transaction(
       step.messages.map((m, i) =>
         this.prisma.coachMessage.create({
@@ -254,8 +308,12 @@ export class CoachService {
             conversationId,
             role: m.role,
             content: m.content as Prisma.InputJsonValue,
-            text: i === 0 ? step.text : "",
+            text: i === 0 ? text : "",
             actions: i === 0 ? step.actions : [],
+            ...(i === 0 && step.cards.length
+              ? { cards: step.cards as unknown as Prisma.InputJsonValue }
+              : {}),
+            ...(i === 0 ? { suggestions } : {}),
             // createdAt ties are broken by insertion order via the id sort in reads.
             ...(i === 0
               ? {
@@ -269,7 +327,7 @@ export class CoachService {
         }),
       ),
     );
-    return rows[0]!.id;
+    return { id: rows[0]!.id, suggestions };
   }
 
   private async recordCall(
@@ -311,15 +369,27 @@ function titleFrom(message: string): string {
  * one bubble per assistant reply.
  */
 function toViews(
-  rows: { id: string; role: string; text: string; actions: string[]; createdAt: Date }[],
+  rows: {
+    id: string;
+    role: string;
+    text: string;
+    actions: string[];
+    cards: Prisma.JsonValue;
+    suggestions: string[];
+    feedback: string | null;
+    createdAt: Date;
+  }[],
 ): CoachMessageView[] {
   const views: CoachMessageView[] = [];
   for (const row of rows) {
     const prev = views.at(-1);
+    const cards = Array.isArray(row.cards) ? (row.cards as unknown as CoachCard[]) : [];
     if (row.role === "assistant" && prev?.role === "assistant") {
       // Steps of the same reply (tool calls, then the answer) render as one bubble.
       prev.text = [prev.text, row.text].filter(Boolean).join("\n\n");
       prev.actions.push(...row.actions);
+      prev.cards.push(...cards);
+      if (row.suggestions.length) prev.suggestions = [...row.suggestions];
       continue;
     }
     views.push({
@@ -327,8 +397,27 @@ function toViews(
       role: row.role === "assistant" ? "assistant" : "user",
       text: row.text,
       actions: [...row.actions],
+      cards,
+      suggestions: [...row.suggestions],
+      feedback: row.feedback === "up" || row.feedback === "down" ? row.feedback : null,
       createdAt: row.createdAt.toISOString(),
     });
   }
+  // Follow-ups only make sense after the latest reply.
+  const last = views.at(-1);
+  for (const v of views) if (v !== last || v.role !== "assistant") v.suggestions = [];
   return views;
+}
+
+/** A stored meal card updated to the meal's current state; a deleted meal reads as DELETED. */
+function withMealState(card: CoachCard, states: Map<string, CoachMealState>): CoachCard {
+  if (card.kind !== "meal_draft") return card;
+  const state = states.get(card.mealId);
+  if (!state) return { ...card, status: "DELETED" };
+  return {
+    ...card,
+    status: state.status,
+    kcal: state.kcal ?? card.kcal,
+    items: state.items.length ? state.items : card.items,
+  };
 }

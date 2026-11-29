@@ -29,6 +29,8 @@ export interface AgentStep {
   text: string;
   /** Labels of tools that ran successfully in this step. */
   actions: string[];
+  /** Cards those tools made for the app (never sent to the model). */
+  cards: CoachCard[];
   response: BetaMessage;
   latencyMs: number;
 }
@@ -128,12 +130,12 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
       case "max_tokens":
         // A cut-off tool input can still look valid — never run it. Plain text is kept as-is.
         if (toolUses.length) return { status: "failed", reason: "max_tokens" };
-        await onStep({ messages: [assistant], text, actions: [], response, latencyMs });
+        await onStep({ messages: [assistant], text, actions: [], cards: [], response, latencyMs });
         return { status: "completed" };
       case "pause_turn":
       case "compaction":
         transcript.push(assistant);
-        await onStep({ messages: [assistant], text, actions: [], response, latencyMs });
+        await onStep({ messages: [assistant], text, actions: [], cards: [], response, latencyMs });
         continue;
       case "tool_use": {
         if (!toolUses.length) break;
@@ -150,6 +152,7 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
           messages: [assistant, toolMessage],
           text,
           actions: results.filter((r) => r.ok).map((r) => r.label),
+          cards: results.flatMap((r) => (r.card ? [r.card] : [])),
           response,
           latencyMs,
         });
@@ -158,7 +161,7 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
     }
 
     // end_turn, stop_sequence, or a tool_use stop with no tool calls.
-    await onStep({ messages: [assistant], text, actions: [], response, latencyMs });
+    await onStep({ messages: [assistant], text, actions: [], cards: [], response, latencyMs });
     return { status: "completed" };
   }
   return { status: "completed" };
@@ -172,7 +175,12 @@ async function runTool(
   use: Anthropic.Beta.BetaToolUseBlock,
   onEvent: (e: AgentEvent) => void,
   signal: AbortSignal,
-): Promise<{ ok: boolean; label: string; block: Anthropic.Beta.BetaToolResultBlockParam }> {
+): Promise<{
+  ok: boolean;
+  label: string;
+  card?: CoachCard;
+  block: Anthropic.Beta.BetaToolResultBlockParam;
+}> {
   const tool = tools.get(use.name);
   const label = tool?.label ?? use.name;
   const fail = (message: string) => {
@@ -219,6 +227,7 @@ async function runTool(
     return {
       ok: true,
       label,
+      card,
       block: { type: "tool_result", tool_use_id: use.id, content: serializeToolResult(output) },
     };
   } catch (err) {

@@ -1,6 +1,6 @@
 import type { CoachMealDraftCard } from "@fitr8/contracts";
 import { router, type Href } from "expo-router";
-import { ChevronRight, Utensils } from "lucide-react-native";
+import { Check, ChevronRight, Utensils } from "lucide-react-native";
 import { View } from "react-native";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { PillButton, Text } from "@/components/ui";
@@ -11,23 +11,44 @@ import { makeStyles, radius, useColors } from "@/lib/theme";
  * The meal the coach drafted (`draft_meal`), as a card in the chat (2026-11-28: the coach said
  * "review it in the app" with nothing to tap). Items and kcal when read, "Reading your meal…" while
  * it's still being analysed; "Review & log" opens the meal's review screen. Not logged until then.
+ * In a reopened chat the card shows the meal as it is now: logged (tick, "View meal") or removed.
  */
 export function MealDraftCard({ card }: { card: CoachMealDraftCard }) {
   const c = useColors();
   const styles = useStyles();
   const reduce = useReducedMotion();
   const reading = card.status === "PENDING" || card.status === "ANALYZING";
+  const logged = card.status === "CONFIRMED";
+  const removed = card.status === "DELETED";
+  const failed = card.status === "FAILED";
   const slot = MEAL_LABEL[card.mealType as MealType] ?? "Meal";
+  const title = logged ? `${slot} · logged` : removed ? `${slot} · removed` : `${slot} · ready to review`;
+  const meta = reading
+    ? "Reading your meal…"
+    : logged
+      ? "Counted in today's totals"
+      : removed
+        ? "This meal was deleted"
+        : failed
+          ? "Couldn't read it. Open to fix or retry"
+          : "Not logged until you confirm";
   return (
-    <Animated.View entering={reduce ? undefined : FadeInDown.duration(280)} style={styles.card}>
+    <Animated.View
+      entering={reduce ? undefined : FadeInDown.duration(280)}
+      style={[styles.card, removed && { opacity: 0.6 }]}
+    >
       <View style={styles.head}>
-        <View style={styles.icon}>
-          <Utensils size={16} color={c.brandText} strokeWidth={2.2} />
+        <View style={[styles.icon, logged && { backgroundColor: c.proteinSoft }]}>
+          {logged ? (
+            <Check size={16} color={c.protein} strokeWidth={2.6} />
+          ) : (
+            <Utensils size={16} color={c.brandText} strokeWidth={2.2} />
+          )}
         </View>
         <View style={{ flex: 1, gap: 1 }}>
-          <Text variant="labelStrong">{slot} · ready to review</Text>
+          <Text variant="labelStrong">{title}</Text>
           <Text variant="caption" color={c.ink2}>
-            {reading ? "Reading your meal…" : "Not logged until you confirm"}
+            {meta}
           </Text>
         </View>
         {card.kcal != null && (
@@ -40,7 +61,7 @@ export function MealDraftCard({ card }: { card: CoachMealDraftCard }) {
           </Text>
         )}
       </View>
-      {card.items.length > 0 && (
+      {card.items.length > 0 && !removed && (
         <View style={styles.items}>
           {card.items.map((it, i) => (
             <View key={`${it.name}-${i}`} style={styles.item}>
@@ -56,12 +77,15 @@ export function MealDraftCard({ card }: { card: CoachMealDraftCard }) {
           ))}
         </View>
       )}
-      <PillButton
-        label="Review & log"
-        trailingIcon={ChevronRight}
-        onPress={() => router.push(`/log/${card.mealId}` as Href)}
-        style={{ alignSelf: "stretch" }}
-      />
+      {!removed && (
+        <PillButton
+          label={logged ? "View meal" : "Review & log"}
+          variant={logged ? "secondary" : "primary"}
+          trailingIcon={ChevronRight}
+          onPress={() => router.push(`/log/${card.mealId}` as Href)}
+          style={{ alignSelf: "stretch" }}
+        />
+      )}
     </Animated.View>
   );
 }

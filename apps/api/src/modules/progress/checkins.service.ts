@@ -97,6 +97,16 @@ export class CheckinsService {
   }
 
   /** Weigh-ins only (rows with a weight), oldest first. */
+  /** The latest weight recorded before `date` (kg), or null: for "−0.4 kg since last time". */
+  async previousWeight(userId: string, date: Date): Promise<number | null> {
+    const row = await this.prisma.bodyMetric.findFirst({
+      where: { userId, date: { lt: date }, ...HAS_WEIGHT },
+      orderBy: { date: "desc" },
+      select: { weightKg: true },
+    });
+    return row?.weightKg ?? null;
+  }
+
   async list(userId: string) {
     const rows = await this.prisma.bodyMetric.findMany({
       where: { userId, ...HAS_WEIGHT },

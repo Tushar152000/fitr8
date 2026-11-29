@@ -83,6 +83,9 @@ describe("fromView", () => {
         role: "assistant",
         text: "Hi",
         actions: ["Checked your plan"],
+        cards: [],
+        suggestions: [],
+        feedback: null,
         createdAt: "",
       }).tools,
     ).toEqual([{ id: "m-0", label: "Checked your plan", status: "done" }]);
