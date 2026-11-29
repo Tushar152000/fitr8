@@ -35,8 +35,9 @@ export function useCoachSuggestions(): string[] {
   else if (today?.type === "rest") out.push("What should I do on a rest day?");
 
   for (const general of [
+    hour < 20 ? "Plan my meals for the rest of today" : "Plan my meals for tomorrow",
+    "How did my week go?",
     "Why is my calorie target what it is?",
-    "How many sets a week to build muscle?",
     "Help me start running",
   ]) {
     if (out.length >= 5) break;

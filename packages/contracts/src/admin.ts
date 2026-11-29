@@ -34,6 +34,8 @@ export interface AdminMeDto {
     blog: { publish: boolean; manageContent: boolean; assignAuthor: boolean };
     /** In-app feedback (/admin/feedback): `read` = may open the section. */
     feedback: { read: boolean };
+    /** Questions the website help bot couldn't answer (/admin/support). */
+    support: { read: boolean; manage: boolean };
     /** Active users and signups (/admin/users, 2026-11-28): `read` = may open the section. */
     users: { read: boolean };
   };

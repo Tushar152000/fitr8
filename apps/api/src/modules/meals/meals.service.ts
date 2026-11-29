@@ -33,6 +33,13 @@ export interface StatusResult<T> {
 type CreatedMeal = { id: string; status: MealLogStatus };
 
 /** A meal as the coach sees a draft: what was found, the amounts and the numbers. */
+/** A meal's state as the coach's chat card shows it. */
+export interface CoachMealState {
+  status: string;
+  kcal: number | null;
+  items: { name: string; kcal: number }[];
+}
+
 const MEAL_DRAFT_SELECT = {
   id: true,
   date: true,
@@ -193,6 +200,33 @@ export class MealsService {
   }
 
   /** A meal as the coach describes a draft: items, amounts and the numbers (no raw model output). */
+  /**
+   * Current state of the user's meals by id, for the coach's meal cards in a reopened chat (logged
+   * since, still being read, or deleted = missing from the map).
+   */
+  async cardStates(userId: string, ids: string[]) {
+    if (!ids.length) return new Map<string, CoachMealState>();
+    const rows = await this.prisma.mealLog.findMany({
+      where: { userId, id: { in: ids } },
+      select: {
+        id: true,
+        status: true,
+        totalKcal: true,
+        items: { select: { name: true, kcal: true }, orderBy: { id: "asc" }, take: 6 },
+      },
+    });
+    return new Map<string, CoachMealState>(
+      rows.map((r) => [
+        r.id,
+        {
+          status: r.status,
+          kcal: r.status === "READY" || r.status === "CONFIRMED" ? Math.round(r.totalKcal) : null,
+          items: r.items.map((i) => ({ name: i.name, kcal: Math.round(i.kcal) })),
+        },
+      ]),
+    );
+  }
+
   async draftView(userId: string, id: string) {
     const log = await this.prisma.mealLog.findFirst({
       where: { id, userId },

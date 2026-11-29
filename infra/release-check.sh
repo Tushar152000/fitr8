@@ -86,6 +86,8 @@ PUBLIC_URL="${PUBLIC_URL:-$(var PUBLIC_URL)}"
 API_PUBLIC_URL="${API_PUBLIC_URL:-$(var API_PUBLIC_URL)}"
 APPLE_CLIENT_ID="$(var APPLE_CLIENT_ID)"
 REVENUECAT_ENABLED="$(var REVENUECAT_ENABLED)"
+GEMINI_PHOTOS_ENABLED="$(var GEMINI_PHOTOS_ENABLED)"
+SUPPORT_GEMINI_MODEL="$(var SUPPORT_GEMINI_MODEL)"
 SMTP_USER="$(var SMTP_USER)"
 AI_PROVIDER="$(var AI_PROVIDER)"
 AI_PROVIDER="${AI_PROVIDER:-openai}"
@@ -97,6 +99,7 @@ required=(DATABASE_URL AUTH_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET S3_ENDPOINT
 if [ "$AI_PROVIDER" = anthropic ]; then required+=(ANTHROPIC_API_KEY); else required+=(OPENAI_API_KEY); fi
 [ -n "$APPLE_CLIENT_ID" ] && required+=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY)
 [ "$REVENUECAT_ENABLED" = true ] && required+=(REVENUECAT_SECRET_KEY REVENUECAT_WEBHOOK_AUTH)
+{ [ "$GEMINI_PHOTOS_ENABLED" = true ] || [ -n "$SUPPORT_GEMINI_MODEL" ]; } && required+=(GEMINI_API_KEY)
 [ -n "$SMTP_USER" ] && required+=(SMTP_PASS)
 for s in "${required[@]}"; do
   if [ -z "$(g secrets versions list "$s" --filter=state=ENABLED --limit=1 --format='value(name)')" ]; then

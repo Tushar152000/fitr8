@@ -67,3 +67,10 @@ Subpath exports (`package.json`): `./nutrition ./training ./dates ./format ./bar
 - (2026-11-28) `@fitr8/domain/training` `free-preview.ts` (+ test): `FREE_PREVIEW_EXERCISES = 2`, `freeSampleDate(days)` (first non-rest day by date, else null), `previewExercises(list, isSampleDay)` → `{ shown, locked }`. Contracts `training.ts`: `TrainingWeekDto.preview` + `sampleDate`, `TrainingDayDto.lockedExercises`.
 - (2026-11-28) `@fitr8/domain/training` `setup-defaults.ts` (+ test): `SETUP_DAYS`, `SETUP_MINUTES`, `setupDefaults({ trainingDaysPerWeek, sessionMinutes, equipment, goal })`. Contracts `TrainingStateDto.summary` adds experience, equipment, injuries, targetWeightKg, targetDate.
 - (2026-11-28) `@fitr8/domain/users-admin` (+ test; package export added): `usersAdminCan(role, "read")` ADMIN only, `ACTIVE_WINDOWS`, `dailyCounts(dates, days, now)` (UTC buckets, oldest first, zeros). Contracts `admin.ts`: `AdminMeDto.sections.users`, `AdminUsersOverviewDto`.
+
+## Support chatbot (2026-11-28/29, docs/CHATBOT.md)
+
+- Migrations `20261128100000_support_faqs` (table `support_faqs`: slug PK, section, question, answer, keywords; enum `AiCallType` + `SUPPORT_CHAT`) and `20261129100000_support_questions` (table `support_questions`: id, question, unique `key`, `count`, `status` enum `SupportQuestionStatus` OPEN/ANSWERED/IGNORED, firstAskedAt, lastAskedAt; index status+lastAskedAt).
+- Seed: `prisma/data/support/*.md` (10 section files, `## Question` + answer + optional `Keywords:` line; 102 entries) → `support_faqs` via `scripts/support-faq.ts` (`parseSupportFiles`, tested in `support-faq.spec.ts`); entries removed from the files are deleted on the next seed.
+- Contracts `support.ts`: `SupportChatSchema` (message ≤ 500, history ≤ 6), `SupportChatReply {reply, answered, suggestions}`, `SupportQuestionsQuerySchema`, `SupportQuestionUpdateSchema`, `AdminSupportQuestionDto/…sDto`; `AdminMeDto.sections.support {read, manage}`.
+- Domain `@fitr8/domain/support` (`support.ts`): `supportCan(role, "read"|"manage")` = ADMIN and EDITOR. Test `support.test.ts`.

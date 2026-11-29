@@ -10,6 +10,7 @@ One staff admin at `/admin` for every internal tool. The blog is the first secti
 /admin/no-access    Signed in, but not staff
 /admin/blog/*       Blog section (docs/BLOG.md)
 /admin/feedback     Feedback section: users' in-app feedback (admins only)
+/admin/support      Chat questions: what the website help bot couldn't answer (admins and editors)
 ```
 
 ## Staff and roles
@@ -80,6 +81,25 @@ card on the admin home; e2e `test/admin-users.e2e.spec.ts`.
 active goal's kind and dates, usage counts (meals total and last 7 days, last meal, water logs,
 workouts, coach messages typed) and up to 10 signed-in devices. By design **no health values**
 (weight, measurements, birth date, sex, health-app data) and no meal contents; the e2e checks it.
+
+## Chat questions section (support bot)
+
+The website help bot ("Ask FITR8", docs/CHATBOT.md) saves every question it can't answer, so the team
+can turn them into FAQ answers. `support_questions` (owned by `modules/support`): one row per distinct
+question (`key` = lower-cased text without punctuation), `count` of asks, `status` OPEN / ANSWERED /
+IGNORED. **Visitor text is sanitised first** (emails, web addresses and phone-number-like digit runs
+removed, cut to 300 characters) and no visitor identity, IP or session is stored. Greetings, off-topic
+questions and questions the FAQ answers are not collected.
+
+- `GET /api/admin/support/questions?status=&page=` lists one status, most asked first, 50 a page, with
+  `open` (the count to answer). `PATCH /api/admin/support/questions/:id {status}` marks one answered,
+  ignored, or open again. A question marked ANSWERED that visitors ask again goes back to OPEN.
+- Rules: `@fitr8/domain/support` `supportCan`: ADMIN and EDITOR read and manage; AUTHOR can't (403).
+  `sections.support {read, manage}` in `AdminMeDto`.
+- Web: `app/admin/(panel)/support/page.tsx` (tabs To answer / Answered / Ignored), menu "Support → Chat
+  questions", card on the admin home. "Copy as FAQ stubs" copies the open questions as `## Question`
+  headings to paste into a file in `packages/db/prisma/data/support/` (then `pnpm db:seed`).
+- e2e `test/support-questions.e2e.spec.ts`.
 
 ## Code
 

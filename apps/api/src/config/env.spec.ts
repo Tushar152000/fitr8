@@ -156,3 +156,28 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...base, SESSION_MAX_DAYS: "60" })).toThrow(/SESSION_MAX_DAYS/);
   });
 });
+
+describe("support bot model (Gemini)", () => {
+  it("needs nothing: without a key the bot runs on the keyword mock", () => {
+    const env = parseEnv(base);
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+  });
+
+  it("takes the key alone (Gemini meal reading; the bot stays on the mock)", () => {
+    expect(parseEnv({ ...base, GEMINI_API_KEY: "k" }).SUPPORT_GEMINI_MODEL).toBeUndefined();
+  });
+
+  it("needs the key whenever a model ID is set, whatever AI_PROVIDER is", () => {
+    expect(() => parseEnv({ ...base, SUPPORT_GEMINI_MODEL: "some-model-id" })).toThrow(
+      /GEMINI_API_KEY/,
+    );
+    const env = parseEnv({
+      ...base,
+      AI_PROVIDER: "mock",
+      GEMINI_API_KEY: "k",
+      SUPPORT_GEMINI_MODEL: "some-model-id",
+    });
+    expect(env.SUPPORT_GEMINI_MODEL).toBe("some-model-id");
+    expect(env.AI_PROVIDER).toBe("mock");
+  });
+});

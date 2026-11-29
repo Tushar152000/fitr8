@@ -115,9 +115,21 @@ export const EnvSchema = z
     AI_PROVIDER: z.enum(["mock", "anthropic", "openai"]).default("mock"),
     ANTHROPIC_API_KEY: optional,
     OPENAI_API_KEY: optional,
-    // Models are chosen in code (modules/ai/models.ts), never from env.
+    // Models are chosen in code (modules/ai/models.ts), never from env (the one exception: SUPPORT_GEMINI_MODEL).
+    /**
+     * Google Gemini key (https://aistudio.google.com/apikey), independent of AI_PROVIDER. Set, meal
+     * photos and typed meals go to Gemini (models.ts; AI_PROVIDER answers when it fails). With
+     * SUPPORT_GEMINI_MODEL too, the website help bot runs on Gemini; else it uses the keyword mock
+     * (docs/CHATBOT.md).
+     */
+    GEMINI_API_KEY: optional,
+    /** The help bot's Gemini model ID from AI Studio. Env, not code, because Google renames and retires them often. */
+    SUPPORT_GEMINI_MODEL: optional,
     /** Premium coach messages per user per local day. */
     COACH_DAILY_LIMIT: z.coerce.number().int().positive().default(40),
+
+    /** Website support bot questions per IP per day (in memory, per process; docs/CHATBOT-FAQ.md). */
+    SUPPORT_DAILY_LIMIT: z.coerce.number().int().positive().default(30),
 
     /** Premium photo scans (meals and labels) per user per local day: fair use (docs/PREMIUM.md). */
     AI_PRO_DAILY_LIMIT: z.coerce.number().int().positive().default(10),
@@ -201,6 +213,13 @@ export const EnvSchema = z
         code: "custom",
         path: ["ANTHROPIC_API_KEY"],
         message: "required when AI_PROVIDER=anthropic",
+      });
+    }
+    if (env.SUPPORT_GEMINI_MODEL && !env.GEMINI_API_KEY) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GEMINI_API_KEY"],
+        message: "required when SUPPORT_GEMINI_MODEL is set",
       });
     }
     if (env.AI_PROVIDER === "openai" && !env.OPENAI_API_KEY) {

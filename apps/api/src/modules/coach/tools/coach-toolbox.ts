@@ -76,6 +76,33 @@ export function mealDraftCard(output: unknown, mealType: string): CoachCard | nu
   };
 }
 
+/** log_water's output as the chat card. */
+export function waterCard(output: unknown): CoachCard | null {
+  const o = output as { logged?: number; consumedMl?: number; targetMl?: number };
+  if (typeof o?.logged !== "number" || typeof o.consumedMl !== "number") return null;
+  return {
+    kind: "water_logged",
+    ml: o.logged,
+    consumedMl: o.consumedMl,
+    targetMl: o.targetMl ?? 0,
+  };
+}
+
+/** log_weigh_in's output as the chat card. */
+export function weighInCard(output: unknown): CoachCard | null {
+  const o = output as {
+    metric?: { weightKg?: number; waistCm?: number | null };
+    changeKg?: number | null;
+  };
+  if (typeof o?.metric?.weightKg !== "number") return null;
+  return {
+    kind: "weigh_in",
+    weightKg: o.metric.weightKg,
+    changeKg: typeof o.changeKg === "number" ? o.changeKg : null,
+    waistCm: typeof o.metric.waistCm === "number" ? o.metric.waistCm : null,
+  };
+}
+
 /**
  * Builds the coach's tools for one user. The user id is closed over here — the model cannot supply it.
  * Tools are thin: each calls one application service, so rules stay in one place (the same code the
@@ -186,6 +213,7 @@ export class CoachToolbox {
           const day = await this.water.getDay(userId, date);
           return forModel({ logged: ml, consumedMl: day.consumedMl, targetMl: day.targetMl });
         },
+        card: (output) => waterCard(output),
       }),
       defineTool({
         name: "log_weigh_in",
@@ -196,8 +224,16 @@ export class CoachToolbox {
           weightKg: z.number().min(25).max(300),
           waistCm: z.number().min(40).max(200).optional(),
         }),
-        run: async ({ weightKg, waistCm }) =>
-          forModel(await this.checkins.logWeighIn(userId, { weightKg, waistCm })),
+        run: async ({ weightKg, waistCm }) => {
+          const saved = await this.checkins.logWeighIn(userId, { weightKg, waistCm });
+          const previousKg = await this.checkins.previousWeight(userId, saved.metric.date);
+          return forModel({
+            ...saved,
+            previousKg,
+            changeKg: previousKg == null ? null : Math.round((weightKg - previousKg) * 10) / 10,
+          });
+        },
+        card: (output) => weighInCard(output),
       }),
       defineTool({
         name: "draft_meal",
