@@ -411,6 +411,20 @@ model AccountDeletionFeedback {
   @@map("account_deletion_feedback")
 }
 
+/// A deleted account whose photos (meals, labels, avatar) are not yet confirmed gone from storage.
+/// Written in the account-deletion transaction, removed once storage confirms; the hourly purge on
+/// worker processes retries what is left. No relation: the user row is already gone. Owned by `users`.
+model PhotoPurge {
+  userId    String   @id
+  attempts  Int      @default(0)
+  lastError String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@map("photo_purges")
+}
+
 /// In-app "Send feedback" (Help & support). Read by staff at /admin/feedback (docs/ADMIN.md).
 model Feedback {
   id         String   @id @default(cuid())

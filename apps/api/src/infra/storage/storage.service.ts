@@ -84,9 +84,17 @@ export class StorageService implements OnApplicationBootstrap {
       );
       const keys = (page.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []));
       if (keys.length) {
-        await this.s3.send(
+        // Quiet mode doesn't throw for objects it couldn't delete: it lists them in `Errors`.
+        const result = await this.s3.send(
           new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: keys, Quiet: true } }),
         );
+        const failed = result.Errors ?? [];
+        if (failed.length) {
+          const first = failed[0];
+          throw new Error(
+            `${failed.length} of ${keys.length} objects under ${prefix} not deleted (${first?.Code ?? "error"}: ${first?.Message ?? "unknown"})`,
+          );
+        }
         removed += keys.length;
       }
       token = page.IsTruncated ? page.NextContinuationToken : undefined;

@@ -75,8 +75,15 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
         {step === "why" ? (
           <>
             <Text color={c.ink2}>
-              Deleting removes your meals, weigh-ins, workouts, streak, saved meals and plan for good. We can&apos;t
-              bring them back. You can download a copy first from Settings → Privacy &amp; data.
+              Deleting removes, for good: your profile and goal, meals and food photos, water, weigh-ins and
+              measurements, workouts and plan, coach chats and memory, health app data, reminders and Premium status. We
+              can&apos;t bring them back. You can download your meals, weigh-ins and measurements first from Settings →
+              Privacy &amp; data.
+            </Text>
+            <Text size={13} color={c.ink3}>
+              Photos leave our storage straight away, or within hours if storage is briefly unavailable. Copies in
+              encrypted backups expire on their own. Food data you added from nutrition labels stays, with nothing
+              linking it to you.
             </Text>
             <Text size={13} color={c.cautionText}>
               Paying for FITR8 Premium through {PLATFORM_STORE}? Cancel it there too: deleting your account doesn&apos;t

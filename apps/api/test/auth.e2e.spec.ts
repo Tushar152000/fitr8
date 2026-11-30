@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestApp, type TestApp } from "./support/app.js";
 
 type Agent = ReturnType<typeof request.agent>;
@@ -627,6 +627,58 @@ describe("auth", () => {
       const before = await t.prisma.accountDeletionFeedback.count();
       await agent.delete("/api/account").expect(204);
       expect(await t.prisma.accountDeletionFeedback.count()).toBe(before);
+    });
+
+    it("unlinks label scans, keeps the photo purge pending while storage is down, retries until it works", async () => {
+      const { StorageService } = await import("../src/infra/storage/storage.service.js");
+      const { PhotoPurgeService } = await import("../src/modules/users/photo-purge.service.js");
+      const storage = t.app.get(StorageService);
+      const purges = t.app.get(PhotoPurgeService);
+      const { agent, userId } = await t.signIn();
+      const scanned = await t.prisma.food.create({
+        data: {
+          name: `Label scan ${randomUUID()}`,
+          source: "LABEL_SCAN",
+          kcalPer100g: 400,
+          proteinPer100g: 10,
+          carbsPer100g: 60,
+          fatPer100g: 12,
+          submittedById: userId,
+        },
+      });
+
+      // The test S3 endpoint is unreachable: the account still goes, the purge stays pending.
+      await agent.delete("/api/account").expect(204);
+      expect(await t.prisma.user.count({ where: { id: userId } })).toBe(0);
+      // Their label scan stays for others, with nothing linking it to them.
+      expect(await t.prisma.food.findUnique({ where: { id: scanned.id } })).toMatchObject({
+        submittedById: null,
+      });
+      expect(await t.prisma.photoPurge.findUnique({ where: { userId } })).toMatchObject({
+        attempts: 1,
+        lastError: expect.any(String),
+      });
+
+      // Asking again does nothing: the session is gone with the account.
+      await agent.delete("/api/account").expect(401);
+
+      // The sweep tries again (other suites' deleted users too); still down → one more attempt.
+      const failing = vi
+        .spyOn(storage, "deleteUserPhotos")
+        .mockRejectedValue(new Error("2 of 3 objects not deleted"));
+      await purges.run();
+      expect(await t.prisma.photoPurge.findUnique({ where: { userId } })).toMatchObject({
+        attempts: 2,
+        lastError: "2 of 3 objects not deleted",
+      });
+
+      // Storage back → the purge clears the user's prefixes and the row goes.
+      failing.mockResolvedValue(4);
+      const result = await purges.run();
+      expect(failing).toHaveBeenLastCalledWith(userId);
+      expect(result?.purged).toBeGreaterThanOrEqual(1);
+      expect(await t.prisma.photoPurge.findUnique({ where: { userId } })).toBeNull();
+      failing.mockRestore();
     });
   });
 
