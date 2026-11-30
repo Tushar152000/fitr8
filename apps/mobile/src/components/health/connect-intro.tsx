@@ -6,7 +6,7 @@ import { radius, useColors } from "@/lib/theme";
 const PROMISES = [
   "Read only: FITR8 never changes your health data",
   "Saved securely to your FITR8 account, never sold or used for ads",
-  "Disconnect or delete it all at any time",
+  "Deleted with your account, whenever you choose",
 ];
 
 /** Before connecting: what FITR8 reads from Apple Health / Health Connect and how it's kept. */

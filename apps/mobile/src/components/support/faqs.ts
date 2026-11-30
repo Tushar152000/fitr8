@@ -36,7 +36,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: `What does FITR8 read from ${PLATFORM_HEALTH_APP.replace(" / ", " or ")}?`,
-    a: "Only what you allow, and read only: FITR8 never changes your health data. It shows your steps, heart rate, BMI, blood oxygen, sleep and recovery, and your coach can use them. Disconnect, or delete everything FITR8 synced, any time from Profile → Apps & devices.",
+    a: "Only what you allow, and read only: FITR8 never changes your health data. It shows your steps, heart rate, BMI, blood oxygen, sleep and recovery, and your coach can use them. You can stop sharing any time in Apple Health or Health Connect, and deleting your account deletes everything FITR8 synced.",
   },
   {
     q: "Can I export or delete my data?",

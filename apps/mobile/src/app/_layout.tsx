@@ -183,6 +183,8 @@ function Routes() {
       <AppStack.Protected guard={signedIn}>
         <AppStack.Screen name="onboarding" />
       </AppStack.Protected>
+      {/* Privacy, terms and community guidelines: readable signed in or out. Last, so it's never a fallback. */}
+      <AppStack.Screen name="legal/[doc]" />
     </AppStack>
   );
 }

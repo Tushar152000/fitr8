@@ -12,10 +12,9 @@ import { Card, FieldError, IconTile, PillButton, Skeleton, StatusPill, Text } fr
 import { track } from "@/lib/analytics";
 import { errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { confirmAction } from "@/lib/confirm";
 import { formatInt } from "@/lib/format";
 import { healthAdapter, platformLabel } from "@/lib/health";
-import { connectHealth, disconnectHealth, syncHealth } from "@/lib/health/sync";
+import { connectHealth, syncHealth } from "@/lib/health/sync";
 import { healthStatusQuery, healthSummaryQuery } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { showToast } from "@/lib/toast";
@@ -26,7 +25,7 @@ const HEALTH_CONNECT_STORE = "market://details?id=com.google.android.apps.health
 
 /**
  * Apps & devices → Apple Health / Health Connect: connect (explainer first, then the system
- * screen), the six numbers, sync now, and disconnect (optionally deleting everything FITR8 stored).
+ * screen), the six numbers and sync now (no disconnect / delete / choose-what rows, user decision 2026-11-30).
  * Free for all. On the web preview there is no health app: it explains that, and shows the numbers
  * read-only when the account connected from a phone.
  */
@@ -41,7 +40,7 @@ export default function HealthConnectScreen() {
   const web = Platform.OS === "web";
   const label = !web ? healthAppLabel() : connection ? HEALTH_PLATFORM_NAME[connection.platform] : "Health apps";
   const summary = useQuery({ ...healthSummaryQuery, enabled: Boolean(connection) });
-  const [busy, setBusy] = useState<"connect" | "sync" | "disconnect" | null>(null);
+  const [busy, setBusy] = useState<"connect" | "sync" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pull = usePullRefresh(() => (adapter ? syncNow() : status.refetch()));
 
@@ -85,30 +84,6 @@ export default function HealthConnectScreen() {
     }
   }
 
-  async function disconnect(deleteData: boolean) {
-    const ok = await confirmAction(
-      deleteData ? "Disconnect and delete?" : `Disconnect ${label}?`,
-      deleteData
-        ? `FITR8 stops syncing and deletes every reading it saved from ${label}. Your data in ${label} itself stays.`
-        : `FITR8 stops syncing. What was already synced stays in your account until you delete it.`,
-      deleteData ? "Delete" : "Disconnect",
-    );
-    if (!ok) return;
-    setBusy("disconnect");
-    setError(null);
-    try {
-      await disconnectHealth(me.id, deleteData);
-      if (adapter)
-        track("health_disconnected", { platform: platformLabel(adapter.platform), deleted_data: deleteData });
-      showToast(deleteData ? "Disconnected and deleted" : "Disconnected");
-      await refresh();
-    } catch (e) {
-      setError(errorMessage(e, "Couldn't disconnect. Try again."));
-    } finally {
-      setBusy(null);
-    }
-  }
-
   const numbers = summary.isPending ? (
     <Skeleton height={260} radius={radius.card} />
   ) : summary.isError ? (
@@ -147,7 +122,7 @@ export default function HealthConnectScreen() {
                 {!web
                   ? `This version of FITR8 can't reach ${label}. Update the app from ${PLATFORM_STORE}, then come back.`
                   : connection
-                    ? `Syncing, what ${label} shares and disconnecting are in the FITR8 app on your phone.`
+                    ? `Syncing is in the FITR8 app on your phone.`
                     : "Health apps connect from the FITR8 app on your phone: Apple Health on iPhone, Health Connect on Android."}
               </Text>
             </View>
@@ -167,13 +142,9 @@ export default function HealthConnectScreen() {
           {numbers}
           {error && <FieldError>{error}</FieldError>}
           <ConnectionActions
-            label={label}
             lastSyncAt={connection.lastSyncAt}
             syncing={busy === "sync"}
-            disconnecting={busy === "disconnect"}
             onSync={() => void syncNow()}
-            onOpenSettings={() => adapter.openSettings()}
-            onDisconnect={(d) => void disconnect(d)}
           />
           <Text variant="caption" color={c.ink3} center>
             {formatInt(status.data.samples)} readings saved to your account.

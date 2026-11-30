@@ -32,7 +32,9 @@ function CrownTile() {
   return (
     <View style={styles.tile}>
       <MovingGradient width={44} height={44} />
-      <Crown size={20} color={LIME} strokeWidth={2} />
+      <View>
+        <Crown size={20} color={LIME} strokeWidth={2} />
+      </View>
     </View>
   );
 }

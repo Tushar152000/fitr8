@@ -131,7 +131,9 @@ function PulsingCamera() {
       {!reduce && <Animated.View style={[styles.camRing, ring]} />}
       <View style={styles.cam}>
         <MovingGradient width={48} height={48} />
-        <Camera size={22} color="#ffffff" strokeWidth={2} />
+        <View>
+          <Camera size={22} color="#ffffff" strokeWidth={2} />
+        </View>
       </View>
     </View>
   );

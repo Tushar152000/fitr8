@@ -8,7 +8,7 @@ import {
 } from "@fitr8/contracts";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
-import { api, ApiError } from "../api";
+import { api } from "../api";
 import { healthAdapter } from "./index";
 
 /** First sync reads this far back (Health Connect only allows 30 days before access was given). */
@@ -137,17 +137,4 @@ export async function connectHealth(userId: string): Promise<ConnectResult> {
   await writeState(userId, adapter.platform, null);
   await syncHealth(userId, { force: true }).catch(() => null);
   return { ok: true, connection };
-}
-
-/** Stops syncing (and with `deleteData`, deletes what FITR8 stored). Access stays in the platform's settings. */
-export async function disconnectHealth(userId: string, deleteData: boolean) {
-  const adapter = healthAdapter();
-  const platform = adapter?.platform ?? (Platform.OS === "ios" ? "APPLE_HEALTH" : "HEALTH_CONNECT");
-  try {
-    await api(`/api/health-data/connections/${platform}?deleteData=${deleteData}`, { method: "DELETE" });
-  } catch (err) {
-    // Already disconnected on the server (another phone): fine.
-    if (!(err instanceof ApiError && err.status === 404)) throw err;
-  }
-  await writeState(userId, platform, null);
 }

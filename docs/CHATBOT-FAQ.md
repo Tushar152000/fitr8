@@ -60,7 +60,7 @@ Yes, there is an app for both. Apple Health is supported on iPhone and Health Co
 Yes. You can sign in at fitr8.com, finish setup, view your home summary and chat with the coach on the web. Meal logging, scanning and the Workout tab are in the phone app.
 
 **Q7. Who makes FITR8?**
-FITR8 is provided by Fitr8 Health & Wellness Pvt. Ltd., based in India.
+FITR8 is built by the FITR8 team in India. You can reach us at askfitr8@gmail.com.
 
 **Q8. Is FITR8 a replacement for a doctor or dietitian?**
 No. FITR8 gives general fitness and nutrition guidance. It does not diagnose or treat anything. For medical conditions, medication, pregnancy or injuries, talk to a qualified professional.
@@ -307,8 +307,8 @@ No. It only reads the types you allow and never writes to Apple Health or Health
 **Q84. Is my health data sold or used for ads?**
 Never. It's not sold, not used for advertising or tracking, and not sent to analytics.
 
-**Q85. How do I disconnect and delete my health data?**
-Go to Profile, Health apps, and choose "Disconnect and delete synced data". Plain "Disconnect" stops syncing but keeps what's already stored. Deleting your account removes it too.
+**Q85. How do I stop sharing or delete my health data?**
+To stop sharing, turn off FITR8's access in Apple Health (Settings, Health, Data Access & Devices) or in the Health Connect app. To delete what FITR8 synced, delete your account, or email askfitr8@gmail.com and we'll delete your synced health data and keep the rest of your account.
 
 **Q86. Why isn't my health data showing?**
 Check that you allowed the permissions and that your phone or watch is syncing to the health app. FITR8 syncs when you open the app. On Android, health data access for new apps can take time to be enabled. **[confirm Play approval status]**
@@ -348,7 +348,7 @@ Your account and profile details, your food, water, workout and weight logs, pho
 No. FITR8 does not sell personal data or use it for targeted advertising.
 
 **Q97. Which companies process my data?**
-Service providers help run FITR8, including AI providers (OpenAI or Anthropic) for photo and coach features, Google for sign-in and analytics, and the app stores and RevenueCat for subscriptions. The Privacy Policy lists them.
+Service providers help run FITR8, including AI providers (Google Gemini for reading meals, Anthropic or OpenAI for labels and the coach), Google for sign-in and analytics, and the app stores and RevenueCat for subscriptions. The Privacy Policy lists them.
 
 **Q98. How do I export my data?**
 In the app go to Profile, then Your data, then "Export as CSV". The free export covers your meals, water, workouts and weigh-ins, not every category. Email us for anything else.

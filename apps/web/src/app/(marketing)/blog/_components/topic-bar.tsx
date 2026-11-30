@@ -14,7 +14,7 @@ export function TopicBar({
   const pill = (on: boolean) =>
     cn(
       "flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors",
-      on ? "bg-fitr8 text-white" : "bg-fitr8-soft text-fitr8-ink hover:bg-fitr8-lilac-soft",
+      on ? "bg-fitr8 text-on-brand" : "bg-fitr8-soft text-fitr8-ink hover:bg-fitr8-lilac-soft",
     );
   return (
     <nav aria-label="Topics" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">

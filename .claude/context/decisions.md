@@ -59,3 +59,10 @@ Full list with context: `.claude/plans/figma-v2-ui.md`. In short: Inter font app
 - 2026-11-28 (user): meal photo scans move to Gemini 3.8 Flash (fast + accurate + ~$0.004/scan vs ~$0.021 on Opus 5.5; Gemini Flash led the July 2026 Nutrition5k VLM benchmark, no Claude in it). AI_PROVIDER model stays for text/labels/reminders/coach and as the photo fallback. Not yet measured on Indian meals: a weighed-photo eval is the open follow-up. Gemini 3.8 Flash price doubles 2027-01-01 ($1.50/$7.50). Same day (user): typed meals → gemini-3.5-flash-lite (stable, $0.30/$2.50, ~$0.001 per typed meal vs ~$0.012 on Opus), same fallback.
 
 - 2026-11-28 (user: "make the AI coach worth it", everything approved): coach premium pass — follow-up chips, past chats, persisted action cards (meal/water/weigh-in), reply feedback, smart scroll, messages-left hint, sharper prompt. Coach model unchanged (Opus 5.5 medium / gpt-6-luna). Feedback is stored but has no admin view yet.
+
+## Fix round 2026-11-30 (user)
+
+- No company legal name ("Pvt. Ltd.") or postal address published anywhere (web, app, chatbot, legal pages). Contact = askfitr8@gmail.com.
+- Health connect screen: no Disconnect / "Disconnect and delete synced data" / "Choose what it shares" on iOS or Android; only Sync now. Users stop sharing in Apple Health / Health Connect settings; deletion via account delete or email.
+- Body fat can be typed on Measurements (3–60 %); typed wins over the Navy estimate.
+- Legal pages: Privacy Policy, Terms & Conditions, Community Guidelines, one source (`packages/contracts/src/legal.ts`), website footer + native app screens with Share. Privacy promises a 30-day grievance resolution and an email path to delete only health data: staff must honour both.

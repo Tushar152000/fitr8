@@ -9,7 +9,7 @@ import { MEASUREMENT_BOUNDS } from "@fitr8/domain/measurements";
 
 /**
  * Profile / Measurements rows, in screen order (Figma's six, then neck, which the body-fat
- * formula needs). Each is a body_metrics column; body fat is calculated, never entered.
+ * formula needs). Each is a body_metrics column; body fat is typed in or calculated.
  */
 export const MEASUREMENT_KEYS = [
   "weightKg",
@@ -37,7 +37,8 @@ const measure = (key: keyof typeof MEASUREMENT_BOUNDS) =>
 
 /**
  * POST /api/measurements: any of these, at least one (bounds: @fitr8/domain/measurements). Saved
- * into today's row (the user's timezone) like a weigh-in; body fat is recalculated from it.
+ * into today's row (the user's timezone) like a weigh-in. A typed `bodyFatPct` (3–60) is stored as
+ * given; without one, body fat is recalculated from waist and neck (domain `mergeBodyMetrics`).
  */
 export const MeasurementAddSchema = z
   .object({
@@ -47,6 +48,7 @@ export const MeasurementAddSchema = z
     chestCm: measure("chestCm"),
     hipCm: measure("hipCm"),
     armCm: measure("armCm"),
+    bodyFatPct: measure("bodyFatPct"),
   })
   .refine((m) => Object.values(m).some((v) => v !== undefined), {
     message: "Add at least one measurement",

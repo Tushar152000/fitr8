@@ -28,10 +28,10 @@ export function SectionHead({
   );
 }
 
-/** A word on the brand pill (white text on purple), used inside light-section headings. */
+/** A word on the brand pill (on-brand text on the brand colour: black on lime in the dark theme). */
 export function PillWord({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-[10px] bg-fitr8 [box-decoration-break:clone] px-[0.28em] pt-[0.04em] pb-[0.1em] text-white">
+    <span className="rounded-[10px] bg-fitr8 [box-decoration-break:clone] px-[0.28em] pt-[0.04em] pb-[0.1em] text-on-brand">
       {children}
     </span>
   );

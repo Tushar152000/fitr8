@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { CheckinInput } from "@fitr8/contracts";
 import { notFound } from "../../common/errors.js";
 import { localDate, parseDateOnly } from "@fitr8/domain/dates";
-import { mergeBodyMetrics, withoutWeight, type BodyMeasures } from "@fitr8/domain/measurements";
+import { mergeBodyMetrics, withoutWeight, type BodyMetricValues } from "@fitr8/domain/measurements";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { HAS_WEIGHT, weighed } from "./weigh-ins.js";
 
@@ -38,7 +38,7 @@ export class CheckinsService {
    * Merges measurements into the day's row (`ymd`, default today in the user's timezone) and
    * returns the saved row.
    */
-  async saveDay(userId: string, input: Partial<BodyMeasures>, ymd?: string) {
+  async saveDay(userId: string, input: Partial<BodyMetricValues>, ymd?: string) {
     const profile = await this.prisma.profile.findUnique({
       where: { userId },
       select: { sex: true, heightCm: true, timezone: true },

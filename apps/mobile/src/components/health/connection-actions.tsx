@@ -1,4 +1,4 @@
-import { RefreshCw, Settings2, Trash2, Unlink } from "lucide-react-native";
+import { RefreshCw } from "lucide-react-native";
 import { MenuGroup, MenuRow } from "@/components/ui";
 import { threeLetterMonths } from "@/lib/profile-summary";
 
@@ -9,25 +9,18 @@ const syncedAt = (iso: string) =>
   );
 
 /**
- * The connected health app's actions: sync now (with the last sync time), choose what it shares,
- * disconnect, or disconnect and delete what FITR8 synced.
+ * The connected health app's one action: sync now, with the last sync time. Disconnect, "disconnect
+ * and delete" and "choose what it shares" were removed on both platforms (user decision 2026-11-30);
+ * access stays in the health app's own settings and synced data goes with account deletion.
  */
 export function ConnectionActions({
-  label,
   lastSyncAt,
   syncing,
-  disconnecting,
   onSync,
-  onOpenSettings,
-  onDisconnect,
 }: {
-  label: string;
   lastSyncAt: string | null;
   syncing: boolean;
-  disconnecting: boolean;
   onSync: () => void;
-  onOpenSettings: () => void;
-  onDisconnect: (deleteData: boolean) => void;
 }) {
   return (
     <MenuGroup>
@@ -38,16 +31,6 @@ export function ConnectionActions({
         subtitle={lastSyncAt ? `Last synced ${syncedAt(lastSyncAt)}` : "First sync in progress"}
         disabled={syncing}
         onPress={onSync}
-      />
-      <MenuRow icon={Settings2} title={`Choose what ${label} shares`} onPress={onOpenSettings} />
-      <MenuRow icon={Unlink} title="Disconnect" disabled={disconnecting} onPress={() => onDisconnect(false)} />
-      <MenuRow
-        icon={Trash2}
-        title="Disconnect and delete synced data"
-        danger
-        chevron={false}
-        disabled={disconnecting}
-        onPress={() => onDisconnect(true)}
       />
     </MenuGroup>
   );

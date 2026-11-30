@@ -26,8 +26,11 @@ Today + Health screen: GET /api/health-data/summary → steps, heart rate, BMI, 
   (18:00 → 18:00 local), asleep stages merged across sources. **Recovery** (0–100): sleep (40%),
   resting heart rate vs the user's 14-day usual (30%), HRV vs usual (30%); missing signals re-weighted.
   Rules and tests: `packages/domain/src/health.ts`.
-- Disconnect keeps stored data; "Disconnect and delete synced data" deletes it
-  (`DELETE /api/health-data/connections/:platform?deleteData=true`). Account deletion cascades.
+- The app's connection screen offers only **Sync now** (2026-11-30: Disconnect, "Disconnect and
+  delete synced data" and "Choose what it shares" removed on both platforms). Users stop sharing in
+  Apple Health / Health Connect settings; synced data is deleted with the account, or by staff on an
+  email request. The API route stays for older builds:
+  `DELETE /api/health-data/connections/:platform?deleteData=true`. Account deletion cascades.
 - Limits: records up to 400 days old; deletions made in the health app are not mirrored (the
   record stays until the user deletes synced data); no background sync (only while the app is open).
 
@@ -72,4 +75,6 @@ of food and water; reading them back would double count), exercise routes/locati
    for tracking. Review notes: Profile → Health apps → Connect Apple Health.
 4. **Privacy policy** (`/privacy`) must say: which health data is read, that it is stored on FITR8
    servers to show it and personalise training, never sold or used for advertising, and how to
-   disconnect and delete it. Both stores check this.
+   stop sharing and delete it (the policy's "Health app data" section). Both stores check this.
+   Health Connect policy expects an in-app way to delete synced data; today that is account
+   deletion or an email request. Re-add an in-app delete if Play review asks for it.

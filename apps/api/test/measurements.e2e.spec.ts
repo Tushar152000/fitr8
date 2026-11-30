@@ -27,13 +27,16 @@ describe("measurements", () => {
       .expect(404, { error: "Finish onboarding first" });
   });
 
-  it("validates: at least one measurement, sensible ranges, body fat is never typed", async () => {
+  it("validates: at least one measurement, sensible ranges", async () => {
     const { agent } = await t.signIn();
     await onboard(agent);
     await agent.post("/api/measurements").send({}).expect(400);
-    // Unknown keys are dropped, so body fat alone is "nothing to add".
-    await agent.post("/api/measurements").send({ bodyFatPct: 18 }).expect(400);
+    // Unknown keys are dropped, so an unknown key alone is "nothing to add".
+    await agent.post("/api/measurements").send({ shoeSize: 9 }).expect(400);
     for (const bad of [
+      { bodyFatPct: 2.9 },
+      { bodyFatPct: 61 },
+      { bodyFatPct: "18" },
       { chestCm: 49 },
       { chestCm: 201 },
       { armCm: 14 },
@@ -97,6 +100,24 @@ describe("measurements", () => {
       armCm: { value: 34.5, date: "2026-01-12" },
       neckCm: null,
     });
+  });
+
+  it("stores a typed body fat as given, and keeps it through a same-day weigh-in", async () => {
+    const { agent } = await t.signIn();
+    await onboard(agent);
+    const typed = await agent
+      .post("/api/measurements")
+      .send({ bodyFatPct: 18.4, waistCm: 90, neckCm: 38 })
+      .expect(201);
+    expect(typed.body.bodyFatPct).toEqual({ value: 18.4, date: typed.body.waistCm.date });
+
+    const checkin = await agent.post("/api/checkins").send({ weightKg: 81 }).expect(201);
+    expect(checkin.body.metric.bodyFatPct).toBe(18.4);
+
+    // Body fat alone is enough to save, and replaces the day's value.
+    const edited = await agent.post("/api/measurements").send({ bodyFatPct: 17 }).expect(201);
+    expect(edited.body.bodyFatPct.value).toBe(17);
+    expect(edited.body.waistCm.value).toBe(90);
   });
 
   it("adds measurements without a weight; weight readers keep using the last weigh-in", async () => {

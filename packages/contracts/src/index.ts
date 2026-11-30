@@ -14,5 +14,6 @@ export * from "./training.js";
 export * from "./health.js";
 export * from "./insights.js";
 export * from "./profile-extras.js";
+export * from "./legal.js";
 export * from "./responses.js";
 export type * from "./analytics.js";

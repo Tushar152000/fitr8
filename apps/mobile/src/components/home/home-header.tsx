@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Crown } from "lucide-react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Avatar, MovingGradient, PressableScale, Text } from "@/components/ui";
 import { PRIMARY_PILL } from "@/lib/gradients";
 import { openPaywall } from "@/lib/premium";
-import { dotState, isPersonalBest, streakAtRisk, streakQuery } from "@/lib/streak";
+import { dailyQuote, quoteRuns } from "@/lib/daily-quote";
+import { isPersonalBest, streakAtRisk, streakQuery } from "@/lib/streak";
 import { makeStyles, useColors } from "@/lib/theme";
 import type { Me } from "@/lib/types";
 import { StreakCelebration } from "./streak-celebration";
@@ -16,9 +17,11 @@ import { StreakSheet } from "./streak-sheet";
 
 /**
  * Figma "Profile header" (Home): avatar (→ Profile) with a crown badge for Premium users, "Go Premium"
- * for free users, and the streak pill on the right (→ streak sheet): flame, count and this week's
- * seven days as dots under it (logged filled, today ringed, missed hollow; user request 2026-11-28).
- * No date or greeting.
+ * for free users, and the streak on the right (→ streak sheet): just the flame and the count (user
+ * request 2026-11-30: no "day streak" text, week dots or pill). Between them, today's short fitness
+ * line (`lib/daily-quote.ts`), centred, upright with the one key word in italics, up to two lines; it only shows when it has at least
+ * QUOTE_MIN_WIDTH, so narrow phones (and free users' "Go Premium" pill) are never squeezed. No date
+ * or greeting.
  */
 export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) {
   const c = useColors();
@@ -29,6 +32,9 @@ export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) 
   const count = streak.data?.current;
   // After 8 pm with nothing logged today, the flame dims (evening nudge).
   const atRisk = streak.data ? streakAtRisk(streak.data) : false;
+  const quote = useMemo(() => quoteRuns(dailyQuote()), []);
+  // The room left between the avatar group and the streak; too narrow → no quote.
+  const [room, setRoom] = useState(0);
 
   return (
     <View style={styles.header}>
@@ -61,12 +67,37 @@ export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) 
           >
             <View style={styles.premiumFill}>
               <MovingGradient />
-              <Crown size={14} color={c.highlight} fill={c.highlight} strokeWidth={2.2} />
+              <View>
+                <Crown size={14} color={c.highlight} fill={c.highlight} strokeWidth={2.2} />
+              </View>
               <Text variant="labelStrong" color={c.white}>
                 Go Premium
               </Text>
             </View>
           </PressableScale>
+        )}
+      </View>
+      <View style={styles.quote} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+        {room >= QUOTE_MIN_WIDTH && (
+          <Text
+            variant="caption"
+            color={c.ink2}
+            center
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            style={{ lineHeight: 15 }}
+          >
+            {quote.map((r, i) =>
+              r.em ? (
+                <Text key={i} variant="captionStrong" color={c.ink} style={{ fontStyle: "italic", lineHeight: 15 }}>
+                  {r.text}
+                </Text>
+              ) : (
+                r.text
+              ),
+            )}
+          </Text>
         )}
       </View>
       <PressableScale
@@ -75,39 +106,19 @@ export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) 
           count == null ? "Streak" : count === 0 ? "No streak yet. Open streak" : `${streakLabel(count)}. Open streak`
         }
         onPress={() => setSheet(true)}
+        hitSlop={8}
         style={styles.streak}
       >
         <View style={atRisk ? { opacity: 0.5 } : undefined}>
           <StreakFlame
+            size={26}
             lit={(count ?? 0) > 0 && !atRisk}
             best={!atRisk && streak.data ? isPersonalBest(streak.data) : false}
           />
         </View>
-        <View style={{ gap: 4 }}>
-          <View style={styles.countRow}>
-            {count === 0 ? (
-              <Text variant="labelMedium" color={c.ink2}>
-                Start a streak
-              </Text>
-            ) : (
-              <>
-                <Text variant="bodyStrong" tabular>
-                  {count ?? "–"}
-                </Text>
-                <Text variant="labelMedium" color={c.ink2}>
-                  day streak
-                </Text>
-              </>
-            )}
-          </View>
-          {streak.data && (
-            <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {streak.data.week.map((d) => (
-                <WeekPip key={d.date} state={dotState(d.state)} />
-              ))}
-            </View>
-          )}
-        </View>
+        <Text variant="heading2" tabular>
+          {count ?? "–"}
+        </Text>
       </PressableScale>
       <StreakSheet open={sheet} onClose={() => setSheet(false)} />
       <StreakCelebration />
@@ -116,8 +127,10 @@ export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) 
 }
 
 const useStyles = makeStyles((c, shadows) => ({
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  left: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: 10 },
+  left: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
+  // Takes whatever space is left between the avatar group and the streak.
+  quote: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
   ring: { width: 52, height: 52, borderRadius: 26, padding: 2, backgroundColor: c.surface, ...shadows.card },
   // Sits on the avatar's top-right edge, tilted like a crown worn at an angle.
   crown: {
@@ -144,36 +157,12 @@ const useStyles = makeStyles((c, shadows) => ({
     paddingRight: 16,
     borderRadius: 100,
   },
-  streak: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingLeft: 10,
-    paddingRight: 14,
-    paddingVertical: 6,
-    borderRadius: 100,
-    backgroundColor: c.surface,
-    ...shadows.card,
-  },
-  countRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
-  week: { flexDirection: "row", gap: 4 },
-  pip: { width: 7, height: 7, borderRadius: 3.5 },
+  // Flame + count, no pill (2026-11-30); at least 44 tall for the tap.
+  streak: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingHorizontal: 4 },
 }));
 
-/** One day of this week under the streak count: logged = olive dot, today = olive ring, missed = grey ring, later = faint dot. */
-function WeekPip({ state }: { state: ReturnType<typeof dotState> }) {
-  const c = useColors();
-  const styles = useStyles();
-  const look =
-    state === "logged"
-      ? { backgroundColor: c.brand }
-      : state === "today"
-        ? { borderWidth: 1.5, borderColor: c.brand }
-        : state === "missed"
-          ? { borderWidth: 1.5, borderColor: c.lineStrong }
-          : { backgroundColor: c.track };
-  return <View style={[styles.pip, look]} />;
-}
+/** Below this width the quote would wrap to three lines or be cut: hide it instead. */
+const QUOTE_MIN_WIDTH = 96;
 
 /** "1 day streak", "5 day streak" (spoken label). */
 const streakLabel = (n: number) => `${n} day streak`;

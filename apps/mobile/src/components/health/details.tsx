@@ -1,9 +1,8 @@
 import type { HealthSummaryDto } from "@fitr8/contracts";
-import { View } from "react-native";
 import { Card, Text } from "@/components/ui";
 import { makeStyles, radius, useColors } from "@/lib/theme";
-import { weekdayLetter } from "@/lib/training";
 import { HealthMetrics, sleepText } from "./metrics";
+import { StepsWeekChart } from "./steps-week-chart";
 
 /** The Health apps screen's numbers: the six tiles, then why recovery is what it is, last night and steps. */
 export function HealthDetails({ s }: { s: HealthSummaryDto }) {
@@ -55,32 +54,13 @@ function SleepCard({ sleep }: { sleep: NonNullable<HealthSummaryDto["sleep"]> })
   );
 }
 
-/** Daily steps this week as small bars; days at the goal are green. */
+/** Steps this week, touch a bar for its count (`StepsWeekChart`). */
 function StepsWeekCard({ steps }: { steps: NonNullable<HealthSummaryDto["steps"]> }) {
-  const c = useColors();
   const styles = useStyles();
-  const max = Math.max(steps.goal, ...steps.week.map((w) => w.count ?? 0));
   return (
     <Card style={styles.card}>
       <Text variant="heading3">Steps this week</Text>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, height: 80 }}>
-        {steps.week.map((d) => (
-          <View key={d.date} style={{ flex: 1, alignItems: "center", gap: 4 }}>
-            <View
-              accessibilityLabel={`${d.date}: ${d.count ?? "no"} steps`}
-              style={{
-                width: "70%",
-                height: Math.max(2, ((d.count ?? 0) / max) * 60),
-                borderRadius: 4,
-                backgroundColor: (d.count ?? 0) >= steps.goal ? c.protein : c.lineStrong,
-              }}
-            />
-            <Text variant="captionStrong" color={c.ink2}>
-              {weekdayLetter(d.date)}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <StepsWeekChart steps={steps} />
     </Card>
   );
 }

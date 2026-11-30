@@ -44,7 +44,8 @@ export type Segment = { text: string; href?: string; external?: boolean };
 /** Pages the bot's answers name, as plain words. */
 const PAGES: [RegExp, string][] = [
   [/Privacy Policy/, "/privacy"],
-  [/Terms of Service|Terms and Conditions/, "/terms"],
+  [/Terms of Service|Terms (?:and|&) Conditions|Terms of Use/, "/terms"],
+  [/Community Guidelines/, "/community-guidelines"],
   [/Contact page|contact form/i, "/contact"],
 ];
 
@@ -53,7 +54,7 @@ const LINKABLE = new RegExp(
   "gi",
 );
 
-/** Splits an answer into text and links (emails, web addresses, and the Privacy / Terms / Contact pages). */
+/** Splits an answer into text and links (emails, web addresses, and the Privacy / Terms / Community Guidelines / Contact pages). */
 export function linkify(text: string): Segment[] {
   const out: Segment[] = [];
   let last = 0;

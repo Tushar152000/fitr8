@@ -19,6 +19,7 @@ import { useDeviceTilt } from "@/lib/use-device-tilt";
 import { useShake } from "@/lib/use-shake";
 import { fade, makeStyles, radius, useColors, useScheme } from "@/lib/theme";
 import { useWater } from "@/lib/use-water";
+import { PAIR_MIN_HEIGHT } from "@/components/health/home-cards";
 import { startLeak } from "./leak-overlay";
 import { WaterWave } from "./water-wave";
 
@@ -42,8 +43,11 @@ const LIME = "#C2E04A";
  *   appearance; a tap on the card, or shaking the phone (`useShake`), makes it slosh.
  * - Target reached: "Target reached" and the water glows lime for a moment.
  * White card in light mode, the dark panel in dark mode. Reduce Motion: still water, no ripple.
+ * `compact` (2026-11-30, user: side by side with Today's health): half width, at least
+ * PAIR_MIN_HEIGHT and stretching to the pair's height; litres, glasses, the glass size and "−"/"+"
+ * stacked for the narrow card.
  */
-export function HydrationCard() {
+export function HydrationCard({ compact }: { compact?: boolean } = {}) {
   const c = useColors();
   const styles = useStyles();
   const dark = useScheme() === "dark";
@@ -53,6 +57,7 @@ export function HydrationCard() {
   const [sizing, setSizing] = useState(false);
   const [quick, setQuick] = useState(false);
   const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(compact ? PAIR_MIN_HEIGHT : HEIGHT);
   const [bump, setBump] = useState(0);
   // The water fills from empty once, when the card first appears (not on every return to Home);
   // a tap on the card makes it slosh.
@@ -107,12 +112,63 @@ export function HydrationCard() {
   const front = dark ? fade("#2f97c1", 0.55) : fade("#35cefe", 0.32);
   const back = dark ? fade("#35cefe", 0.25) : fade("#a6dded", 0.45);
 
+  const buttons = (
+    <>
+      {/* Take the last glass off (2026-11-28), then add a glass (long press for quick sizes). */}
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={water.undoable ? `Remove the last ${water.undoable.ml} ml` : "Nothing to remove"}
+        disabled={!water.undoable}
+        onPress={() => {
+          if (!water.undoable) return;
+          water.undo.mutate(water.undoable.id);
+          setAdded(null);
+          setSlosh((n) => n + 1);
+        }}
+        // Long press: the same, as a drain — the water leaks out of the card onto the one below.
+        onLongPress={() => {
+          if (!water.undoable) return;
+          haptic.warning();
+          water.undo.mutate(water.undoable.id);
+          setAdded(null);
+          setSlosh((n) => n + 1);
+          // The leak runs from the card's bottom-right corner down to the tab bar.
+          wrapRef.current?.measureInWindow((x, y, w, h) =>
+            startLeak({ x: x + w - 26, y: y + h - 2, color: dark ? "#35cefe" : "#2f97c1" }),
+          );
+        }}
+        accessibilityHint="Long press to drain it with a leak"
+        hitSlop={6}
+        style={[styles.minus, compact && { marginTop: 0 }, !water.undoable && { opacity: 0.35 }]}
+      >
+        <Minus size={18} color={ink} strokeWidth={2.6} />
+      </PressableScale>
+      <View style={styles.addWrap}>
+        <Animated.View style={[styles.ripple, { borderColor: dark ? "#35cefe" : "#2f97c1" }, rippleStyle]} />
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`Add a glass, ${Math.max(50, Math.round(Math.min(glass, left || glass)))} ml`}
+          accessibilityHint="Long press for other sizes"
+          disabled={!d}
+          onPress={() => addWater(Math.min(glass, left || glass))}
+          onLongPress={() => setQuick(true)}
+          style={[styles.add, { backgroundColor: dark ? "#35cefe" : "#2f97c1" }]}
+        >
+          <Plus size={24} color={dark ? "#0c0c0c" : "#ffffff"} strokeWidth={2.6} />
+        </PressableScale>
+      </View>
+    </>
+  );
+
   return (
     // The wrapper lets the leak's drops fall outside the card, over the card below.
-    <View style={styles.wrap} ref={wrapRef} collapsable={false}>
+    <View style={[styles.wrap, compact && { flex: 1 }]} ref={wrapRef} collapsable={false}>
       <Pressable
-        style={styles.card}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        style={[styles.card, compact && styles.compact]}
+        onLayout={(e) => {
+          setWidth(e.nativeEvent.layout.width);
+          setHeight(e.nativeEvent.layout.height);
+        }}
         onPress={() => {
           haptic.tap();
           setSlosh((n) => n + 1);
@@ -121,7 +177,7 @@ export function HydrationCard() {
       >
         <WaterWave
           width={width}
-          height={HEIGHT}
+          height={height}
           level={level}
           bump={bump}
           slosh={slosh}
@@ -131,94 +187,34 @@ export function HydrationCard() {
         />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: LIME }, glowStyle]} pointerEvents="none" />
 
-        <View style={styles.head}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="labelMedium" color={soft}>
-              Hydration
-            </Text>
-            {d ? (
-              <Text
-                weight={700}
-                size={28}
-                color={ink}
-                tabular
-                accessibilityLiveRegion="polite"
-                numberOfLines={1}
-                style={{ letterSpacing: -0.6 }}
-              >
-                {done ? "Target reached" : `${L(d.consumedMl)} L`}
-                {!done && (
-                  <Text weight={500} size={15} color={soft} tabular>
-                    {` of ${L(d.targetMl)} L`}
+        {compact ? (
+          <>
+            <View style={{ gap: 2 }}>
+              <Text variant="labelMedium" color={soft}>
+                Hydration
+              </Text>
+              {d ? (
+                <>
+                  <Text
+                    weight={700}
+                    size={26}
+                    color={ink}
+                    tabular
+                    accessibilityLiveRegion="polite"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={{ letterSpacing: -0.6 }}
+                  >
+                    {`${L(d.consumedMl)} L`}
                   </Text>
-                )}
-              </Text>
-            ) : (
-              <View style={{ height: 34 }} />
-            )}
-            {d && (
-              <Text variant="labelMedium" color={soft} tabular>
-                {done
-                  ? `${L(d.consumedMl)} L today · nice work`
-                  : `${glasses} of ${glassesTarget} glasses · ${L(left)} L left`}
-              </Text>
-            )}
-          </View>
-
-          {/* Take the last glass off (2026-11-28), then add a glass (long press for quick sizes). */}
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={water.undoable ? `Remove the last ${water.undoable.ml} ml` : "Nothing to remove"}
-            disabled={!water.undoable}
-            onPress={() => {
-              if (!water.undoable) return;
-              water.undo.mutate(water.undoable.id);
-              setAdded(null);
-              setSlosh((n) => n + 1);
-            }}
-            // Long press: the same, as a drain — the water leaks out of the card onto the one below.
-            onLongPress={() => {
-              if (!water.undoable) return;
-              haptic.warning();
-              water.undo.mutate(water.undoable.id);
-              setAdded(null);
-              setSlosh((n) => n + 1);
-              // The leak runs from the card's bottom-right corner down to the tab bar.
-              wrapRef.current?.measureInWindow((x, y, w, h) =>
-                startLeak({ x: x + w - 26, y: y + h - 2, color: dark ? "#35cefe" : "#2f97c1" }),
-              );
-            }}
-            accessibilityHint="Long press to drain it with a leak"
-            hitSlop={6}
-            style={[styles.minus, !water.undoable && { opacity: 0.35 }]}
-          >
-            <Minus size={18} color={ink} strokeWidth={2.6} />
-          </PressableScale>
-          <View style={styles.addWrap}>
-            <Animated.View style={[styles.ripple, { borderColor: dark ? "#35cefe" : "#2f97c1" }, rippleStyle]} />
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={`Add a glass, ${Math.max(50, Math.round(Math.min(glass, left || glass)))} ml`}
-              accessibilityHint="Long press for other sizes"
-              disabled={!d}
-              onPress={() => addWater(Math.min(glass, left || glass))}
-              onLongPress={() => setQuick(true)}
-              style={[styles.add, { backgroundColor: dark ? "#35cefe" : "#2f97c1" }]}
-            >
-              <Plus size={24} color={dark ? "#0c0c0c" : "#ffffff"} strokeWidth={2.6} />
-            </PressableScale>
-          </View>
-        </View>
-
-        <View style={styles.foot}>
-          {added ? (
-            // A short confirmation; the "−" button takes it back.
-            <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(180)} style={styles.undo}>
-              <Text variant="labelMedium" color={ink}>
-                Added {added.ml} ml
-              </Text>
-            </Animated.View>
-          ) : (
+                  <Text variant="labelMedium" color={soft} tabular numberOfLines={1}>
+                    {done ? "Target reached" : `of ${L(d.targetMl)} L · ${glasses}/${glassesTarget} glasses`}
+                  </Text>
+                </>
+              ) : (
+                <View style={{ height: 52 }} />
+              )}
+            </View>
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel={`Glass size ${glass} ml. Change`}
@@ -227,12 +223,76 @@ export function HydrationCard() {
               style={styles.size}
             >
               <Text variant="labelMedium" color={soft} tabular>
-                1 glass = {glass} ml
+                {added ? `Added ${added.ml} ml` : `1 glass = ${glass} ml`}
               </Text>
-              <Pencil size={12} color={soft} />
+              {!added && <Pencil size={12} color={soft} />}
             </PressableScale>
-          )}
-        </View>
+            <View style={styles.compactButtons}>{buttons}</View>
+          </>
+        ) : (
+          <>
+            <View style={styles.head}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="labelMedium" color={soft}>
+                  Hydration
+                </Text>
+                {d ? (
+                  <Text
+                    weight={700}
+                    size={28}
+                    color={ink}
+                    tabular
+                    accessibilityLiveRegion="polite"
+                    numberOfLines={1}
+                    style={{ letterSpacing: -0.6 }}
+                  >
+                    {done ? "Target reached" : `${L(d.consumedMl)} L`}
+                    {!done && (
+                      <Text weight={500} size={15} color={soft} tabular>
+                        {` of ${L(d.targetMl)} L`}
+                      </Text>
+                    )}
+                  </Text>
+                ) : (
+                  <View style={{ height: 34 }} />
+                )}
+                {d && (
+                  <Text variant="labelMedium" color={soft} tabular>
+                    {done
+                      ? `${L(d.consumedMl)} L today · nice work`
+                      : `${glasses} of ${glassesTarget} glasses · ${L(left)} L left`}
+                  </Text>
+                )}
+              </View>
+
+              {buttons}
+            </View>
+
+            <View style={styles.foot}>
+              {added ? (
+                // A short confirmation; the "−" button takes it back.
+                <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(180)} style={styles.undo}>
+                  <Text variant="labelMedium" color={ink}>
+                    Added {added.ml} ml
+                  </Text>
+                </Animated.View>
+              ) : (
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={`Glass size ${glass} ml. Change`}
+                  onPress={() => setSizing(true)}
+                  hitSlop={10}
+                  style={styles.size}
+                >
+                  <Text variant="labelMedium" color={soft} tabular>
+                    1 glass = {glass} ml
+                  </Text>
+                  <Pencil size={12} color={soft} />
+                </PressableScale>
+              )}
+            </View>
+          </>
+        )}
         {error && <FieldError>{error.message || "Couldn't save. Try again."}</FieldError>}
 
         <Sheet open={quick} onClose={() => setQuick(false)} title="Add water" subtitle="Pick an amount">
@@ -302,6 +362,9 @@ const useStyles = makeStyles((c, shadows) => ({
     borderColor: c.panelLine,
   },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  // Half width beside Today's health (2026-11-30): fills the pair's height.
+  compact: { flex: 1, height: undefined, minHeight: PAIR_MIN_HEIGHT, padding: 16 },
+  compactButtons: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 10 },
   addWrap: { width: 52, height: 52, alignItems: "center", justifyContent: "center" },
   minus: {
     width: 36,

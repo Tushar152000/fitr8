@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { CONTACT_EMAIL } from "./contact";
 
 /** The contact address as a mailto link plus a Copy button (selects the text without clipboard). */
-export function CopyEmail() {
+export function CopyEmail({ tone = "light" }: { tone?: "light" | "dark" }) {
+  const dark = tone === "dark";
   const [label, setLabel] = useState("Copy");
   const addr = useRef<HTMLAnchorElement>(null);
 
@@ -30,14 +31,22 @@ export function CopyEmail() {
       <a
         ref={addr}
         href={`mailto:${CONTACT_EMAIL}`}
-        className="rounded-[10px] bg-fitr8-soft px-3 py-2 font-semibold select-all hover:underline"
+        className={
+          dark
+            ? "rounded-[10px] bg-white/[0.06] px-3 py-2 font-semibold text-white select-all hover:underline"
+            : "rounded-[10px] bg-fitr8-soft px-3 py-2 font-semibold select-all hover:underline"
+        }
       >
         {CONTACT_EMAIL}
       </a>
       <button
         type="button"
         onClick={copy}
-        className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-fitr8 px-3.5 text-sm font-semibold text-white hover:bg-brand-hover"
+        className={
+          dark
+            ? "inline-flex h-[38px] items-center gap-1.5 rounded-full bg-[#d4f54a] px-3.5 text-sm font-semibold text-black hover:brightness-95"
+            : "inline-flex h-[38px] items-center gap-1.5 rounded-full bg-fitr8 px-3.5 text-sm font-semibold text-on-brand hover:bg-brand-hover"
+        }
       >
         <Copy className="size-4" aria-hidden />
         <span aria-live="polite">{label}</span>

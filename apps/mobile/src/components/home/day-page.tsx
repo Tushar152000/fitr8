@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { ChevronRight, UtensilsCrossed } from "lucide-react-native";
 import { Pressable, View } from "react-native";
-import { HealthTodayCard } from "@/components/health/today-card";
+import { PAIR_MIN_HEIGHT, RecoveryCard, StepsSleepCard } from "@/components/health/home-cards";
+import { HealthConnectPrompt, useHealthToday } from "@/components/health/today-card";
 import { PremiumBanner } from "@/components/premium/home-banner";
 import { QueryError } from "@/components/query-error";
 import { TodaySkeleton } from "@/components/skeletons";
@@ -47,7 +48,7 @@ function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
   return (
     <View style={{ gap: 16 }}>
       {target ? (
-        <CalorieCard eaten={day.eaten} target={target} meals={day.meals} today={!pastDay} />
+        <CalorieCard eaten={day.eaten} target={target} />
       ) : (
         <Card>
           <Text color={c.ink2}>No targets yet. Finish your plan in Profile.</Text>
@@ -56,14 +57,11 @@ function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
 
       {target && over > 0 && <InsightCard headline="A little over. No stress." reason={positiveNote} />}
 
-      {/* Health right under the calories: today's recovery, steps and sleep (2026-11-28). */}
-      {!pastDay && <HealthTodayCard />}
-
       {pastDay ? (
         <PastDayMeals day={day} date={pastDay} />
       ) : (
         <>
-          <HydrationCard />
+          <HydrationAndHealth />
           <TodayWeight />
           <PremiumBanner />
           {/* Design 16: workouts for free users. */}
@@ -71,6 +69,42 @@ function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
         </>
       )}
     </View>
+  );
+}
+
+/**
+ * Recovery (left) and Hydration (right, swapped 2026-11-30) side by side, same height, with Steps | Sleep as one block under them
+ * (user request 2026-11-30). Without health numbers Hydration takes the full width, with the
+ * "Connect …" prompt above it when that applies.
+ */
+function HydrationAndHealth() {
+  const health = useHealthToday();
+  if (health.kind === "ready" || health.kind === "loading") {
+    return (
+      <>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            {health.kind === "ready" ? (
+              <RecoveryCard s={health.s} source={health.source} sample={health.sample} />
+            ) : (
+              <Skeleton height={PAIR_MIN_HEIGHT} radius={radius.card} />
+            )}
+          </View>
+          <HydrationCard compact />
+        </View>
+        {health.kind === "ready" ? (
+          <StepsSleepCard s={health.s} source={health.source} sample={health.sample} />
+        ) : (
+          <Skeleton height={112} radius={radius.card} />
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      {health.kind === "prompt" && <HealthConnectPrompt label={health.label} onHide={health.hide} />}
+      <HydrationCard />
+    </>
   );
 }
 

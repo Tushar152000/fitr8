@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { ArrowRight, Dumbbell, LineChart, Utensils } from "lucide-react";
 import Link from "next/link";
-import { COMPANY_NAME, CONTACT_ADDRESS } from "../_components/contact";
 import { PillWord } from "../_components/section-head";
 import { SiteFooter } from "../_components/site-footer";
-import { SiteHeader } from "../_components/site-header";
+import { GlassNav } from "../_components/glass-nav";
 
 export const metadata: Metadata = {
   title: "About us | FITR8",
@@ -35,16 +34,24 @@ const POINTS = [
 export default function AboutPage() {
   return (
     <>
-      <SiteHeader />
+      <GlassNav />
       <main>
-        <section aria-labelledby="about-heading" className="py-16 sm:py-24">
-          <div className="mx-auto max-w-[1300px] px-4 sm:px-6 lg:px-10">
+        <section
+          aria-labelledby="about-heading"
+          className="relative overflow-hidden pt-36 pb-20 sm:pt-44 sm:pb-28"
+        >
+          {/* Olive light from the top, like the landing hero. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[80%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(140,170,20,0.35),transparent_70%)] blur-2xl"
+          />
+          <div className="relative mx-auto max-w-[1100px] px-5 sm:px-8">
             <p className="mb-3 text-[13px] font-semibold tracking-[0.08em] text-fitr8 uppercase">
               About us
             </p>
             <h1
               id="about-heading"
-              className="max-w-[14em] text-[38px] leading-[1.2] font-semibold tracking-[-0.025em] text-balance sm:text-[56px]"
+              className="max-w-[14em] text-[38px] leading-[1.2] font-medium tracking-[-0.03em] text-balance sm:text-[60px]"
             >
               Eat smarter, train better, <PillWord>see progress.</PillWord>
             </h1>
@@ -56,8 +63,11 @@ export default function AboutPage() {
 
             <ul className="mt-12 grid gap-4 md:grid-cols-3">
               {POINTS.map(({ icon: Icon, title, body }) => (
-                <li key={title} className="flex flex-col gap-4 rounded-[20px] bg-white p-6 sm:p-7">
-                  <span className="grid size-12 place-items-center rounded-xl bg-fitr8 text-white shadow-hard-sm">
+                <li
+                  key={title}
+                  className="flex flex-col gap-4 rounded-[20px] border border-white/[0.06] bg-surface p-6 sm:p-7"
+                >
+                  <span className="grid size-12 place-items-center rounded-xl bg-fitr8 text-on-brand">
                     <Icon className="size-6" aria-hidden />
                   </span>
                   <div>
@@ -68,15 +78,14 @@ export default function AboutPage() {
               ))}
             </ul>
 
-            <div className="mt-4 flex flex-col gap-5 rounded-[20px] bg-fitr8-lilac-soft p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+            <div className="mt-4 flex flex-col gap-5 rounded-[20px] border border-white/[0.06] bg-fitr8-lilac-soft p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
               <div className="text-[15px] text-ink-2">
-                <p className="font-semibold text-fitr8-ink">{COMPANY_NAME}</p>
-                <address className="mt-1 not-italic">{CONTACT_ADDRESS}</address>
+                <p className="font-semibold text-fitr8-ink">Questions or feedback?</p>
                 <p className="mt-1">FITR8 gives general fitness guidance, not medical advice.</p>
               </div>
               <Link
                 href="/contact"
-                className="group inline-flex h-11 shrink-0 items-center gap-2 self-start rounded-full bg-fitr8 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-brand-hover sm:self-center"
+                className="group inline-flex h-11 shrink-0 items-center gap-2 self-start rounded-full bg-fitr8 px-5 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-hover sm:self-center"
               >
                 Contact us
                 <ArrowRight

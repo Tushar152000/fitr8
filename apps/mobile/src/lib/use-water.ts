@@ -50,6 +50,11 @@ export function useWater() {
       }
       return { before };
     },
+    // The server answers with the whole day: show it at once (real ids, so "−" works straight
+    // away) unless more taps are still on their way (their optimistic glasses would vanish).
+    onSuccess: (day) => {
+      if (queryClient.isMutating({ mutationKey: MUTATION_KEY }) === 1) queryClient.setQueryData(KEY, day);
+    },
     onError: (_e, _ml, ctx) => {
       haptic.error();
       if (ctx?.before) queryClient.setQueryData(KEY, ctx.before);
@@ -86,9 +91,11 @@ export function useWater() {
     if (d) syncWaterReminders({ enabled: d.remind, leftMl: d.targetMl - d.consumedMl }).catch(() => {});
   }, [d]);
 
-  /** The last glass can be taken back once the server has it (a pending one has no id yet). */
-  const lastLog = d?.logs.at(-1);
-  const undoable = lastLog && !lastLog.id.startsWith(PENDING) ? lastLog : undefined;
+  /**
+   * "−" takes back the newest glass the server already has (2026-11-30 fix: it used to wait for the
+   * very last log, so a glass still on its way, or a refetch that hadn't landed, left "−" dead).
+   */
+  const undoable = d?.logs.findLast((l) => !l.id.startsWith(PENDING));
 
   return { water, add, undo, undoable };
 }

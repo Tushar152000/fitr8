@@ -10,7 +10,7 @@ that comes next. App screens and tokens live in [DESIGN.md](DESIGN.md); architec
 | Landing page `/`             | Built                                        | `apps/web/src/app/(marketing)/`                         |
 | Desktop app shell (lg+)      | Built                                        | `apps/web/src/components/side-nav.tsx`, `(app)/(tabs)/` |
 | Onboarding (`/login` → plan) | Implemented; verify end-to-end before launch | `apps/web/src/app/login/`, `(app)/onboarding/`          |
-| Privacy and Terms pages      | Built                                        | `apps/web/src/app/(marketing)/privacy/`, `terms/`       |
+| Legal pages                  | Built                                        | `(marketing)/privacy/`, `terms/`, `community-guidelines/` |
 | About and Contact pages      | Built                                        | `apps/web/src/app/(marketing)/about/`, `contact/`       |
 
 ## 1. Landing page
@@ -48,7 +48,7 @@ that comes next. App screens and tokens live in [DESIGN.md](DESIGN.md); architec
 | 7a  | From the blog | `from-the-blog.tsx`               | Kicker "From the blog", "Learn the why behind your numbers.", the 3 newest posts as blog cards, "Read the blog" hard button → `/blog`. Server-rendered from `latestPosts()` (`lib/server/blog.ts`, cached 5 min so `/` stays static); hidden when there are no posts. Not in the section dock.                                                                                                                                                                        |
 | 8   | FAQ           | `faq.tsx`                         | `#faq`. Sticky title and a "Still have questions?" card (email + Copy) beside a one-open-at-a-time accordion, animated height.                                                                                                                                                                                                                                                                                                                                        |
 | 9   | Final CTA     | `final-cta.tsx`                   | "Your next meal is a good place to start." + Start for free + compact `GetTheApp` (coming-soon pill, or badges once live).                                                                                                                                                                                                                                                                                                                                            |
-| 10  | Footer        | `site-footer.tsx`                 | Wordmark, live links (Blog → `/blog`, About us → `/about`, Contact us → `/contact`, Privacy Policy → `/privacy`, Terms of Use → `/terms`), contact and legal line. Contact details live in `_components/contact.ts` (`CONTACT_EMAIL` = askfitr8@gmail.com, company name, address). Social links remain hidden until official profile URLs are configured.                                                                                                             |
+| 10  | Footer        | `site-footer.tsx`                 | Wordmark, live links (Blog → `/blog`, About us → `/about`, Contact us → `/contact`, and a Legal column: Privacy Policy → `/privacy`, Terms & Conditions → `/terms`, Community Guidelines → `/community-guidelines`), contact and © line. Contact details live in `_components/contact.ts` (`CONTACT_EMAIL` = askfitr8@gmail.com only: no company legal name or postal address is published, decision 2026-11-30). Social links remain hidden until official profile URLs are configured.                                                                                                             |
 
 ### Calculator rules
 
@@ -77,10 +77,13 @@ target **1,836 kcal** (2,448 − 612, the 25% cap), P 148 g · C 197 g · F 51 g
 
 ### Legal pages
 
-`/privacy` and `/terms` (`(marketing)/privacy`, `/terms`, shared `LegalPage`) are linked from the
-footer, `/login` and the app's login and Profile screens. The privacy
-policy states only what the code does (see docs/STORE.md §7); update both when data handling
-changes.
+`/privacy`, `/terms` and `/community-guidelines` render one shared source,
+`packages/contracts/src/legal.ts` (`LEGAL_DOCS`), through `_components/legal-doc.tsx` (In short,
+contents, anchored sections, Share button). The app shows the same text natively at
+`/legal/<id>` (Settings → Privacy & data → Legal, with Share) and in the in-app browser from the
+sign-in sheet and paywall. Linked from the footer's Legal column. The text states only what the
+code does (see docs/STORE.md §7): edit `legal.ts` and bump `updated` when data handling changes;
+`legal-doc.test.ts` checks links, anchors and that no company name or address appears.
 
 ### Before launch
 

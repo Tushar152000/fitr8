@@ -4,7 +4,6 @@ import { View } from "react-native";
 import { Sheet } from "@/components/sheet";
 import { Button, Chip, FieldError, MenuGroup, MenuRow, Text, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { confirmAction } from "@/lib/confirm";
 import { PLATFORM_STORE } from "@/components/health/status";
 import { queryClient } from "@/lib/query";
 import { fonts, makeStyles, useColors } from "@/lib/theme";
@@ -22,7 +21,9 @@ const LEAVE_REASONS: { value: DeleteReason; label: string }[] = [
 
 /**
  * Delete account, deliberately slow: 1) what goes, a billing warning, an optional "why" (reasons and a
- * note, stored without the user) and "Sign out instead"; 2) type DELETE; 3) a last system alert.
+ * note, stored without the user) and "Sign out instead"; 2) type DELETE, then the red button deletes.
+ * No extra confirm dialog: it is a second Modal over this sheet's Modal, which iOS refuses to present
+ * (the button then did nothing). Typing DELETE is the deliberate step.
  */
 export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; onSignOut: () => void }) {
   const c = useColors();
@@ -51,20 +52,13 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
         method: "DELETE",
         json: { reasons, ...(feedback.trim() ? { feedback: feedback.trim() } : {}) },
       });
+      setOpen(false);
       queryClient.clear();
       onDeleted();
     } catch {
       setError("Couldn't delete your account. Try again.");
       setBusy(false);
     }
-  }
-
-  /** The last stop: the app's confirm dialog, so it can't be a stray tap. */
-  async function confirmLast() {
-    if (
-      await confirmAction("Delete for good?", "Your account and all your data go now. This can't be undone.", "Delete")
-    )
-      void remove();
   }
 
   return (
@@ -140,7 +134,7 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
             {error && <FieldError>{error}</FieldError>}
             <Button
               variant="danger"
-              onPress={confirmLast}
+              onPress={() => void remove()}
               loading={busy}
               disabled={typed.trim().toUpperCase() !== "DELETE"}
             >

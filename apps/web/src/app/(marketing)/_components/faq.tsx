@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { cn } from "@/lib/cn";
-import { CopyEmail } from "./copy-email";
+import { Drift, Rise } from "./rise";
 
 // Only the first answer is written in Figma; the rest describe what the app does today and need
 // product sign-off. 2026-11-28: "Is FITR8 free?" matches the real free plan (photo scans are
@@ -39,90 +39,109 @@ const FAQS = [
   },
 ];
 
-/** Sticky title + "Still have questions?" card beside a one-open-at-a-time accordion. */
+/**
+ * FAQ (new Figma, 2026-11-30): black; a light-weight title with a rule running to the right, then
+ * numbered rows (01, 02 …). One open at a time: the open row sits on a dark card with ×, the
+ * others are divided by hairlines with +. Answers open with a smooth height animation.
+ */
 export function Faq() {
   const [open, setOpen] = useState(0);
   const base = useId();
 
   return (
-    <section id="faq" className="scroll-mt-16 py-16 sm:py-28">
-      <div className="mx-auto grid max-w-[1300px] items-start gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16 lg:px-10">
-        <div className="flex flex-col gap-8 lg:sticky lg:top-[100px]">
-          <div>
-            <p className="mb-3 text-[13px] font-semibold tracking-[0.08em] text-fitr8 uppercase">
-              FAQ
-            </p>
-            <h2 className="text-[34px] leading-[1.1] font-semibold tracking-[-0.025em] sm:text-[48px]">
-              Frequently asked questions
-            </h2>
-          </div>
-          <AskCard />
+    <section
+      id="faq"
+      className="relative scroll-mt-24 overflow-hidden bg-black py-20 text-white sm:py-28"
+    >
+      {/* Depth: a giant outlined "FAQ" drifting slower than the page, and a soft olive light. */}
+      <Drift speed={-0.35} className="pointer-events-none absolute inset-x-0 top-[8%] select-none">
+        <p
+          aria-hidden
+          className="text-right text-[38vw] leading-none font-semibold tracking-[-0.06em] text-transparent [-webkit-text-stroke:1px_rgba(198,224,74,0.12)] lg:text-[420px]"
+        >
+          FAQ
+        </p>
+      </Drift>
+      <Drift speed={0.2} className="pointer-events-none absolute top-1/3 -left-40">
+        <div
+          aria-hidden
+          className="size-[460px] rounded-full bg-[radial-gradient(circle,rgba(113,139,0,0.22),transparent_70%)] blur-2xl"
+        />
+      </Drift>
+      <div className="relative mx-auto max-w-[1100px] px-5 sm:px-8">
+        <div className="flex items-center gap-6">
+          <h2 className="shrink-0 text-[30px] leading-tight font-light tracking-[-0.02em] sm:text-[44px]">
+            Frequently Asked Questions
+          </h2>
+          <Drift mode="draw" className="hidden flex-1 sm:block">
+            <span aria-hidden className="block h-px bg-white/25" />
+          </Drift>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="mt-10 flex flex-col gap-1 sm:mt-14">
           {FAQS.map((f, i) => {
             const isOpen = open === i;
+            const num = String(i + 1).padStart(2, "0");
             return (
-              <div
-                key={f.q}
-                className={cn(
-                  "rounded-[20px] bg-white transition-shadow duration-200",
-                  isOpen && "shadow-[inset_0_0_0_2px_var(--color-fitr8)]",
-                )}
-              >
-                <h3>
-                  <button
-                    type="button"
-                    id={`${base}-q${i}`}
-                    aria-expanded={isOpen}
-                    aria-controls={`${base}-a${i}`}
-                    onClick={() => setOpen(isOpen ? -1 : i)}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-4 px-6 py-[22px] text-left text-[19px] font-semibold tracking-[-0.01em]",
-                      isOpen && "text-fitr8",
-                    )}
-                  >
-                    {f.q}
-                    <span
-                      className={cn(
-                        "grid size-[34px] shrink-0 place-items-center rounded-full transition-[transform,background-color] duration-200",
-                        isOpen ? "rotate-180 bg-fitr8-lilac-soft" : "bg-fitr8-soft",
-                      )}
-                    >
-                      <ChevronDown className="size-[18px]" aria-hidden />
-                    </span>
-                  </button>
-                </h3>
+              <Rise key={f.q} distance={50 + i * 22}>
                 <div
-                  id={`${base}-a${i}`}
-                  role="region"
-                  aria-labelledby={`${base}-q${i}`}
                   className={cn(
-                    "grid transition-[grid-template-rows] duration-300 ease-out",
-                    isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                    "rounded-[14px] border-b transition-[background-color,border-color] duration-300",
+                    isOpen
+                      ? "border-transparent bg-[#1c1c1c]"
+                      : "border-white/10 hover:bg-white/[0.03]",
                   )}
                 >
-                  <div className="overflow-hidden">
-                    <p className="max-w-[38em] px-6 pb-6 text-ink-2">{f.a}</p>
+                  <h3>
+                    <button
+                      type="button"
+                      id={`${base}-q${i}`}
+                      aria-expanded={isOpen}
+                      aria-controls={`${base}-a${i}`}
+                      onClick={() => setOpen(isOpen ? -1 : i)}
+                      className="flex w-full items-center gap-5 px-5 py-6 text-left sm:px-6"
+                    >
+                      <span className="w-6 shrink-0 text-[15px] font-semibold tabular-nums">
+                        {num}
+                      </span>
+                      <span
+                        className={cn(
+                          "flex-1 text-[16px] transition-colors sm:text-[17px]",
+                          isOpen ? "font-semibold text-white" : "text-white/85",
+                        )}
+                      >
+                        {f.q}
+                      </span>
+                      <Plus
+                        aria-hidden
+                        className={cn(
+                          "size-[18px] shrink-0 transition-transform duration-300",
+                          isOpen ? "rotate-45 text-white" : "text-white/70",
+                        )}
+                      />
+                    </button>
+                  </h3>
+                  <div
+                    id={`${base}-a${i}`}
+                    role="region"
+                    aria-labelledby={`${base}-q${i}`}
+                    className={cn(
+                      "grid transition-[grid-template-rows] duration-300 ease-out",
+                      isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                    )}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="max-w-[44em] pr-6 pb-6 pl-[64px] text-[15px] leading-relaxed text-white/70 sm:pl-[68px]">
+                        {f.a}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Rise>
             );
           })}
         </div>
       </div>
     </section>
-  );
-}
-
-function AskCard() {
-  return (
-    <div className="flex flex-col gap-3 rounded-[20px] bg-white p-6">
-      <h3 className="text-[22px] font-semibold tracking-[-0.02em]">Still have questions?</h3>
-      <p className="text-[15px] text-ink-2">
-        Can’t find the answer you need? Email us and we’ll get back to you as soon as we can.
-      </p>
-      <CopyEmail />
-    </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { MeasurementAddInput, MeasurementKey } from "@fitr8/contracts";
 import { localYmd } from "./meal-param";
 
-/** The measurements a person types in (body fat is calculated by the server). */
+/** The measurements a person types in (body fat too; left empty, the server calculates it). */
 export type EnteredKey = keyof MeasurementAddInput;
 
 /**
@@ -10,6 +10,7 @@ export type EnteredKey = keyof MeasurementAddInput;
  */
 export const MEASURE_FIELDS: { key: EnteredKey; label: string; unit: string; min: number; max: number }[] = [
   { key: "weightKg", label: "Weight", unit: "kg", min: 30, max: 250 },
+  { key: "bodyFatPct", label: "Body fat", unit: "%", min: 3, max: 60 },
   { key: "waistCm", label: "Waist", unit: "cm", min: 40, max: 200 },
   { key: "neckCm", label: "Neck", unit: "cm", min: 20, max: 70 },
   { key: "chestCm", label: "Chest", unit: "cm", min: 50, max: 200 },
@@ -54,7 +55,15 @@ export function updatedLabel(date: string, today = localYmd()): string {
 }
 
 export type MeasureDraft = Record<EnteredKey, string>;
-export const EMPTY_DRAFT: MeasureDraft = { weightKg: "", waistCm: "", neckCm: "", chestCm: "", hipCm: "", armCm: "" };
+export const EMPTY_DRAFT: MeasureDraft = {
+  weightKg: "",
+  bodyFatPct: "",
+  waistCm: "",
+  neckCm: "",
+  chestCm: "",
+  hipCm: "",
+  armCm: "",
+};
 
 /**
  * The form's strings → the POST body, or the errors to show (per field, plus `form` when nothing
