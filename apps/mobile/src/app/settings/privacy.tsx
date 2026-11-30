@@ -1,12 +1,13 @@
-import { FileText, Shield } from "lucide-react-native";
+import { FileText, Shield, Users } from "lucide-react-native";
 import { ExportRow } from "@/components/profile/export-row";
 import { ProfilePage } from "@/components/profile/profile-page";
 import { MenuGroup, MenuRow } from "@/components/ui";
-import { openLegal } from "@/lib/legal";
+import { showLegal } from "@/lib/legal";
 
 /**
- * Settings → Privacy & data: export everything as CSV, and the privacy policy and terms (in-app
- * browser). Deleting the account is under Account.
+ * Settings → Privacy & data: export everything as CSV, and the legal pages (native screens with
+ * Share: privacy policy, terms & conditions, community guidelines). Deleting the account is under
+ * Account.
  */
 export default function PrivacyScreen() {
   return (
@@ -18,9 +19,10 @@ export default function PrivacyScreen() {
       <MenuGroup>
         <ExportRow />
       </MenuGroup>
-      <MenuGroup>
-        <MenuRow icon={Shield} title="Privacy policy" onPress={() => void openLegal("privacy")} />
-        <MenuRow icon={FileText} title="Terms of use" onPress={() => void openLegal("terms")} />
+      <MenuGroup label="Legal">
+        <MenuRow icon={Shield} title="Privacy policy" onPress={() => showLegal("privacy")} />
+        <MenuRow icon={FileText} title="Terms & conditions" onPress={() => showLegal("terms")} />
+        <MenuRow icon={Users} title="Community guidelines" onPress={() => showLegal("community-guidelines")} />
       </MenuGroup>
     </ProfilePage>
   );

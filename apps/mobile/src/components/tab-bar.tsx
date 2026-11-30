@@ -36,10 +36,10 @@ const TABS: Record<string, { label: string; icon: LucideIcon; fill?: boolean }> 
 };
 
 /**
- * Tab bar: one full-width white pill, Home · Meals · [camera] · Workout · Coach, with the round
- * gradient camera raised out of the middle (user choice 2026-11-28; Figma had it beside the pill on
- * the right). A ring in the page colour cuts it out of the bar. Coach and the camera open
- * full-screen stacks (the chat with its keyboard, the logger).
+ * v2 tab bar (Figma "Tab Bar"): a white pill with Home · Meals · Workout · Coach, and the round
+ * gradient camera beside it on the right (back to this layout 2026-11-30, user: the raised middle
+ * camera of 2026-11-28 is gone). Coach and the camera open full-screen stacks (the chat with its
+ * keyboard, the logger). A workout session in progress shows its bar above.
  */
 export function TabBar({ state, navigation }: SwipeTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -54,9 +54,6 @@ export function TabBar({ state, navigation }: SwipeTabBarProps) {
   // Every tab, always: with SDK 58's router a tab that hasn't been visited yet isn't in
   // `state.routes`, so building the bar from the routes hid Meals / Workout until opened.
   const tabs = Object.keys(TABS).map((name) => ({ name, route: state.routes.find((r) => r.name === name) }));
-  // Home · Meals on the left of the camera, Workout (and Coach) on the right.
-  const before = tabs.slice(0, 2);
-  const after = tabs.slice(2);
 
   const renderTab = ({ name, route }: (typeof tabs)[number]) => {
     const tab = TABS[name];
@@ -85,36 +82,34 @@ export function TabBar({ state, navigation }: SwipeTabBarProps) {
     <View style={[styles.wrap, { paddingBottom: Math.max(24, insets.bottom - 10) }]}>
       {/* A session in progress (walk, run …): live timer, pause, tap back in. */}
       <SessionBar />
-      <View style={styles.pill}>
-        {before.map(renderTab)}
-        {/* The camera, raised out of the middle of the bar. */}
-        <View style={styles.centre}>
-          <View style={styles.cutout}>
-            <GradientFab
-              size={60}
-              accessibilityRole="button"
-              accessibilityLabel="Log a meal"
-              onPress={() => {
-                if (shownDay && !pastDay) showDay(null);
-                router.push(pastDay ? { pathname: "/log/type", params: { date: pastDay } } : "/log");
-              }}
-            >
-              <Camera size={24} color="#ffffff" strokeWidth={2} absoluteStrokeWidth />
-            </GradientFab>
-          </View>
+      <View style={styles.row}>
+        <View style={styles.pill}>
+          {tabs.map(renderTab)}
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Ask your coach"
+            onPress={() => router.push("/coach")}
+            style={styles.tab}
+          >
+            <MessageCircle size={24} color={c.ink2} strokeWidth={2} absoluteStrokeWidth />
+            <Text variant="nav" color={c.ink2} numberOfLines={1}>
+              Coach
+            </Text>
+          </PressableScale>
         </View>
-        {after.map(renderTab)}
-        <PressableScale
+
+        <GradientFab
+          size={60}
+          still
           accessibilityRole="button"
-          accessibilityLabel="Ask your coach"
-          onPress={() => router.push("/coach")}
-          style={styles.tab}
+          accessibilityLabel="Log a meal"
+          onPress={() => {
+            if (shownDay && !pastDay) showDay(null);
+            router.push(pastDay ? { pathname: "/log/type", params: { date: pastDay } } : "/log");
+          }}
         >
-          <MessageCircle size={24} color={c.ink2} strokeWidth={2} absoluteStrokeWidth />
-          <Text variant="nav" color={c.ink2} numberOfLines={1}>
-            Coach
-          </Text>
-        </PressableScale>
+          <Camera size={24} color="#ffffff" strokeWidth={2} absoluteStrokeWidth />
+        </GradientFab>
       </View>
     </View>
   );
@@ -164,11 +159,13 @@ const useStyles = makeStyles((c) => ({
     paddingHorizontal: 20,
     backgroundColor: c.ground,
   },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
   pill: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 100,
     backgroundColor: c.surface,
@@ -176,15 +173,6 @@ const useStyles = makeStyles((c) => ({
   // 52 wide as drawn; at least 44 tall (24 glyph + 4 + label) with the pill's 8 px makes the 60 px bar.
   tab: { width: 52, minHeight: 44, alignItems: "center", justifyContent: "center", gap: 4 },
   item: { alignItems: "center" },
-  // The camera's slot: as wide as a tab, the 60 px button lifted 26 px above the bar's top edge.
-  centre: { width: 68, height: 44, alignItems: "center" },
-  cutout: {
-    position: "absolute",
-    top: -34,
-    padding: 4,
-    borderRadius: 34,
-    backgroundColor: c.ground,
-  },
   layer: { alignItems: "center", gap: 4 },
   over: { position: "absolute", top: 0, left: -8, right: -8 },
 }));

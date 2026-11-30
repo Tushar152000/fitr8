@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Send the FITR8 team a message, or email us directly.",
 };
 
-/** /contact: the contact form (POST /api/contact) and address. Linked from the header and footer. */
+/** /contact: the contact form (POST /api/contact) and email. Linked from the header and footer. */
 export default async function ContactPage({
   searchParams,
 }: {

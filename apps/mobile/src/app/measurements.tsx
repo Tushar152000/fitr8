@@ -45,7 +45,7 @@ export default function MeasurementsScreen() {
   if (add && add !== handled) {
     setHandled(add);
     const field = MEASURE_FIELDS.find((f) => f.key === add)?.key;
-    openAt(field ?? (add === "bodyFatPct" ? "bodyFat" : null));
+    openAt(field ?? null);
   }
   useEffect(() => {
     if (!add) return;
@@ -76,11 +76,15 @@ export default function MeasurementsScreen() {
                 icon={ICON[key] ?? Ruler}
                 title={label}
                 subtitle={
-                  m ? updatedLabel(m.date) : key === "bodyFatPct" ? "Add waist and neck to see it" : "Not measured yet"
+                  m
+                    ? updatedLabel(m.date)
+                    : key === "bodyFatPct"
+                      ? "Type it in, or add waist and neck"
+                      : "Not measured yet"
                 }
                 value={m ? formatMeasure(key, m.value) : null}
                 accessibilityLabel={`${label}, ${m ? `${formatMeasure(key, m.value)}, ${updatedLabel(m.date)}` : "not measured yet"}. Add`}
-                onPress={() => openAt(key === "bodyFatPct" ? "bodyFat" : key)}
+                onPress={() => openAt(key)}
               />
             );
           })}

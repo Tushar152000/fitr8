@@ -7,13 +7,17 @@ const COMPANY_LINKS = [
   { label: "Blog", href: "/blog" },
   { label: "About us", href: "/about" },
   { label: "Contact us", href: "/contact" },
+];
+/** The legal pages (text shared with the app: @fitr8/contracts `legal.ts`). */
+const LEGAL_LINKS = [
   { label: "Privacy Policy", href: "/privacy" },
-  { label: "Terms of Use", href: "/terms" },
+  { label: "Terms & Conditions", href: "/terms" },
+  { label: "Community Guidelines", href: "/community-guidelines" },
 ];
 
 /**
  * Footer (new Figma, 2026-11-30): black fading into olive at the bottom, the FITR8 wordmark and
- * line, "Who are we" links and contact split by a hairline, then copyright and Site map. Only live
+ * line, "Who are we" links, Legal links and contact split by a hairline, then copyright and Site map. Only live
  * links (no social icons until FITR8 has profiles, per docs/WEBSITE.md). `FooterReveal` gives the
  * scroll parallax: the content settles into place and the olive light brightens as you arrive.
  */
@@ -29,7 +33,7 @@ export function SiteFooter() {
         }
       >
         <div className="mx-auto max-w-[1100px] px-5 pt-16 pb-8 sm:px-8 sm:pt-20">
-          <div className="grid gap-10 md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,0.8fr)]">
+          <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)]">
             <div>
               <Link href="/" aria-label="FITR8 home" className="inline-block text-white">
                 <Wordmark className="h-[18px] w-auto" />
@@ -52,6 +56,20 @@ export function SiteFooter() {
                 ))}
               </ul>
             </div>
+            <div>
+              <h2 className="mb-4 text-[12px] font-semibold tracking-[0.08em] text-white uppercase">
+                Legal
+              </h2>
+              <ul className="flex flex-col gap-2.5">
+                {LEGAL_LINKS.map((l) => (
+                  <li key={l.label}>
+                    <Link href={l.href} className="transition-colors hover:text-white">
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
             <div className="md:border-l md:border-white/15 md:pl-8">
               <h2 className="mb-4 text-[12px] font-semibold tracking-[0.08em] text-white uppercase">
                 Contact us
@@ -62,7 +80,7 @@ export function SiteFooter() {
             </div>
           </div>
           <div className="mt-14 flex flex-wrap justify-between gap-3 border-t border-white/15 pt-6 text-[12px] text-white/55">
-            <p>© 2026 Fitr8 Health &amp; Wellness. All rights reserved.</p>
+            <p>© 2026 FITR8. All rights reserved.</p>
             <p className="flex gap-5">
               <span>General fitness guidance, not medical advice.</span>
               <a href="/sitemap.xml" className="transition-colors hover:text-white">

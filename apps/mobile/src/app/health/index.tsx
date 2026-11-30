@@ -11,7 +11,7 @@ import { usePullRefresh } from "@/lib/use-pull-refresh";
 /**
  * Figma frame 13 "Profile / Apps & devices": this phone's health app (Apple Health on iPhone,
  * Health Connect on Android) with its status, and wearables (coming soon). The health app row opens
- * the connection screen (connect, the numbers, sync, disconnect).
+ * the connection screen (connect, the numbers, sync).
  */
 export default function AppsDevicesScreen() {
   const status = useQuery(healthStatusQuery);

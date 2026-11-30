@@ -12,12 +12,13 @@ import { queryClient } from "@/lib/query";
 import { makeStyles, useColors, radius } from "@/lib/theme";
 import { showToast } from "@/lib/toast";
 
-/** Which field to start in; "bodyFat" starts in waist and highlights how body fat is worked out. */
-export type MeasureFocus = EnteredKey | "bodyFat";
+/** Which field to start in (every Measurements row, body fat included, is typed in). */
+export type MeasureFocus = EnteredKey;
 
 /**
- * "Add measurement": weight, waist, neck, chest, hips and arms, all optional (at least one). Saved
- * into today's row (POST /api/measurements); the server recalculates body fat from waist and neck.
+ * "Add measurement": weight, body fat, waist, neck, chest, hips and arms, all optional (at least
+ * one). Saved into today's row (POST /api/measurements). A typed body fat is stored as given; left
+ * empty, the server calculates it from waist and neck (and hips for women).
  * The latest values show as placeholders.
  */
 export function AddMeasurementSheet({
@@ -64,7 +65,7 @@ function MeasureForm({
   const [errors, setErrors] = useState<Partial<Record<EnteredKey | "form", string>>>({});
   const [busy, setBusy] = useState(false);
 
-  const start: EnteredKey = focus === "bodyFat" ? "waistCm" : (focus ?? "weightKg");
+  const start: EnteredKey = focus ?? "weightKg";
   const formula = sex === "FEMALE" ? "waist, neck and hips" : "waist and neck";
 
   async function save() {
@@ -116,10 +117,10 @@ function MeasureForm({
           );
         })}
       </FieldGrid>
-      <View style={[styles.note, focus === "bodyFat" && { backgroundColor: c.brandSoft }]}>
-        <Activity size={16} color={focus === "bodyFat" ? c.brandText : c.ink2} strokeWidth={2} />
+      <View style={[styles.note, focus === "bodyFatPct" && { backgroundColor: c.brandSoft }]}>
+        <Activity size={16} color={focus === "bodyFatPct" ? c.brandText : c.ink2} strokeWidth={2} />
         <Text variant="labelMedium" color={c.ink} style={{ flex: 1, lineHeight: 18 }}>
-          Body fat is calculated from {formula}.
+          Know your body fat (smart scale, DEXA)? Type it in. Leave it empty and FITR8 works it out from {formula}.
         </Text>
       </View>
       {errors.form ? <FieldError>{errors.form}</FieldError> : null}

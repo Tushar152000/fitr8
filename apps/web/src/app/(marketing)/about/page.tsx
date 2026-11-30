@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ArrowRight, Dumbbell, LineChart, Utensils } from "lucide-react";
 import Link from "next/link";
-import { COMPANY_NAME } from "../_components/contact";
 import { PillWord } from "../_components/section-head";
 import { SiteFooter } from "../_components/site-footer";
 import { GlassNav } from "../_components/glass-nav";
@@ -81,7 +80,7 @@ export default function AboutPage() {
 
             <div className="mt-4 flex flex-col gap-5 rounded-[20px] border border-white/[0.06] bg-fitr8-lilac-soft p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
               <div className="text-[15px] text-ink-2">
-                <p className="font-semibold text-fitr8-ink">{COMPANY_NAME}</p>
+                <p className="font-semibold text-fitr8-ink">Questions or feedback?</p>
                 <p className="mt-1">FITR8 gives general fitness guidance, not medical advice.</p>
               </div>
               <Link

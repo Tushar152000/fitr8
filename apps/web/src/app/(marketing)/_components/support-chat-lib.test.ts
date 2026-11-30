@@ -60,3 +60,15 @@ describe("linkify", () => {
     expect(linkify("Yes, you can start free.")).toEqual([{ text: "Yes, you can start free." }]);
   });
 });
+
+describe("linkify legal pages", () => {
+  it("links Terms & Conditions and the Community Guidelines", () => {
+    expect(linkify("Read the Terms & Conditions and Community Guidelines.")).toEqual([
+      { text: "Read the " },
+      { text: "Terms & Conditions", href: "/terms" },
+      { text: " and " },
+      { text: "Community Guidelines", href: "/community-guidelines" },
+      { text: "." },
+    ]);
+  });
+});

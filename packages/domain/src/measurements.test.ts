@@ -59,6 +59,24 @@ describe("mergeBodyMetrics", () => {
     expect(mergeBodyMetrics(existing, { neckCm: 60, waistCm: 50 }, man).bodyFatPct).toBeNull();
   });
 
+  it("stores a typed body fat instead of calculating it", () => {
+    const row = mergeBodyMetrics(null, { waistCm: 90, neckCm: 38, bodyFatPct: 17.5 }, man);
+    expect(row.bodyFatPct).toBe(17.5);
+    expect(row.waistCm).toBe(90);
+  });
+
+  it("keeps a typed body fat when the same day only gets a new weight", () => {
+    const existing = { ...empty, waistCm: 90, neckCm: 38, bodyFatPct: 15 };
+    expect(mergeBodyMetrics(existing, { weightKg: 78 }, man).bodyFatPct).toBe(15);
+  });
+
+  it("recalculates over a typed body fat when waist or neck change", () => {
+    const existing = { ...empty, waistCm: 90, neckCm: 38, bodyFatPct: 15 };
+    expect(mergeBodyMetrics(existing, { waistCm: 92 }, man).bodyFatPct).toBe(
+      bodyFatNavy({ ...man, waistCm: 92, neckCm: 38 }),
+    );
+  });
+
   it("can't calculate without the person", () => {
     expect(mergeBodyMetrics(null, { waistCm: 90, neckCm: 38 }, null).bodyFatPct).toBeNull();
   });
@@ -69,6 +87,7 @@ describe("MEASUREMENT_BOUNDS", () => {
     expect(MEASUREMENT_BOUNDS.weightKg).toEqual({ min: 30, max: 250 });
     expect(MEASUREMENT_BOUNDS.chestCm).toEqual({ min: 50, max: 200 });
     expect(MEASUREMENT_BOUNDS.armCm).toEqual({ min: 15, max: 70 });
+    expect(MEASUREMENT_BOUNDS.bodyFatPct).toEqual({ min: 3, max: 60 });
   });
 });
 
