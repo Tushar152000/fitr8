@@ -13,7 +13,7 @@ import { FOOD_EXTRACTOR, type FoodExtractor } from "./extraction/types.js";
 import { GEMINI, createGemini } from "./gemini.client.js";
 import { AI_MODELS } from "./models.js";
 import { OPENAI, createOpenAI } from "./openai.client.js";
-import { GEMINI_OPENAI_BASE_URL, GeminiSupportAnswerer } from "./support/gemini.answerer.js";
+import { ChatSupportAnswerer, GEMINI_OPENAI_BASE_URL } from "./support/chat.answerer.js";
 import { MockSupportAnswerer } from "./support/mock.answerer.js";
 import { SUPPORT_ANSWERER } from "./support/types.js";
 
@@ -54,19 +54,24 @@ import { SUPPORT_ANSWERER } from "./support/types.js";
     {
       provide: SUPPORT_ANSWERER,
       inject: [ENV],
-      // The website help bot has its own model: Gemini when GEMINI_API_KEY and SUPPORT_GEMINI_MODEL are
-      // set, else the keyword mock (the key alone only turns on Gemini meal reading). It never follows
-      // AI_PROVIDER (that is meal reading and the coach).
+      // The website help bot: Gemini when GEMINI_API_KEY and SUPPORT_GEMINI_MODEL are set; else OpenAI
+      // on the main key when AI_PROVIDER=openai; else the keyword mock. Its own client: free-tier and
+      // chat limits answer 429 fast, so one retry, then the bot falls back to keyword matches.
       useFactory: (env: Env) => {
-        if (!env.GEMINI_API_KEY || !env.SUPPORT_GEMINI_MODEL) return new MockSupportAnswerer();
-        const client = new OpenAI({
-          apiKey: env.GEMINI_API_KEY,
-          baseURL: GEMINI_OPENAI_BASE_URL,
-          // Free-tier limits answer 429 fast: one retry, then the bot falls back to keyword matches.
-          maxRetries: 1,
-          timeout: 30_000,
-        });
-        return new GeminiSupportAnswerer(client, env.SUPPORT_GEMINI_MODEL);
+        if (env.GEMINI_API_KEY && env.SUPPORT_GEMINI_MODEL) {
+          const gemini = new OpenAI({
+            apiKey: env.GEMINI_API_KEY,
+            baseURL: GEMINI_OPENAI_BASE_URL,
+            maxRetries: 1,
+            timeout: 30_000,
+          });
+          return new ChatSupportAnswerer(gemini, env.SUPPORT_GEMINI_MODEL, "gemini");
+        }
+        if (env.AI_PROVIDER === "openai" && env.OPENAI_API_KEY) {
+          const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY, maxRetries: 1, timeout: 30_000 });
+          return new ChatSupportAnswerer(openai, AI_MODELS.openai.support, "openai");
+        }
+        return new MockSupportAnswerer();
       },
     },
   ],

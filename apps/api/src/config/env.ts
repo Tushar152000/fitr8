@@ -119,7 +119,7 @@ export const EnvSchema = z
     /**
      * Google Gemini key (https://aistudio.google.com/apikey), independent of AI_PROVIDER. Set, meal
      * photos and typed meals go to Gemini (models.ts; AI_PROVIDER answers when it fails). With
-     * SUPPORT_GEMINI_MODEL too, the website help bot runs on Gemini; else it uses the keyword mock
+     * SUPPORT_GEMINI_MODEL too, the website help bot runs on Gemini; else on OpenAI (AI_PROVIDER=openai) or the keyword mock
      * (docs/CHATBOT.md).
      */
     GEMINI_API_KEY: optional,
