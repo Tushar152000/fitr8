@@ -36,7 +36,6 @@ packages/
   db/           Prisma schema, migrations, seed, generated client (API only)
   tsconfig/     shared compiler settings
 docs/           ARCHITECTURE.md · DESIGN.md · DEPLOY.md
-.claude/skills  fitr8-feature, fitr8-coach-tool — step-by-step workflows for future development
 ```
 
 ## Getting started

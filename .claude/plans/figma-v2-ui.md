@@ -73,7 +73,7 @@ mode; dark mode keeps working through the palette tokens.
 
 ## Rules for every agent
 
-- Follow CLAUDE.md, docs/ARCHITECTURE.md, the `fitr8-feature` / `fitr8-loop` skills.
+- Follow CLAUDE.md, docs/ARCHITECTURE.md, the `feature-workflow` / `dev-loop` skills.
 - Don't assume product behaviour that isn't in the design or the decisions above: stop and report
   the question instead of guessing.
 - Verify visually: screenshot script
