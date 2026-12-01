@@ -12,7 +12,7 @@ export interface DayTemplate {
 }
 
 const FULL_A: DayTemplate = {
-  name: "Full body A",
+  name: "Full body",
   slots: ["squat", "horizontal_push", "horizontal_pull", "hinge", "vertical_push", "core"],
   extras: ["vertical_pull", "single_leg"],
   variant: 0,
@@ -60,45 +60,54 @@ export interface Split {
   days: DayTemplate[];
 }
 
-/** Spec §3: 2–3 days full body A/B, 4 upper/lower ×2, 5–6 push/pull/legs. */
+/** Spec §3: 2–3 days full body, 4 upper/lower ×2, 5–6 push/pull/legs. */
 export function splitFor(daysPerWeek: number, forceFullBody = false): Split {
   const n = Math.min(6, Math.max(2, Math.round(daysPerWeek)));
-  const fullB = { ...FULL_A, name: "Full body B", variant: 1 };
+  // Day names say what the session trains, no "A/B" (2026-12-01, user); `variant` still varies
+  // the exercises between the first and second day of a kind.
+  const fullB = { ...FULL_A, variant: 1 };
   if (forceFullBody || n <= 3) {
     const days = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? FULL_A : fullB));
-    return { name: "Full body A/B", weekdays: WEEKDAYS[n], days };
+    return { name: "Full body", weekdays: WEEKDAYS[n], days };
   }
   if (n === 4) {
     return {
       name: "Upper / lower",
       weekdays: WEEKDAYS[4],
       days: [
-        { ...UPPER, name: "Upper A", variant: 0 },
-        { ...LOWER, name: "Lower A", variant: 0 },
-        { ...UPPER, name: "Upper B", variant: 1 },
-        { ...LOWER, name: "Lower B", variant: 1 },
+        { ...UPPER, name: "Upper body", variant: 0 },
+        { ...LOWER, name: "Legs", variant: 0 },
+        { ...UPPER, name: "Upper body", variant: 1 },
+        { ...LOWER, name: "Legs", variant: 1 },
       ],
     };
   }
   const ppl = [
-    { ...PUSH, name: "Push A", variant: 0 },
-    { ...PULL, name: "Pull A", variant: 0 },
-    { ...LEGS, name: "Legs A", variant: 0 },
-    { ...PUSH, name: "Push B", variant: 1 },
-    { ...PULL, name: "Pull B", variant: 1 },
-    { ...LEGS, name: "Legs B", variant: 1 },
+    { ...PUSH, name: "Push", variant: 0 },
+    { ...PULL, name: "Pull", variant: 0 },
+    { ...LEGS, name: "Legs", variant: 0 },
+    { ...PUSH, name: "Push", variant: 1 },
+    { ...PULL, name: "Pull", variant: 1 },
+    { ...LEGS, name: "Legs", variant: 1 },
   ];
   return { name: "Push / pull / legs", weekdays: WEEKDAYS[n], days: ppl.slice(0, n) };
 }
 
 /** The strength days a training week can ask for (week.ts `StrengthTemplate`). */
 export const STRENGTH_TEMPLATES: Record<StrengthTemplate, DayTemplate> = {
-  upper_a: { ...UPPER, name: "Upper body A", variant: 0 },
-  upper_b: { ...UPPER, name: "Upper body B", variant: 1 },
-  lower_a: { ...LOWER, name: "Lower body A", variant: 0 },
-  lower_b: { ...LOWER, name: "Lower body B", variant: 1 },
-  full_a: { ...FULL_A, name: "Full body A", variant: 0 },
-  full_b: { ...FULL_A, name: "Full body B", variant: 1 },
+  push_a: { ...PUSH, name: "Push", variant: 0 },
+  push_b: { ...PUSH, name: "Push", variant: 1 },
+  pull_a: { ...PULL, name: "Pull", variant: 0 },
+  pull_b: { ...PULL, name: "Pull", variant: 1 },
+  legs_a: { ...LEGS, name: "Legs", variant: 0 },
+  legs_b: { ...LEGS, name: "Legs", variant: 1 },
+  // Weeks planned before push/pull/legs (2026-12-01) keep these.
+  upper_a: { ...UPPER, name: "Upper body", variant: 0 },
+  upper_b: { ...UPPER, name: "Upper body", variant: 1 },
+  lower_a: { ...LOWER, name: "Legs", variant: 0 },
+  lower_b: { ...LOWER, name: "Legs", variant: 1 },
+  full_a: { ...FULL_A, name: "Full body", variant: 0 },
+  full_b: { ...FULL_A, name: "Full body", variant: 1 },
 };
 
 /**

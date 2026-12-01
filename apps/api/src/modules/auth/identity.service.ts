@@ -6,7 +6,14 @@ import type { OidcIdentity } from "./google/oidc.js";
 
 /** Why an identity can't sign in. Mapped to user-facing copy by AuthService. */
 export class IdentityRejected extends Error {
-  constructor(public readonly reason: "email_missing" | "email_unverified" | "email_taken") {
+  constructor(
+    public readonly reason:
+      | "email_missing"
+      | "email_unverified"
+      | "email_taken"
+      /** The account is pending deletion (its 30 days, 2026-12-01): no sign-in until support restores it. */
+      | "account_deleting",
+  ) {
     super(reason);
     this.name = "IdentityRejected";
   }
@@ -38,7 +45,10 @@ export class IdentityService {
   async resolveUser(provider: AuthProvider, identity: OidcIdentity): Promise<string> {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.resolveOnce(provider, identity);
+        const userId = await this.resolveOnce(provider, identity);
+        if (await this.users.pendingDeletion(userId))
+          throw new IdentityRejected("account_deleting");
+        return userId;
       } catch (err) {
         if (attempt < 3 && isUniqueViolation(err)) continue;
         throw err;

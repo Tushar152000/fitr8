@@ -24,7 +24,7 @@ export type HealthToday =
  * What Home shows for health: today's numbers once Apple Health / Health Connect is connected
  * ("ready", or "loading" while they arrive), before that one small prompt that can be hidden for good
  * ("prompt"), else nothing. Home shows "ready" as `RecoveryCard` beside Hydration and
- * `StepsSleepCard` under them (`home-cards.tsx`).
+ * `StepsCard` under them (`home-cards.tsx`).
  * Development builds only (`__DEV__`: Expo Go, local runs) get sample numbers with a "Sample data"
  * tag while nothing is connected, to preview the design (user request 2026-11-28).
  */

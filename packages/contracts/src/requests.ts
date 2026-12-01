@@ -205,6 +205,12 @@ export const DELETE_REASONS = [
   "other_app",
   "other",
 ] as const;
+/**
+ * Days between asking to delete the account and it being erased for good (2026-12-01). In between
+ * the account is closed (signed out, sign-in blocked) and support can restore it on request.
+ */
+export const ACCOUNT_DELETE_GRACE_DAYS = 30;
+
 export const DeleteAccountSchema = z.object({
   reasons: z.array(z.enum(DELETE_REASONS)).max(DELETE_REASONS.length).default([]),
   feedback: z.string().trim().max(1000).optional(),

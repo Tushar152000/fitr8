@@ -5,6 +5,7 @@ import type { AdminUserDetailDto } from "@fitr8/contracts";
 import { Empty, formatWhen, PageHead } from "@/components/admin/ui";
 import { adminServerApi, requireStaff } from "@/lib/admin/server";
 import { ApiError } from "@/lib/server/api";
+import { RestoreAccount } from "./restore-account";
 
 export const metadata = { title: "User" };
 
@@ -73,6 +74,9 @@ export default async function AdminUser({ params }: PageProps<"/admin/users/[id]
         lead={`Joined ${formatWhen(u.joinedAt)} · ${u.plan.plan === "PRO" ? "Premium" : "Free"}`}
       />
 
+      {u.deleteAfter && me.sections.users.read && (
+        <RestoreAccount userId={u.id} deleteAfter={u.deleteAfter} />
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Account">
           <Row

@@ -74,18 +74,28 @@ Settings table: docs/RELEASE.md, docs/DEPLOY.md.
 
 ## 2. How a question is answered
 
+RAG over the FAQ (2026-12-01): the model only ever sees the few FAQ entries retrieved for the question.
+
 ```
 visitor question (≤ 500 chars) + last 6 turns
   → greeting / thanks / off-topic?  → fixed reply, no model call
-  → keyword search over the FAQ (typo-tolerant)  → best matches
-  → AI model (Gemini) reads the WHOLE FAQ and answers from it
+  → retrieve (support-retriever.ts), hybrid, top 5:
+       keyword search over the FAQ (typo-tolerant full text)
+     + meaning search: cosine over FAQ embeddings (in memory, rebuilt when the FAQ changes;
+       OpenAI text-embedding-3-small or Gemini gemini-embedding-001, AI_MODELS in models.ts),
+       similarity ≥ 0.35
+     merged by reciprocal rank fusion
+  → nothing retrieved → "not sure" (WhatsApp / email) + question saved for the team, no model call
+  → AI model answers from the retrieved entries only
         ├─ answer + up to 3 follow-up questions (only real FAQ questions are kept)
-        └─ NO_ANSWER → "I'm not sure, email us" + a "Talk to the team" button
+        └─ NO_ANSWER → "I'm not sure" + "Chat on WhatsApp" and "Talk to the team" buttons
 ```
 
-- **With a Gemini key** the model sees all 102 answers (about 5k tokens per question, measured; free on the free tier) and finds the right one even when the visitor misspells or rewords. It replies in the
-  visitor's language and says `NO_ANSWER` when the FAQ doesn't cover the question, instead of guessing.
-- **Without a key (mock), or if Gemini fails** only the top keyword matches are used; with the mock, no match means "not sure".
+- **With a model key** retrieval catches rewording, typos and Hindi/Hinglish through the meaning search, and the
+  prompt is small (5 entries, not the whole FAQ). The model replies in the visitor's language and says `NO_ANSWER`
+  when the retrieved entries don't answer the question, instead of guessing.
+- **Without a key (mock)** retrieval is keyword-only and the bot answers with the best match. **If the model or the
+  embeddings fail** the best retrieved match is used (embedding failure falls back to keywords).
 - The prompt lives in `apps/api/src/modules/ai/support/prompt.ts` (plain text sent with the FAQ on every question).
 - The only thing stored is an `ai_calls` row (type `SUPPORT_CHAT`: model, tokens, time). Never the
   visitor's words.

@@ -118,6 +118,9 @@ model User {
   lastActiveAt       DateTime?
   /// When the one-time welcome email (sent on account creation) went out. Set before sending, cleared if the send fails.
   welcomeEmailSentAt DateTime?
+  /// Account deletion requested (2026-12-01): sign-in is blocked and the account is erased for good
+  /// at this time (request + 30 days) by `AccountPurgeService`. Null = active. Support can restore it before then.
+  deleteAfter        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -150,6 +153,7 @@ model User {
   healthDaily       HealthDaily[]
   feedback          Feedback[]
 
+  @@index([deleteAfter])
   @@map("users")
 }
 

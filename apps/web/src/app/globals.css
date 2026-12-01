@@ -464,3 +464,15 @@
     opacity: 1;
   }
 }
+
+/*
+ * The hero's phone recording plays like a GIF (phone-showcase.tsx): never show the browser's own
+ * video buttons, including iOS Safari's big play button when autoplay is refused.
+ */
+.gif-video::-webkit-media-controls,
+.gif-video::-webkit-media-controls-panel,
+.gif-video::-webkit-media-controls-overlay-play-button,
+.gif-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}

@@ -24,6 +24,7 @@ describe("dailyLimits", () => {
       barcode: true,
       reminders: 50,
       workouts: true,
+      dataExport: true,
     });
   });
   it("leaves AI, barcode and extra reminders to Premium on the free plan", () => {
@@ -34,6 +35,7 @@ describe("dailyLimits", () => {
       barcode: false,
       reminders: 3,
       workouts: false,
+      dataExport: false,
     });
   });
 });

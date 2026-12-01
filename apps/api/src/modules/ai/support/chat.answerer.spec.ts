@@ -18,11 +18,10 @@ function setup(content: string | null, finish = "stop", vendor: SupportVendor = 
 }
 
 describe("ChatSupportAnswerer", () => {
-  it("sends the whole FAQ in the system message and the visitor's words as data, with the history between", async () => {
+  it("sends the retrieved FAQ entries in the system message and the visitor's words as data, with the history between", async () => {
     const { answerer, create } = setup("Yes, you can start free.");
     await answerer.answer({
-      knowledge: KNOWLEDGE,
-      matches: [],
+      retrieved: KNOWLEDGE,
       history: [{ role: "user", text: "hi there" }],
       message: "is it free",
     });
@@ -41,8 +40,7 @@ describe("ChatSupportAnswerer", () => {
   it("returns the parsed reply, follow-ups and token usage", async () => {
     const { answerer } = setup("Yes, you can start free.\nFOLLOW_UPS: How much is Premium?");
     const res = await answerer.answer({
-      knowledge: KNOWLEDGE,
-      matches: [],
+      retrieved: KNOWLEDGE,
       history: [],
       message: "free?",
     });
@@ -62,8 +60,7 @@ describe("ChatSupportAnswerer", () => {
   it("reads NO_ANSWER and an empty reply as no answer, and refuses a filtered one", async () => {
     const run = (c: string | null, f = "stop") =>
       setup(c, f).answerer.answer({
-        knowledge: KNOWLEDGE,
-        matches: [],
+        retrieved: KNOWLEDGE,
         history: [],
         message: "x?",
       });
@@ -76,8 +73,7 @@ describe("ChatSupportAnswerer", () => {
     const ask = async (vendor: SupportVendor) => {
       const { answerer, create } = setup("ok", "stop", vendor);
       const res = await answerer.answer({
-        knowledge: KNOWLEDGE,
-        matches: [],
+        retrieved: KNOWLEDGE,
         history: [],
         message: "x?",
       });

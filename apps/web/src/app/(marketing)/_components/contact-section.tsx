@@ -1,7 +1,7 @@
 "use client";
 
-import { CONTACT_MESSAGE_MAX } from "@fitr8/contracts";
-import { ArrowRight, CircleCheck, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { CONTACT_MESSAGE_MAX, SUPPORT_WHATSAPP, whatsappSupportUrl } from "@fitr8/contracts";
+import { ArrowRight, CircleCheck, Loader2, Mail, MessageCircle, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { FieldError } from "@/components/ui/field-error";
@@ -90,7 +90,7 @@ export function ContactSection({
     <section
       id="contact"
       aria-labelledby={`${id}-heading`}
-      className="scroll-mt-24 bg-black py-20 text-white sm:py-28"
+      className="scroll-mt-24 bg-black py-20 text-white sm:py-28 lg:py-20"
     >
       <div className="mx-auto max-w-[1100px] px-5 sm:px-8">
         <div className="flex items-center gap-6">
@@ -114,6 +114,22 @@ export function ContactSection({
             </p>
 
             <div className="mt-8 flex flex-col gap-6">
+              <div className="flex gap-4">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[#d4f54a] ring-1 ring-white/10">
+                  <MessageCircle className="size-5" aria-hidden />
+                </span>
+                <div className="flex flex-col gap-2">
+                  <p className="font-semibold">Chat with us on WhatsApp</p>
+                  <a
+                    href={whatsappSupportUrl("Hi FITR8, I have a question about")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="self-start text-[15px] text-white underline underline-offset-4 hover:text-[#d4f54a]"
+                  >
+                    {SUPPORT_WHATSAPP.display}
+                  </a>
+                </div>
+              </div>
               <div className="flex gap-4">
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[#d4f54a] ring-1 ring-white/10">
                   <Mail className="size-5" aria-hidden />

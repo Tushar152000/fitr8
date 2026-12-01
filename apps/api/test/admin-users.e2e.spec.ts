@@ -76,6 +76,23 @@ describe("admin users", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("restores an account inside its 30-day deletion window (admins only)", async () => {
+    const admin = await staff(adminEmail, "Users Admin");
+    const person = await t.signIn("Leaving Person");
+    await admin.post(`/api/admin/users/${person.userId}/restore`).expect(409);
+    await person.agent.delete("/api/account").expect(204);
+
+    const closed = await admin.get(`/api/admin/users/${person.userId}`).expect(200);
+    expect(closed.body.deleteAfter).toEqual(expect.any(String));
+    const editorEmail = `users-editor3-${randomUUID()}@test.fitlens`;
+    await admin.post("/api/admin/staff").send({ email: editorEmail, role: "EDITOR" }).expect(201);
+    await (await staff(editorEmail)).post(`/api/admin/users/${person.userId}/restore`).expect(403);
+
+    const restored = await admin.post(`/api/admin/users/${person.userId}/restore`).expect(200);
+    expect(restored.body).toMatchObject({ id: person.userId, deleteAfter: null });
+    await admin.post("/api/admin/users/nope/restore").expect(404);
+  });
+
   it("shows one person's basics to admins (no health values), 404 for an unknown id", async () => {
     const admin = await staff(adminEmail, "Users Admin");
     const person = await t.signIn("Detail Person");

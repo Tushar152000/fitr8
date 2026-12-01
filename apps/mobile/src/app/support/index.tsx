@@ -1,10 +1,13 @@
 import { router } from "expo-router";
-import { CircleHelp, MessageCircle, MessageSquare } from "lucide-react-native";
+import { CircleHelp, Mail, MessageCircle, MessageSquare } from "lucide-react-native";
 import { ProfilePage } from "@/components/profile/profile-page";
 import { MenuGroup, MenuRow } from "@/components/ui";
-import { emailSupport } from "@/lib/support";
+import { chatOnWhatsApp, emailSupport } from "@/lib/support";
 
-/** Figma frame 14 "Profile / Help & support": FAQs, chat (email) with support, send feedback. */
+/**
+ * Figma frame 14 "Profile / Help & support": FAQs, chat with support (WhatsApp since 2026-12-01),
+ * email support, send feedback.
+ */
 export default function SupportScreen() {
   return (
     <ProfilePage title="Help & support" intro="We usually reply within a few hours.">
@@ -13,10 +16,11 @@ export default function SupportScreen() {
         <MenuRow
           icon={MessageSquare}
           title="Chat with support"
-          subtitle="Usually replies in a few hours"
-          accessibilityLabel="Chat with support by email, usually replies in a few hours"
-          onPress={() => void emailSupport()}
+          subtitle="On WhatsApp · usually replies in a few hours"
+          accessibilityLabel="Chat with support on WhatsApp, usually replies in a few hours"
+          onPress={() => void chatOnWhatsApp()}
         />
+        <MenuRow icon={Mail} title="Email support" onPress={() => void emailSupport()} />
         <MenuRow icon={MessageCircle} title="Send feedback" onPress={() => router.push("/support/feedback")} />
       </MenuGroup>
     </ProfilePage>

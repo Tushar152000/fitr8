@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { ChevronRight, UtensilsCrossed } from "lucide-react-native";
 import { Pressable, View } from "react-native";
-import { PAIR_MIN_HEIGHT, RecoveryCard, StepsSleepCard } from "@/components/health/home-cards";
+import { PAIR_MIN_HEIGHT, RecoveryCard, StepsCard } from "@/components/health/home-cards";
 import { HealthConnectPrompt, useHealthToday } from "@/components/health/today-card";
 import { PremiumBanner } from "@/components/premium/home-banner";
 import { QueryError } from "@/components/query-error";
@@ -73,7 +73,7 @@ function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
 }
 
 /**
- * Recovery (left) and Hydration (right, swapped 2026-11-30) side by side, same height, with Steps | Sleep as one block under them
+ * Recovery (left) and Hydration (right, swapped 2026-11-30) side by side, same height, with Steps today | this week's daily average as one block under them
  * (user request 2026-11-30). Without health numbers Hydration takes the full width, with the
  * "Connect …" prompt above it when that applies.
  */
@@ -93,7 +93,7 @@ function HydrationAndHealth() {
           <HydrationCard compact />
         </View>
         {health.kind === "ready" ? (
-          <StepsSleepCard s={health.s} source={health.source} sample={health.sample} />
+          <StepsCard s={health.s} source={health.source} sample={health.sample} />
         ) : (
           <Skeleton height={112} radius={radius.card} />
         )}

@@ -68,7 +68,7 @@ export function Proof() {
   return (
     <section
       aria-labelledby="proof-heading"
-      className="relative overflow-hidden bg-black py-24 text-white sm:py-32"
+      className="relative overflow-hidden bg-black py-24 text-white sm:py-32 lg:py-24"
     >
       {/* Olive light at both edges. */}
       <div

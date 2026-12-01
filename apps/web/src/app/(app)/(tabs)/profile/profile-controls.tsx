@@ -1,10 +1,13 @@
 "use client";
 
 import { Crown, LogOut, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ACCOUNT_DELETE_GRACE_DAYS } from "@fitr8/contracts";
+import { useRef, useState } from "react";
 import { Button, Switch } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
+
+const SUPPORT_EMAIL = "askfitr8@gmail.com";
 
 /** Design 13 reminder switches, saved as you toggle. */
 export function Reminders({ lunch, dinner }: { lunch: boolean; dinner: boolean }) {
@@ -88,16 +91,31 @@ export function PlanCard({ usage }: { usage: { used: number; limit: number; left
   );
 }
 
-/** Delete account (danger text), with a typed confirmation. */
+/**
+ * Delete account (danger text). 30-day deletion (2026-12-01, user): a dialog first says what
+ * happens next (signed out now, erased for good after 30 days, email us to recover before then),
+ * then typing DELETE confirms.
+ */
 export function DangerZone() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set when the dialog opens (render stays pure).
+  const [eraseOn, setEraseOn] = useState("");
+
+  function open() {
+    setEraseOn(
+      new Date(Date.now() + ACCOUNT_DELETE_GRACE_DAYS * 86_400_000).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
+    );
+    dialog.current?.showModal();
+  }
 
   async function remove() {
-    const answer = window.prompt(
-      "This deletes your account, meals, weigh-ins and plan for good. Type DELETE to confirm.",
-    );
-    if (answer?.trim().toUpperCase() !== "DELETE") return;
     setBusy(true);
     setError(null);
     try {
@@ -113,18 +131,72 @@ export function DangerZone() {
     <div className="flex flex-col items-center">
       <button
         type="button"
-        onClick={remove}
+        onClick={open}
         disabled={busy}
         className="flex min-h-11 items-center gap-1.5 px-3 text-[15px] font-semibold text-brand hover:text-brand-hover"
       >
         <Trash2 className="size-4" aria-hidden />
         {busy ? "Deleting…" : "Delete account"}
       </button>
-      {error && (
-        <p role="alert" className="text-[13px] font-semibold text-brand">
-          {error}
-        </p>
-      )}
+      <dialog
+        ref={dialog}
+        aria-labelledby="delete-title"
+        className="m-auto w-[min(92vw,440px)] rounded-[20px] bg-surface p-6 text-ink backdrop:bg-black/50"
+        onClose={() => setTyped("")}
+      >
+        <h2 id="delete-title" className="text-[20px] font-semibold">
+          Delete your account?
+        </h2>
+        <div className="mt-4 rounded-2xl bg-caution-soft p-4 text-[14px] leading-relaxed text-caution-text">
+          <p className="font-semibold">What happens next</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>
+              You&apos;re signed out on every device now, and you can&apos;t sign in to this
+              account.
+            </li>
+            <li>
+              On {eraseOn}, {ACCOUNT_DELETE_GRACE_DAYS} days from now, your account and all its data
+              are completely removed from our servers. This can&apos;t be undone.
+            </li>
+            <li>
+              Changed your mind? Email <b>{SUPPORT_EMAIL}</b> from your account&apos;s email before
+              then and we&apos;ll restore it.
+            </li>
+          </ul>
+        </div>
+        <label className="mt-4 block text-[14px] text-ink-2">
+          Type DELETE to confirm
+          <input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            className="mt-1.5 block w-full rounded-xl border border-line-strong px-3 py-2.5 font-semibold tracking-[0.15em] uppercase"
+          />
+        </label>
+        {error && (
+          <p role="alert" className="mt-2 text-[13px] font-semibold text-brand">
+            {error}
+          </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => dialog.current?.close()}
+            disabled={busy}
+            className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-ink-2 hover:text-ink"
+          >
+            Keep my account
+          </button>
+          <button
+            type="button"
+            onClick={() => void remove()}
+            disabled={busy || typed.trim().toUpperCase() !== "DELETE"}
+            className="min-h-11 rounded-full bg-ink px-5 text-[15px] font-semibold text-white disabled:opacity-40"
+          >
+            {busy ? "Deleting…" : "Delete my account"}
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }

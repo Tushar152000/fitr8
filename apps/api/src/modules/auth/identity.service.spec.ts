@@ -31,6 +31,7 @@ function setup() {
     findIdByEmail: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue("user-new"),
     fillMissing: vi.fn().mockResolvedValue(undefined),
+    pendingDeletion: vi.fn().mockResolvedValue(null),
   };
   const service = new IdentityService(
     prisma as unknown as PrismaService,

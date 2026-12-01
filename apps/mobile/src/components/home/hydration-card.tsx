@@ -32,7 +32,7 @@ const LIME = "#C2E04A";
 
 /**
  * Home hydration card (redesign 2026-11-28, user request; light and dark):
- * - The card fills with water from the bottom: two layered waves (`WaterWave`) rise with a spring as
+ * - The card fills with water from the bottom (`WaterWave`, simulated: tilts, sloshes) rising with a spring as
  *   you drink and drift on a loop; adding water swells the surface and sends a ripple from "+".
  * - Big litres ("1.25 L of 2.5 L"), glasses under it, the glass size (pencil → change it).
  * - "+" adds one glass (never more than is left, API minimum 50 ml); a long press opens quick sizes

@@ -51,7 +51,7 @@ export function Faq() {
   return (
     <section
       id="faq"
-      className="relative scroll-mt-24 overflow-hidden bg-black py-20 text-white sm:py-28"
+      className="relative scroll-mt-24 overflow-hidden bg-black py-20 text-white sm:py-28 lg:py-20"
     >
       {/* Depth: a giant outlined "FAQ" drifting slower than the page, and a soft olive light. */}
       <Drift speed={-0.35} className="pointer-events-none absolute inset-x-0 top-[8%] select-none">

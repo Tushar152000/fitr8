@@ -4,7 +4,7 @@ import type { Experience } from "./types.js";
  * The weekly training plan behind the Workout tab (spec "Workout unlock", screens 16b–16d): which
  * kind of session goes on which day, how long it is, how hard, and what it burns. Pure and
  * deterministic: the same inputs always give the same week. Gym days only get their template here
- * (Upper A, Lower A …); their exercises come from the strength engine (`buildWeek` with a schedule).
+ * (Push, Pull, Legs …); their exercises come from the strength engine (`buildWeek` with a schedule).
  */
 
 /** What the user likes to train (16b). */
@@ -25,7 +25,19 @@ export type SessionMinutes = (typeof SESSION_MINUTES)[number];
 export type TrainingGoal = "lose" | "maintain" | "gain";
 
 /** Strength templates the strength engine knows (split.ts `STRENGTH_TEMPLATES`). */
-export type StrengthTemplate = "upper_a" | "upper_b" | "lower_a" | "lower_b" | "full_a" | "full_b";
+export type StrengthTemplate =
+  | "push_a"
+  | "push_b"
+  | "pull_a"
+  | "pull_b"
+  | "legs_a"
+  | "legs_b"
+  | "upper_a"
+  | "upper_b"
+  | "lower_a"
+  | "lower_b"
+  | "full_a"
+  | "full_b";
 
 /** kcal in 1 kg of body fat: the spec's "≈ extra fat" line (sum ÷ 7,700). */
 export const KCAL_PER_KG_FAT = 7700;
@@ -110,6 +122,10 @@ export interface TrainingWeek {
  * walk, RE rest. Substitution (`resolve`) turns them into the user's own activities.
  */
 type Token =
+  | "PSA"
+  | "PLA"
+  | "LGA"
+  | "LGB"
   | "UA"
   | "UB"
   | "LA"
@@ -142,11 +158,13 @@ const TEMPLATES: Record<WeekStyle, Record<3 | 4 | 5 | 6, Week>> = {
     5: ["UA", "ER", "YF", "LA", "BW", "IV", "RE"],
     6: ["UA", "ER", "YF", "LA", "SY", "IV", "RE"],
   },
+  // Gym only: push / pull / legs (2026-12-01, user: named for what the session trains, not
+  // "Lower A / Lower B"). Legs is the hard day, so the day after it stays easy.
   strength: {
-    3: ["FA", "BW", "FB", "RE", "FA", "LW", "RE"],
-    4: ["UA", "LA", "BW", "UB", "LB", "LW", "RE"],
-    5: ["UA", "LA", "MO", "UB", "LB", "LW", "RE"],
-    6: ["UA", "LA", "MO", "UB", "LB", "MO", "RE"],
+    3: ["PSA", "BW", "PLA", "RE", "LGA", "LW", "RE"],
+    4: ["PSA", "LGA", "BW", "PLA", "LGB", "LW", "RE"],
+    5: ["PSA", "LGA", "MO", "PLA", "LGB", "LW", "RE"],
+    6: ["PSA", "LGA", "MO", "PLA", "LGB", "MO", "RE"],
   },
   cardio: {
     3: ["ER", "BW", "ER", "RE", "BW", "LR", "RE"],
@@ -312,9 +330,16 @@ const DAY_MS = 86_400_000;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-const HARD: ReadonlySet<Token> = new Set(["LA", "LB", "IV"]);
-const LOWER: ReadonlySet<Token> = new Set(["LA", "LB"]);
-const STRENGTH: Record<"UA" | "UB" | "LA" | "LB" | "FA" | "FB", StrengthTemplate> = {
+const HARD: ReadonlySet<Token> = new Set(["LA", "LB", "LGA", "LGB", "IV"]);
+const LOWER: ReadonlySet<Token> = new Set(["LA", "LB", "LGA", "LGB"]);
+const STRENGTH: Record<
+  "PSA" | "PLA" | "LGA" | "LGB" | "UA" | "UB" | "LA" | "LB" | "FA" | "FB",
+  StrengthTemplate
+> = {
+  PSA: "push_a",
+  PLA: "pull_a",
+  LGA: "legs_a",
+  LGB: "legs_b",
   UA: "upper_a",
   UB: "upper_b",
   LA: "lower_a",
@@ -322,14 +347,29 @@ const STRENGTH: Record<"UA" | "UB" | "LA" | "LB" | "FA" | "FB", StrengthTemplate
   FA: "full_a",
   FB: "full_b",
 };
+/**
+ * What a gym day is called: what it trains, no "A/B" letters (2026-12-01, user). A and B days
+ * still pick different exercises (split.ts `variant`). Weeks built before this keep their
+ * upper/lower/full templates, named the same way.
+ */
 const STRENGTH_TITLE: Record<StrengthTemplate, string> = {
-  upper_a: "Upper body A",
-  upper_b: "Upper body B",
-  lower_a: "Lower body A",
-  lower_b: "Lower body B",
-  full_a: "Full body A",
-  full_b: "Full body B",
+  push_a: "Push",
+  push_b: "Push",
+  pull_a: "Pull",
+  pull_b: "Pull",
+  legs_a: "Legs",
+  legs_b: "Legs",
+  upper_a: "Upper body",
+  upper_b: "Upper body",
+  lower_a: "Legs",
+  lower_b: "Legs",
+  full_a: "Full body",
+  full_b: "Full body",
 };
+
+/** A legs day (the hard strength day): legs_* or the older lower_*. */
+export const isLegsTemplate = (t: StrengthTemplate) =>
+  t.startsWith("legs") || t.startsWith("lower");
 
 const RUN_TIPS = [
   "Have a small snack 60–90 minutes before: a banana, toast or a few dates.",
@@ -362,7 +402,7 @@ export function weekProblems(
 ): string[] {
   const problems: string[] = [];
   const hard = days.map((d) => d.effort === "hard");
-  const lower = days.map((d) => d.type === "gym" && d.title.startsWith("Lower"));
+  const lower = days.map((d) => d.type === "gym" && d.title === "Legs");
   for (let i = 1; i < days.length; i++) {
     if (hard[i] && hard[i - 1]) problems.push(`two hard days in a row (${i - 1}, ${i})`);
     if (lower[i - 1] && !["run", "yoga", "walk", "cycle", "rest"].includes(days[i].type))
@@ -815,9 +855,7 @@ function restDay(base: Base, afterLower: boolean): TrainingDay {
 }
 
 function tokenTitle(t: Token): string {
-  // "Upper body A" → "upper body": the A/B variant means nothing in a sentence.
-  if (t in STRENGTH)
-    return STRENGTH_TITLE[STRENGTH[t as keyof typeof STRENGTH]].replace(/ [AB]$/, "");
+  if (t in STRENGTH) return STRENGTH_TITLE[STRENGTH[t as keyof typeof STRENGTH]];
   const titles: Partial<Record<Token, string>> = {
     ER: "an easy run",
     IV: "intervals",
@@ -840,7 +878,7 @@ function strengthWhy(
     return `Beginner full-body training at an easy effort. Please check with a professional before pushing harder.${where}`;
   if (template.startsWith("full"))
     return `Every main muscle in one session: the best use of ${n} days a week.${where}`;
-  if (template.startsWith("lower"))
+  if (isLegsTemplate(template))
     return `Legs and hips, the biggest muscles you have. The hardest session of the week, so tomorrow stays easy.${where}`;
   // "Deficit" only when the plan really eats below maintenance (`input.deficit`, spec §2's
   // < 95 % of TDEE): the same flag that sets the rest-day cardio, so the two never disagree.
@@ -851,6 +889,10 @@ function strengthWhy(
       : input.goal === "gain"
         ? "Gives the extra food a job: building upper-body muscle."
         : "Builds upper-body strength while your weight holds steady.";
+  if (template.startsWith("push"))
+    return `Chest, shoulders and triceps: every pressing muscle in one session. ${goal}${where}`;
+  if (template.startsWith("pull"))
+    return `Back and biceps: balances the pushing day and keeps your posture strong. ${goal}${where}`;
   return `${goal}${where}`;
 }
 
@@ -908,8 +950,9 @@ const ACTIVITY_WORD: Partial<Record<DayType, string>> = {
 };
 
 /**
- * The week's plan in a few words, for the Workout tab's eyebrow ("Rest day · Full body A/B"): the
- * strength split ("Full body A/B", "Upper / lower", "Strength" when templates mix), or the one
+ * The week's plan in a few words, for the Workout tab's eyebrow ("Rest day · Push / pull / legs"):
+ * the strength split ("Push / pull / legs", "Full body", "Upper / lower", "Strength" when templates
+ * mix), or the one
  * activity the week trains ("Running", "Cycling", "Yoga", "Walking"); a week that trains more than
  * one kind of thing is a "Mixed plan".
  */
@@ -920,10 +963,12 @@ export function trainingPlanName(days: readonly Pick<TrainingDay, "type" | "temp
   const gymDays = days.some((d) => d.type === "gym");
   const parts: string[] = [];
   if (gymDays) {
-    const full = [...templates].filter((t) => t.startsWith("full_"));
-    if (templates.size > 0 && full.length === templates.size)
-      parts.push(full.length > 1 ? "Full body A/B" : "Full body");
-    else if (templates.size > 0 && full.length === 0) parts.push("Upper / lower");
+    const all = [...templates];
+    const only = (...prefixes: string[]) =>
+      all.length > 0 && all.every((t) => prefixes.some((p) => t.startsWith(p)));
+    if (only("full_")) parts.push("Full body");
+    else if (only("push_", "pull_", "legs_")) parts.push("Push / pull / legs");
+    else if (only("upper_", "lower_")) parts.push("Upper / lower");
     else parts.push("Strength");
   }
   for (const d of days) {

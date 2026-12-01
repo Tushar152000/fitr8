@@ -82,25 +82,15 @@ describe("calorie phase and dose (§2)", () => {
 
 describe("split and slots (§3)", () => {
   it("picks full body for 2–3 days, upper/lower for 4, PPL for 5–6", () => {
-    expect(splitFor(3).days.map((d) => d.name)).toEqual([
-      "Full body A",
-      "Full body B",
-      "Full body A",
-    ]);
+    expect(splitFor(3).days.map((d) => d.name)).toEqual(["Full body", "Full body", "Full body"]);
     expect(splitFor(4).days.map((d) => d.name)).toEqual([
-      "Upper A",
-      "Lower A",
-      "Upper B",
-      "Lower B",
+      "Upper body",
+      "Legs",
+      "Upper body",
+      "Legs",
     ]);
     expect(splitFor(4).weekdays).toEqual([0, 1, 3, 4]);
-    expect(splitFor(5).days.map((d) => d.name)).toEqual([
-      "Push A",
-      "Pull A",
-      "Legs A",
-      "Push B",
-      "Pull B",
-    ]);
+    expect(splitFor(5).days.map((d) => d.name)).toEqual(["Push", "Pull", "Legs", "Push", "Pull"]);
   });
 
   it("sizes sessions by length", () => {
@@ -208,10 +198,10 @@ describe("buildWeek", () => {
     expect(week.phase).toBe("deficit");
     expect(week.deficitPct).toBe(19);
     expect(week.days.map((d) => [d.date, d.name])).toEqual([
-      ["2026-09-28", "Upper A"],
-      ["2026-09-29", "Lower A"],
-      ["2026-10-01", "Upper B"],
-      ["2026-10-02", "Lower B"],
+      ["2026-09-28", "Upper body"],
+      ["2026-09-29", "Legs"],
+      ["2026-10-01", "Upper body"],
+      ["2026-10-02", "Legs"],
     ]);
     const [upperA, lowerA] = week.days;
     expect(upperA.exercises).toHaveLength(6);
@@ -270,7 +260,7 @@ describe("buildWeek", () => {
   it("keeps under-18s and medical flags on easy full body", () => {
     const week = buildWeek({ ...example, medicalFlag: true });
     expect(week.phase).toBe("maintenance");
-    expect(week.split).toBe("Full body A/B");
+    expect(week.split).toBe("Full body");
     expect(week.days.every((d) => d.exercises.every((e) => e.rir >= 3))).toBe(true);
     expect(week.notes[0]).toMatch(/check with a professional/);
   });

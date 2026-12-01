@@ -192,10 +192,10 @@ describe("training (Workout tab)", () => {
       sessionMinutes: 45,
     });
     expect(week.days.map((d: { title: string }) => d.title)).toEqual([
-      "Upper body A",
+      "Upper body",
       "Easy run",
       "Yoga flow",
-      "Lower body A",
+      "Legs",
       "Brisk walk",
       // A deficit allows one interval session; this week has exactly one.
       "Intervals",

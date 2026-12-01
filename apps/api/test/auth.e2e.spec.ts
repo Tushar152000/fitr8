@@ -577,8 +577,14 @@ describe("auth", () => {
     });
   });
 
-  describe("account deletion", () => {
-    it("removes the user's sessions, identities and codes", async () => {
+  describe("account deletion (30 days)", () => {
+    const DAY = 86_400_000;
+    const purger = async () => {
+      const { AccountPurgeService } = await import("../src/modules/users/account-purge.service.js");
+      return t.app.get(AccountPurgeService);
+    };
+
+    it("closes the account at once, blocks sign-in for 30 days, then erases everything", async () => {
       const email = `${randomUUID()}@gmail.test`;
       const subject = `sub-${randomUUID()}`;
       const browser = t.browser();
@@ -586,11 +592,52 @@ describe("auth", () => {
       const app = await appSignIn({ email, subject });
       const { id: userId } = (await browser.get("/api/me").expect(200)).body;
 
+      const asked = Date.now();
       await t.http().delete("/api/account").set(bearer(app.token)).expect(204);
+      // Signed out everywhere, but the account still exists until its date.
       await browser.get("/api/me").expect(401);
       expect(await t.prisma.session.count({ where: { userId } })).toBe(0);
+      const closed = await t.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+      const days = (closed.deleteAfter!.getTime() - asked) / DAY;
+      expect(days).toBeGreaterThan(29.99);
+      expect(days).toBeLessThan(30.01);
+
+      // Signing in again is refused with how to recover (web and app).
+      const again = await webSignIn(t.browser(), { email, subject });
+      expect(new URL(again.headers.location!).searchParams.get("error")).toMatch(
+        /being deleted.*30 days.*askfitr8@gmail\.com/,
+      );
+      const back = await appCallback(t.browser(), newVerifier(), { email, subject });
+      expect(back.searchParams.get("error")).toMatch(/being deleted/);
+      expect(await t.prisma.session.count({ where: { userId } })).toBe(0);
+
+      // Not yet due: the sweep leaves it alone.
+      await (await purger()).run(new Date(asked + 29 * DAY));
+      expect(await t.prisma.user.count({ where: { id: userId } })).toBe(1);
+
+      // Due: erased with its identities and history.
+      await (await purger()).run(new Date(asked + 31 * DAY));
+      expect(await t.prisma.user.count({ where: { id: userId } })).toBe(0);
       expect(await t.prisma.authIdentity.count({ where: { userId } })).toBe(0);
       expect(await t.prisma.authEvent.count({ where: { userId } })).toBe(0);
+    });
+
+    it("a restored account can sign in again and is never erased", async () => {
+      const { UsersService } = await import("../src/modules/users/users.service.js");
+      const email = `${randomUUID()}@gmail.test`;
+      const subject = `sub-${randomUUID()}`;
+      await webSignIn(t.browser(), { email, subject });
+      const app = await appSignIn({ email, subject });
+      const { id: userId } = (await t.http().get("/api/me").set(bearer(app.token)).expect(200))
+        .body;
+      await t.http().delete("/api/account").set(bearer(app.token)).expect(204);
+
+      expect(await t.app.get(UsersService).restoreAccount(userId)).toBe(true);
+      await (await purger()).run(new Date(Date.now() + 31 * DAY));
+      expect(await t.prisma.user.count({ where: { id: userId } })).toBe(1);
+      const browser = t.browser();
+      await webSignIn(browser, { email, subject });
+      expect((await browser.get("/api/me").expect(200)).body.id).toBe(userId);
     });
 
     it("keeps the reasons and feedback, with no link to the user", async () => {
@@ -610,7 +657,9 @@ describe("auth", () => {
         .delete("/api/account")
         .send({ reasons: ["logging_effort", "price"], feedback: `  ${feedback} ` })
         .expect(204);
-      expect(await t.prisma.user.count({ where: { id: userId } })).toBe(0);
+      expect(
+        (await t.prisma.user.findUniqueOrThrow({ where: { id: userId } })).deleteAfter,
+      ).not.toBeNull();
       const saved = await t.prisma.accountDeletionFeedback.findMany({ where: { feedback } });
       expect(saved).toEqual([
         expect.objectContaining({
@@ -647,8 +696,9 @@ describe("auth", () => {
         },
       });
 
-      // The test S3 endpoint is unreachable: the account still goes, the purge stays pending.
+      // The test S3 endpoint is unreachable: the account still goes (once due), the purge stays pending.
       await agent.delete("/api/account").expect(204);
+      await (await purger()).run(new Date(Date.now() + 31 * DAY));
       expect(await t.prisma.user.count({ where: { id: userId } })).toBe(0);
       // Their label scan stays for others, with nothing linking it to them.
       expect(await t.prisma.food.findUnique({ where: { id: scanned.id } })).toMatchObject({
@@ -659,7 +709,7 @@ describe("auth", () => {
         lastError: expect.any(String),
       });
 
-      // Asking again does nothing: the session is gone with the account.
+      // Asking again does nothing: the session ended when deletion was asked.
       await agent.delete("/api/account").expect(401);
 
       // The sweep tries again (other suites' deleted users too); still down → one more attempt.

@@ -11,25 +11,30 @@ export type SupportVendor = "gemini" | "openai";
 
 /**
  * The website support bot over Chat Completions (docs/CHATBOT.md): Gemini through Google's
- * compatibility layer, or OpenAI with the main OPENAI_API_KEY. The whole FAQ goes in the system
- * message, so the model finds the answer itself and can say NO_ANSWER.
+ * compatibility layer, or OpenAI with the main OPENAI_API_KEY. Only the FAQ entries retrieved for
+ * the question go in the system message (RAG); the model answers from them or says NO_ANSWER.
+ * `embed` uses the same client for the retrieval vectors.
  */
 export class ChatSupportAnswerer implements SupportAnswerer {
   constructor(
-    private readonly client: Pick<OpenAI, "chat">,
+    private readonly client: Pick<OpenAI, "chat" | "embeddings">,
     private readonly model: string,
     readonly name: SupportVendor,
+    private readonly embeddingModel?: string,
   ) {}
 
-  readonly grounding = "all" as const;
+  async embed(texts: string[]): Promise<number[][]> {
+    if (!this.embeddingModel) throw new Error("No embedding model for the help bot");
+    const res = await this.client.embeddings.create({ model: this.embeddingModel, input: texts });
+    return [...res.data].sort((a, b) => a.index - b.index).map((d) => d.embedding);
+  }
 
   async answer({
-    knowledge,
+    retrieved,
     history,
     message,
   }: {
-    knowledge: SupportFact[];
-    matches: SupportFact[];
+    retrieved: SupportFact[];
     history: SupportTurn[];
     message: string;
   }) {
@@ -44,7 +49,7 @@ export class ChatSupportAnswerer implements SupportAnswerer {
       messages: [
         {
           role: "system",
-          content: `${SUPPORT_SYSTEM_PROMPT}\n\n${supportKnowledgeBlock(knowledge)}`,
+          content: `${SUPPORT_SYSTEM_PROMPT}\n\n${supportKnowledgeBlock(retrieved)}`,
         },
         ...history.map((t) => ({ role: t.role, content: t.text })),
         { role: "user" as const, content: supportVisitorPrompt(message) },

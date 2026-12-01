@@ -3,10 +3,11 @@ import type { BlogSitemapDto } from "@fitr8/contracts";
 import { blogGetOr } from "@/lib/server/blog";
 import { siteUrl } from "@/lib/site-url";
 
-/** Built per request from the API; if it's unreachable, the static pages still list. */
-export const dynamic = "force-dynamic";
-
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+/**
+ * Every public URL for /sitemap.xml (src/app/sitemap.xml/route.ts), built per request from the
+ * API; if it's unreachable, the static pages still list.
+ */
+export async function sitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const blog = await blogGetOr<BlogSitemapDto>("/sitemap", {
     posts: [],
     categories: [],

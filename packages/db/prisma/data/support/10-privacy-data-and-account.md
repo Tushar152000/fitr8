@@ -14,12 +14,12 @@ Keywords: privacy, sell data, share data
 Service providers help run FITR8, including AI providers (Google Gemini for reading meals, Anthropic or OpenAI for labels and the coach), Google for sign-in and analytics, and the app stores and RevenueCat for subscriptions. The Privacy Policy lists them.
 
 ## How do I export my data?
-In the app go to Profile, then Your data, then "Export as CSV". The free export covers your meals, water, workouts and weigh-ins, not every category. Email us for anything else.
+In the app go to Profile, then Settings, then Privacy & data, then "Export my data". The CSV download is part of FITR8 Premium and covers your confirmed meals, weigh-ins and body measurements. On any plan you can email us for a free copy of all your data.
 Keywords: download my data, export, csv, backup
 
 ## How do I delete my account?
-In the app go to Profile and tap the delete option at the bottom. Your records are deleted and FITR8 removes your photos. Some data may stay in protected backups until they rotate out. If you have an active subscription, cancel it in the store too.
-Keywords: delete, remove account, close account, erase data
+In the app go to Profile, Settings, Account, then Delete account (on the website: the delete option at the bottom of your page). Your account closes straight away and is erased for good, with your photos, 30 days later. Changed your mind? Email askfitr8@gmail.com from your account's email within those 30 days and we'll restore it. If you have an active subscription, cancel it in the store too.
+Keywords: delete, remove account, close account, erase data, recover account, restore account, undo delete, 30 days
 
 ## Is FITR8 safe for kids and teens?
 FITR8 is not designed for children under 13. Users under 18 should use it with a parent or guardian's permission, and calorie deficits are switched off for them.

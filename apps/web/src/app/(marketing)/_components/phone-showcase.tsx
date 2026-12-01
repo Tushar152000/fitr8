@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/cn";
 
 /** A real screen recording of the app (dark mode, demo account): Home → Meals → Workout → Coach. */
@@ -22,12 +22,26 @@ const SCROLL_SPAN = 700;
  * - Motion, from inside out: a slow cinematic camera move (`hero-camera` keyframes), a turn driven
  *   by page scroll (rotates, sinks and steps back as you scroll down), and a pointer parallax tilt.
  * Reduced motion: a still phone on the first screen.
+ *
+ * 2026-12-01 (user: "like a plain GIF, no video buttons"): the recording behaves like a GIF. No
+ * controls, picture-in-picture, casting, fullscreen or tap target; it can't be focused and is
+ * hidden from screen readers (the poster carries the description). The poster sits underneath and
+ * the video only fades in once it is really playing, so where the browser won't autoplay (iOS
+ * Low Power Mode, data saver) people see a still screen, never a play button.
  */
 export function PhoneShowcase() {
   const reduced = useReducedMotion();
   const stage = useRef<HTMLDivElement>(null);
   const tilt = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+
+  // Autoplay can be refused (Low Power Mode); then the poster just stays.
+  useEffect(() => {
+    if (reduced) return;
+    video.current?.play().catch(() => {});
+  }, [reduced]);
 
   // Scroll: the phone turns away, tips and sinks as the page scrolls down (rAF-throttled).
   useEffect(() => {
@@ -95,25 +109,36 @@ export function PhoneShowcase() {
             )}
           >
             <Phone>
-              {reduced ? (
-                <Image
-                  src={POSTER}
-                  alt="FITR8 app Home in dark mode"
-                  fill
-                  sizes="290px"
-                  className="object-cover object-top"
-                />
-              ) : (
+              <Image
+                src={POSTER}
+                alt="FITR8 app demo: Home, Meals, Workout and the AI coach"
+                fill
+                priority
+                sizes="290px"
+                className="object-cover object-top"
+              />
+              {!reduced && (
                 <video
+                  ref={video}
                   src={VIDEO}
-                  poster={POSTER}
                   autoPlay
                   muted
                   loop
                   playsInline
                   preload="auto"
-                  aria-label="FITR8 app demo: Home, Meals, Workout and the AI coach"
-                  className="absolute inset-0 size-full object-cover object-top"
+                  controls={false}
+                  disablePictureInPicture
+                  disableRemotePlayback
+                  controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
+                  x-webkit-airplay="deny"
+                  tabIndex={-1}
+                  aria-hidden
+                  onPlaying={() => setPlaying(true)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className={cn(
+                    "gif-video pointer-events-none absolute inset-0 size-full object-cover object-top transition-opacity duration-300 select-none",
+                    playing ? "opacity-100" : "opacity-0",
+                  )}
                 />
               )}
             </Phone>

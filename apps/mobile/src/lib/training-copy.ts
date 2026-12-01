@@ -23,7 +23,7 @@ export function dayKind(d: Pick<TrainingDayDto, "type" | "title" | "home">): str
   return kind[d.type];
 }
 
-/** Eyebrow: today "Rest day · Full body A/B"; another day "Saturday · Rest day". */
+/** Eyebrow: today "Rest day · Push / pull / legs"; another day "Saturday · Rest day". */
 export function dayEyebrow(d: TrainingDayDto, isToday: boolean, plan: string): string {
   return isToday ? `${dayKind(d)} · ${plan}` : `${d.weekday} · ${dayKind(d)}`;
 }

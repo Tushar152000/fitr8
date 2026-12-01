@@ -222,9 +222,18 @@ describe("users", () => {
     );
   });
 
+  it("export is Premium only: a free user gets 402 pro_required data_export", async () => {
+    const { agent } = await t.signIn();
+    await onboard(agent);
+    const res = await agent.get("/api/export").expect(402);
+    expect(res.body.details).toEqual({ reason: "pro_required", feature: "data_export" });
+    expect((await agent.get("/api/billing").expect(200)).body.limits.dataExport).toBe(false);
+  });
+
   it("exports the caller's confirmed meals and weigh-ins as CSV", async () => {
     const { userId, agent } = await t.signIn();
     await onboard(agent);
+    await t.premium(userId);
     const stranger = await t.signIn();
     const meal = {
       date: new Date("2026-02-01T00:00:00.000Z"),

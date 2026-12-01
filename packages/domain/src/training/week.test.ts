@@ -88,22 +88,22 @@ describe("buildTrainingWeek: the spec's templates", () => {
 
   it("mix (gym + run + yoga)", () => {
     expect(titles({ daysPerWeek: 5 })).toEqual([
-      "Upper body A",
+      "Upper body",
       "Easy run",
       "Yoga flow",
-      "Lower body A",
+      "Legs",
       "Brisk walk",
       "Intervals",
       "Rest",
     ]);
   });
-  it("gym", () => {
+  it("gym is push / pull / legs, named for what each day trains", () => {
     expect(titles({ types: ["gym"], daysPerWeek: 4 })).toEqual([
-      "Upper body A",
-      "Lower body A",
+      "Push",
+      "Legs",
       "Brisk walk",
-      "Upper body B",
-      "Lower body B",
+      "Pull",
+      "Legs",
       "Long walk",
       "Rest",
     ]);
@@ -130,13 +130,13 @@ describe("buildTrainingWeek: the spec's templates", () => {
       "Rest",
     ]);
   });
-  it("3 days a week is full body A/B plus walks", () => {
+  it("3 gym days a week are push, pull and legs plus walks", () => {
     expect(titles({ types: ["gym"], daysPerWeek: 3 })).toEqual([
-      "Full body A",
+      "Push",
       "Brisk walk",
-      "Full body B",
+      "Pull",
       "Rest",
-      "Full body A",
+      "Legs",
       "Long walk",
       "Rest",
     ]);
@@ -310,7 +310,7 @@ describe("weekProblems", () => {
   it("flags back-to-back hard days, hard after legs, two interval days and no rest", () => {
     expect(
       weekProblems([
-        day("gym", "Lower body A", "hard"),
+        day("gym", "Legs", "hard"),
         day("hiit", "Intervals", "hard"),
         day("hiit", "Intervals", "hard"),
       ]),
@@ -369,8 +369,8 @@ describe("buildWeek with a training schedule", () => {
       schedule: training.schedule,
     });
     expect(week.days.map((d) => [d.date, d.name])).toEqual([
-      ["2026-11-23", "Upper body A"],
-      ["2026-11-26", "Lower body A"],
+      ["2026-11-23", "Upper body"],
+      ["2026-11-26", "Legs"],
     ]);
     expect(week.scheduleKey).toBe(scheduleKey(training.schedule));
     expect(week.scheduleKey).toBe("0:upper_a,3:lower_a");
@@ -401,8 +401,15 @@ describe("trainingPlanName (Workout tab eyebrow)", () => {
     buildTrainingWeek({ ...base, types, daysPerWeek }).days;
 
   it("names the strength split; more than one kind of training is a mixed plan", () => {
-    expect(trainingPlanName(week(["gym"], 4))).toBe("Upper / lower");
-    expect(trainingPlanName(week(["gym"], 3))).toBe("Full body A/B");
+    expect(trainingPlanName(week(["gym"], 4))).toBe("Push / pull / legs");
+    expect(trainingPlanName(week(["gym"], 3))).toBe("Push / pull / legs");
+    expect(
+      trainingPlanName([
+        { type: "gym", template: "upper_a" },
+        { type: "gym", template: "lower_a" },
+      ]),
+    ).toBe("Upper / lower");
+    expect(trainingPlanName([{ type: "gym", template: "full_a" }])).toBe("Full body");
     expect(trainingPlanName(week(["gym", "run", "yoga"], 5))).toBe("Mixed plan");
     expect(trainingPlanName(week(["run", "cycle"], 4))).toBe("Mixed plan");
   });
@@ -432,7 +439,7 @@ describe("trainingPlanName (Workout tab eyebrow)", () => {
 
 describe("deficit wording follows the deficit flag (one source of truth)", () => {
   const upperWhy = (input: TrainingWeekInput) =>
-    buildTrainingWeek({ ...input, types: ["gym"], daysPerWeek: 4 }).days.find(
+    buildTrainingWeek({ ...input, types: ["gym", "run"], daysPerWeek: 4 }).days.find(
       (d) => d.template === "upper_a",
     )!.why;
 
@@ -451,5 +458,23 @@ describe("deficit wording follows the deficit flag (one source of truth)", () =>
     expect(cut.deficit).toBe(true);
     expect(upperWhy(cut)).toBe("Keeps your strength while you eat in a deficit.");
     expect(restDayCardio("deficit").noHiit).toBe(true);
+  });
+});
+
+describe("push / pull / legs days (2026-12-01)", () => {
+  const days = buildTrainingWeek({ ...base, types: ["gym"], daysPerWeek: 4 }).days;
+  it("trains what the name says", () => {
+    const gym = days.filter((d) => d.type === "gym");
+    expect(gym.map((d) => d.template)).toEqual(["push_a", "legs_a", "pull_a", "legs_b"]);
+    expect(gym.find((d) => d.template === "push_a")!.why).toMatch(/^Chest, shoulders and triceps/);
+    expect(gym.find((d) => d.template === "pull_a")!.why).toMatch(/^Back and biceps/);
+  });
+  it("legs is the hard day and the day after it is easy", () => {
+    days.forEach((d, i) => {
+      if (d.title !== "Legs") return;
+      expect(d.effort).toBe("hard");
+      expect(["walk", "rest", "yoga"]).toContain(days[i + 1]!.type);
+    });
+    expect(weekProblems(days)).toEqual([]);
   });
 });

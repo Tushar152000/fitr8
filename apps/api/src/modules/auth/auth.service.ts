@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { ACCOUNT_DELETE_GRACE_DAYS } from "@fitr8/contracts";
 import type {
   AppleSignInInput,
   AuthTokenDto,
@@ -78,6 +79,7 @@ const COPY = {
   apple: "Apple sign-in failed, try again",
   appleUnverified: "Apple didn't share a verified email. Try again, or continue with Google.",
   appleTaken: "This email is already linked to a different Apple ID",
+  deleting: `This account is being deleted. To recover it within ${ACCOUNT_DELETE_GRACE_DAYS} days, email askfitr8@gmail.com.`,
 } as const;
 
 class SignInFailure extends Error {
@@ -230,7 +232,11 @@ export class AuthService {
     if (err instanceof IdentityRejected) {
       return new SignInFailure(
         err.reason,
-        err.reason === "email_taken" ? COPY.taken : COPY.unverified,
+        err.reason === "account_deleting"
+          ? COPY.deleting
+          : err.reason === "email_taken"
+            ? COPY.taken
+            : COPY.unverified,
       );
     }
     this.logger.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
@@ -396,7 +402,11 @@ export class AuthService {
     if (err instanceof IdentityRejected) {
       return new SignInFailure(
         err.reason,
-        err.reason === "email_taken" ? COPY.appleTaken : COPY.appleUnverified,
+        err.reason === "account_deleting"
+          ? COPY.deleting
+          : err.reason === "email_taken"
+            ? COPY.appleTaken
+            : COPY.appleUnverified,
       );
     }
     this.logger.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
@@ -456,6 +466,7 @@ export class AuthService {
         userId = (await this.users.findIdByEmail(normalized))!;
       }
     }
+    if (await this.users.pendingDeletion(userId)) throw new AppError(403, COPY.deleting);
     const session = await this.sessions.create(userId, "WEB", meta);
     await this.events.record({ type: "SIGN_IN", userId, client: "WEB", reason: "dev", meta });
     return { userId, session };

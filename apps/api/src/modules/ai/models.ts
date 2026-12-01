@@ -24,6 +24,13 @@ export const AI_MODELS = {
     coach: "gpt-6-luna",
     coachEffort: "medium",
     support: "gpt-6-luna",
+    /** The help bot's retrieval vectors (RAG over the FAQ). */
+    supportEmbedding: "text-embedding-3-small",
   },
-  gemini: { mealPhoto: "gemini-3.8-flash", mealText: "gemini-3.5-flash-lite" },
+  gemini: {
+    mealPhoto: "gemini-3.8-flash",
+    mealText: "gemini-3.5-flash-lite",
+    /** The help bot's retrieval vectors when it runs on Gemini. */
+    supportEmbedding: "gemini-embedding-001",
+  },
 } as const;

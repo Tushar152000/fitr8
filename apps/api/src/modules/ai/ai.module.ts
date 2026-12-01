@@ -65,11 +65,21 @@ import { SUPPORT_ANSWERER } from "./support/types.js";
             maxRetries: 1,
             timeout: 30_000,
           });
-          return new ChatSupportAnswerer(gemini, env.SUPPORT_GEMINI_MODEL, "gemini");
+          return new ChatSupportAnswerer(
+            gemini,
+            env.SUPPORT_GEMINI_MODEL,
+            "gemini",
+            AI_MODELS.gemini.supportEmbedding,
+          );
         }
         if (env.AI_PROVIDER === "openai" && env.OPENAI_API_KEY) {
           const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY, maxRetries: 1, timeout: 30_000 });
-          return new ChatSupportAnswerer(openai, AI_MODELS.openai.support, "openai");
+          return new ChatSupportAnswerer(
+            openai,
+            AI_MODELS.openai.support,
+            "openai",
+            AI_MODELS.openai.supportEmbedding,
+          );
         }
         return new MockSupportAnswerer();
       },

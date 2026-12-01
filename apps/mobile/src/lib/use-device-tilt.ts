@@ -2,10 +2,10 @@ import { useIsFocused } from "expo-router";
 import { Accelerometer } from "expo-sensors";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
+import { useSharedValue, type SharedValue } from "react-native-reanimated";
 
-/** The water never leans further than this (degrees), so it stays inside the card. */
-const MAX_DEG = 18;
+/** The water never leans further than this (degrees). */
+const MAX_DEG = 28;
 /**
  * Which way the screen has to turn the water to keep it level. If on a device the water leans the
  * wrong way (sensor axes differ between platforms), flip this sign.
@@ -15,9 +15,10 @@ const SIGN = -1;
 /**
  * How far the phone is rolled left/right, as the angle that keeps on-screen water level with the
  * ground (2026-11-28: the hydration water follows the phone like water in a glass). Reads the
- * accelerometer at ~20 Hz only while the screen is focused and the app is active, and springs
- * toward the reading so it moves like liquid, not jitter. 0 when disabled (Reduce Motion) or
- * without an accelerometer.
+ * accelerometer at ~30 Hz only while the screen is focused and the app is active. 2026-12-01: the
+ * raw reading, not sprung — it includes the phone's sideways jolts, which is what makes the water
+ * slosh on a quick move or a shake; `WaterWave`'s physics gives it the inertia. 0 when disabled
+ * (Reduce Motion) or without an accelerometer.
  */
 export function useDeviceTilt(enabled = true): SharedValue<number> {
   const tilt = useSharedValue(0);
@@ -25,25 +26,25 @@ export function useDeviceTilt(enabled = true): SharedValue<number> {
 
   useEffect(() => {
     if (!enabled || !focused) {
-      tilt.set(withSpring(0, { damping: 14, stiffness: 80 }));
+      tilt.set(0);
       return;
     }
     let sub: { remove: () => void } | null = null;
     let live = true;
     const start = () => {
       if (sub) return;
-      Accelerometer.setUpdateInterval(50);
+      Accelerometer.setUpdateInterval(33);
       sub = Accelerometer.addListener(({ x, y, z }) => {
         // Roll: the gravity's sideways share against the rest (works upright or lying back).
         const roll = (Math.atan2(x, Math.sqrt(y * y + z * z)) * 180) / Math.PI;
         const target = Math.max(-MAX_DEG, Math.min(MAX_DEG, SIGN * roll));
-        tilt.set(withSpring(target, { damping: 12, stiffness: 60, mass: 0.8 }));
+        tilt.set(target);
       });
     };
     const stop = () => {
       sub?.remove();
       sub = null;
-      tilt.set(withSpring(0, { damping: 14, stiffness: 80 }));
+      tilt.set(0);
     };
     void Accelerometer.isAvailableAsync()
       .then((ok) => {

@@ -48,7 +48,7 @@ export function Mission() {
   return (
     <section
       aria-labelledby="mission-heading"
-      className="relative bg-black py-28 text-white sm:py-40"
+      className="relative bg-black py-28 text-white sm:py-40 lg:py-28"
     >
       {/* One olive glow across the boundary with the hero, so the floor's light flows into this section. */}
       <div

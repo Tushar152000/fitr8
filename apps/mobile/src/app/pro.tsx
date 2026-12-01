@@ -24,6 +24,7 @@ const SOURCES: PaywallSource[] = [
   "locked_coach",
   "locked_reminders",
   "locked_workouts",
+  "locked_export",
   "workout_tab",
 ];
 
@@ -47,7 +48,11 @@ export default function ProScreen() {
     : "profile";
   const paywall = usePaywall(source);
   const [open, setOpen] = useState<string>(
-    source === "workout_tab" || source === "locked_workouts" ? "workouts" : FEATURES[0]!.key,
+    source === "workout_tab" || source === "locked_workouts"
+      ? "workouts"
+      : source === "locked_export"
+        ? "export"
+        : FEATURES[0]!.key,
   );
 
   if (paywall.alreadyPremium) return null;
