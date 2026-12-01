@@ -106,6 +106,8 @@ function Run({ leak }: { leak: NonNullable<Leak> }) {
     const wob = Math.sin(p * 47) * 0.7;
     const topW = (6.5 + Math.sin(p * 31) * 0.6) * dry;
     const lowW = 2.4 * dry;
+    // A NaN (unmeasured fall) must never reach the path: Android's SVG parser crashes on it.
+    if (!Number.isFinite(bottom) || !Number.isFinite(top) || !Number.isFinite(p)) return { d: "M0 0" };
     if (p >= goneAt || bottom - top < 1) return { d: "M0 0" };
     const cx = SVG_PAD;
     // Left edge down, a soft round end, right edge up.

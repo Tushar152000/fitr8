@@ -11,7 +11,8 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
  */
 export function arcPath(cx: number, cy: number, r: number, f: number): string {
   "worklet";
-  if (f <= 0) return "";
+  // NaN would pass both checks below and reach the native parser, which crashes on Android.
+  if (!(f > 0) || !Number.isFinite(r) || !Number.isFinite(cx) || !Number.isFinite(cy)) return "";
   if (f >= 0.9999) return `M ${cx + r} ${cy} A ${r} ${r} 0 1 1 ${cx - r} ${cy} A ${r} ${r} 0 1 1 ${cx + r} ${cy}`;
   const a = f * 2 * Math.PI;
   const x = cx + r * Math.cos(a);

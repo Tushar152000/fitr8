@@ -505,8 +505,8 @@
   }
  },
  "mobile": {
-  "syncedAt": "2026-12-01T19:26:28.373Z",
-  "head": "994383f",
+  "syncedAt": "2026-12-01T19:54:42.630Z",
+  "head": "9c38215",
   "files": {
    "apps/mobile/.claude/settings.json": "14b797af98bf",
    "apps/mobile/.gitignore": "1b3d2a4eff0b",
@@ -605,7 +605,7 @@
    "apps/mobile/src/components/home/day-switcher.tsx": "0f3688d8a0d1",
    "apps/mobile/src/components/home/home-header.tsx": "495167b2c649",
    "apps/mobile/src/components/home/hydration-card.tsx": "7596643f3a1f",
-   "apps/mobile/src/components/home/leak-overlay.tsx": "2f5f9f9f8f8f",
+   "apps/mobile/src/components/home/leak-overlay.tsx": "018077587814",
    "apps/mobile/src/components/home/live-fire.tsx": "14ccc2a20840",
    "apps/mobile/src/components/home/streak-celebration.tsx": "426ae3506cac",
    "apps/mobile/src/components/home/streak-flame.tsx": "22e185e06218",
@@ -749,7 +749,7 @@
    "apps/mobile/src/components/ui/pressable-scale.tsx": "114eda7c5901",
    "apps/mobile/src/components/ui/progress-fill.tsx": "b2a9da59ed0b",
    "apps/mobile/src/components/ui/progress-steps.tsx": "126e40b55bf9",
-   "apps/mobile/src/components/ui/ring-arc.tsx": "2182b0eda315",
+   "apps/mobile/src/components/ui/ring-arc.tsx": "dd8c20ba693a",
    "apps/mobile/src/components/ui/screen.tsx": "80e79e6128ab",
    "apps/mobile/src/components/ui/section.tsx": "2a3c8cbe5eba",
    "apps/mobile/src/components/ui/segmented.tsx": "404f694e5287",
@@ -872,7 +872,7 @@
    "apps/mobile/src/lib/use-voice-input.ts": "70cf28f4bc4a",
    "apps/mobile/src/lib/use-water.ts": "d5916624b2c5",
    "apps/mobile/src/lib/view-day.ts": "d45a4c427a10",
-   "apps/mobile/src/lib/water-physics.ts": "b8d9af4d84a7",
+   "apps/mobile/src/lib/water-physics.ts": "cdb71b41cc0b",
    "apps/mobile/src/lib/web-pointer-fix.ts": "8963e02f5c05",
    "apps/mobile/src/lib/web-styles.ts": "65cf2b675c98",
    "apps/mobile/src/lib/welcome-back-draft.ts": "f5a784eece08",
