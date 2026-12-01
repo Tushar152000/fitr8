@@ -22,17 +22,19 @@ export interface SupportModelReply {
  * Writes the website support bot's reply. Behind a port so the vendor can change (or be mocked)
  * without touching the support module, like FOOD_EXTRACTOR.
  *
- * `grounding: "all"` models read the whole FAQ (in the system message) and find the answer themselves;
- * `"matches"` (the mock) only sees what the keyword search found.
+ * RAG (2026-12-01, user: "answer from the FAQ only"): the support module retrieves the FAQ entries
+ * that fit the question (keywords + `embed` meaning search) and the model sees only those.
  */
 export interface SupportAnswerer {
   readonly name: string;
-  readonly grounding: "all" | "matches";
+  /**
+   * Turns texts into vectors for the meaning half of retrieval, one per text, same order. Absent on
+   * the mock, which retrieves by keywords only.
+   */
+  embed?(texts: string[]): Promise<number[][]>;
   answer(input: {
-    /** The whole FAQ, in a fixed order. */
-    knowledge: SupportFact[];
-    /** The best keyword-search matches for this question (may be empty). */
-    matches: SupportFact[];
+    /** The FAQ entries retrieved for this question, best first (never empty). */
+    retrieved: SupportFact[];
     history: SupportTurn[];
     message: string;
   }): Promise<AiResult<SupportModelReply>>;

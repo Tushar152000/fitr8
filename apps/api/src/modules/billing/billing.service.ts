@@ -92,9 +92,8 @@ export class BillingService {
   /** GET /billing: one entitlement read gives the plan, renewal and limits. */
   async billing(userId: string): Promise<BillingDto> {
     const row = await this.entitlement(userId);
-    const { plan, scans, coach, labelScans, barcode, reminders, workouts } = this.limitsFor(
-      planOf(row),
-    );
+    const { plan, scans, coach, labelScans, barcode, reminders, workouts, dataExport } =
+      this.limitsFor(planOf(row));
     return {
       plan,
       testPurchases: this.testPurchases,
@@ -103,7 +102,7 @@ export class BillingService {
       willRenew: plan === "PRO" && (row?.willRenew ?? false),
       store: row?.store ?? null,
       period: plan === "PRO" ? periodOf(row?.productId) : null,
-      limits: { scans, coach, labelScans, barcode, reminders, workouts },
+      limits: { scans, coach, labelScans, barcode, reminders, workouts, dataExport },
     };
   }
 

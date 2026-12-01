@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/wordmark";
+import { SUPPORT_WHATSAPP, whatsappSupportUrl } from "@fitr8/contracts";
 import { CONTACT_EMAIL } from "./contact";
 import { FooterReveal } from "./footer-reveal";
 
@@ -76,6 +77,14 @@ export function SiteFooter() {
               </h2>
               <a href={`mailto:${CONTACT_EMAIL}`} className="transition-colors hover:text-white">
                 E-mail: {CONTACT_EMAIL}
+              </a>
+              <a
+                href={whatsappSupportUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 block transition-colors hover:text-white"
+              >
+                WhatsApp: {SUPPORT_WHATSAPP.display}
               </a>
             </div>
           </div>

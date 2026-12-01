@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { AppError } from "../../common/errors.js";
 import type { Env } from "../../config/config.module.js";
 import type { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { SupportAnswerer, SupportModelReply } from "../ai/index.js";
 import { SupportFaqService } from "./support-faq.service.js";
 import { SupportQuestionsService } from "./support-questions.service.js";
+import { SupportRetriever } from "./support-retriever.js";
 import { SUPPORT_REPLIES, SupportService } from "./support.service.js";
 
 const FREE = { slug: "free", question: "Is FITR8 free?", answer: "Yes, you can start free." };
@@ -14,7 +14,6 @@ const KNOWLEDGE = [FREE, PRICE, CANCEL];
 
 interface Opts {
   matches?: (typeof FREE)[];
-  grounding?: "all" | "matches";
   model?: Partial<SupportModelReply>;
   fails?: boolean;
   limit?: number;
@@ -33,12 +32,14 @@ function setup(opts: Opts = {}) {
       usage: { provider: "t", model: "m", latencyMs: 5 },
     };
   });
-  const answerer = { name: "t", grounding: opts.grounding ?? "all", answer } as SupportAnswerer;
+  const answerer = { name: "t", answer } as SupportAnswerer;
+  const faqs = { search, all } as unknown as SupportFaqService;
   const service = new SupportService(
     { SUPPORT_DAILY_LIMIT: opts.limit ?? 3 } as Env,
     prisma as unknown as PrismaService,
-    { search, all } as unknown as SupportFaqService,
+    faqs,
     { record } as unknown as SupportQuestionsService,
+    new SupportRetriever(faqs, answerer),
     answerer,
   );
   return { service, search, answer, calls, record };
@@ -50,11 +51,11 @@ const ask = (message: string, history: { role: "user" | "assistant"; text: strin
 });
 
 describe("SupportService", () => {
-  it("gives the model the whole FAQ and logs one AiCall without the visitor's words", async () => {
+  it("gives the model only the retrieved FAQ entries and logs one AiCall without the visitor's words", async () => {
     const { service, answer, calls } = setup();
     const res = await service.chat(ask("Is it free?"), "1.1.1.1");
     expect(res).toMatchObject({ reply: "Yes, it's free.", answered: true });
-    expect(answer).toHaveBeenCalledWith(expect.objectContaining({ knowledge: KNOWLEDGE }));
+    expect(answer).toHaveBeenCalledWith(expect.objectContaining({ retrieved: [FREE] }));
     expect(calls).toHaveLength(1);
     expect(JSON.stringify(calls)).not.toContain("Is it free");
     expect(calls[0]).toMatchObject({ data: { type: "SUPPORT_CHAT", success: true } });
@@ -69,7 +70,7 @@ describe("SupportService", () => {
       },
       "1.1.1.1",
     );
-    expect(search).toHaveBeenCalledWith("mail or call about refunds?");
+    expect(search).toHaveBeenCalledWith("mail or call about refunds?", 5);
     expect(answer).toHaveBeenCalledWith(
       expect.objectContaining({
         message: "mail or call about refunds?",
@@ -84,13 +85,6 @@ describe("SupportService", () => {
     expect((await service.chat(ask("asha@example.com"), "1.1.1.1")).answered).toBe(false);
     expect(answer).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
-  });
-
-  it("asks the model even when the keyword search finds nothing (it reads the whole FAQ)", async () => {
-    const { service, answer } = setup({ matches: [] });
-    const res = await service.chat(ask("any cost to begin?"), "1.1.1.1");
-    expect(answer).toHaveBeenCalledOnce();
-    expect(res.answered).toBe(true);
   });
 
   it("turns the model's NO_ANSWER into the not-sure reply, answered false", async () => {
@@ -118,8 +112,8 @@ describe("SupportService", () => {
     expect(res.suggestions).toEqual(["How much is Premium?", "How do I cancel?"]);
   });
 
-  it("without a model that reads the whole FAQ, no search match means not sure and no model call", async () => {
-    const { service, answer, record } = setup({ grounding: "matches", matches: [] });
+  it("nothing retrieved from the FAQ means not sure and no model call", async () => {
+    const { service, answer, record } = setup({ matches: [] });
     expect(await service.chat(ask("flurbo zibble"), "1.1.1.1")).toEqual({
       reply: SUPPORT_REPLIES.notSure,
       answered: false,
@@ -150,12 +144,15 @@ describe("SupportService", () => {
     const first = setup();
     await first.service.chat(ask("and on Android?", history), "1.1.1.1");
     expect(first.search).toHaveBeenCalledTimes(1);
-    expect(first.search).toHaveBeenCalledWith("and on Android?");
+    expect(first.search).toHaveBeenCalledWith("and on Android?", 5);
 
     const followUp = setup();
     followUp.search.mockResolvedValueOnce([]).mockResolvedValueOnce([FREE]);
     await followUp.service.chat(ask("and on Android?", history), "1.1.1.1");
-    expect(followUp.search).toHaveBeenLastCalledWith("and on Android? Does FITR8 work on iPhone?");
+    expect(followUp.search).toHaveBeenLastCalledWith(
+      "and on Android? Does FITR8 work on iPhone?",
+      5,
+    );
   });
 
   it("when the model fails (rate limit, outage) answers from the best keyword match and logs the failure", async () => {
@@ -164,13 +161,6 @@ describe("SupportService", () => {
     expect(record).not.toHaveBeenCalled();
     expect(res).toEqual({ reply: FREE.answer, answered: true, suggestions: [PRICE.question] });
     expect(calls[0]).toMatchObject({ data: { success: false, error: "model down" } });
-  });
-
-  it("when the model fails and nothing matches, gives a kind 502", async () => {
-    const { service } = setup({ fails: true, matches: [] });
-    const err = await service.chat(ask("any cost to begin?"), "1.1.1.1").catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(AppError);
-    expect(err).toMatchObject({ status: 502, message: SUPPORT_REPLIES.unavailable });
   });
 
   it("allows SUPPORT_DAILY_LIMIT questions per IP per day, then 429; other IPs and the next day are fine", async () => {

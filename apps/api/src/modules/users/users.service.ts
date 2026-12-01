@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@fitr8/db";
+import { ACCOUNT_DELETE_GRACE_DAYS } from "@fitr8/contracts";
 import type {
   DeleteAccountInput,
   PreferredNameInput,
@@ -15,6 +16,7 @@ import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { JobQueue } from "../../infra/queue/job-queue.service.js";
 import { StorageService } from "../../infra/storage/storage.service.js";
 import { BillingService } from "../billing/billing.service.js";
+import { proRequired } from "../billing/pro-required.js";
 import { PhotoPurgeService } from "./photo-purge.service.js";
 import { WELCOME_EMAIL_QUEUE, type WelcomeEmailData } from "./welcome-email.js";
 
@@ -362,9 +364,16 @@ export class UsersService {
 
   /**
    * Design 13 "Export CSV": every confirmed meal item plus weigh-ins, as one CSV document.
-   * Read-only over the meals and progress tables; the user's own rows only.
+   * Read-only over the meals and progress tables; the user's own rows only. Premium only
+   * (2026-12-01): free users get a 402 (the app opens the Premium screen); anyone can still ask
+   * for a copy of their data by email (Privacy §8).
    */
   async exportCsv(userId: string): Promise<{ filename: string; csv: string }> {
+    if (!(await this.billing.limits(userId)).dataExport)
+      throw proRequired(
+        "data_export",
+        "Exporting your data is part of FITR8 Premium. You can still ask us for a copy by email.",
+      );
     const [meals, metrics] = await Promise.all([
       this.prisma.mealLog.findMany({
         where: { userId, status: "CONFIRMED" },
@@ -450,13 +459,24 @@ export class UsersService {
    * The same transaction records a `photo_purges` row, so the photos in storage are removed even if
    * storage is down right now: `PhotoPurgeService` tries at once and retries hourly until it works.
    */
-  async deleteAccount(userId: string, { reasons, feedback }: DeleteAccountInput = { reasons: [] }) {
+  /**
+   * DELETE /account (30-day deletion, 2026-12-01): stores the optional reasons (without the user),
+   * closes the account (`deleteAfter` = now + ACCOUNT_DELETE_GRACE_DAYS, every session ended,
+   * sign-in refused by `IdentityService`) and leaves the erasing to `AccountPurgeService`, which
+   * calls `purgeAccount` once the date passes. Until then support can `restoreAccount`.
+   */
+  async deleteAccount(
+    userId: string,
+    { reasons, feedback }: DeleteAccountInput = { reasons: [] },
+    now = new Date(),
+  ): Promise<Date> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { createdAt: true },
     });
     if (!user) throw notFound("User");
     const said = reasons.length > 0 || Boolean(feedback);
+    const deleteAfter = new Date(now.getTime() + ACCOUNT_DELETE_GRACE_DAYS * 86_400_000);
     await this.prisma.$transaction([
       ...(said
         ? [
@@ -464,11 +484,48 @@ export class UsersService {
               data: {
                 reasons,
                 feedback: feedback || null,
-                accountAgeDays: Math.floor((Date.now() - user.createdAt.getTime()) / 86_400_000),
+                accountAgeDays: Math.floor((now.getTime() - user.createdAt.getTime()) / 86_400_000),
               },
             }),
           ]
         : []),
+      this.prisma.user.update({ where: { id: userId }, data: { deleteAfter } }),
+      this.prisma.session.deleteMany({ where: { userId } }),
+      this.prisma.authCode.deleteMany({ where: { userId } }),
+    ]);
+    return deleteAfter;
+  }
+
+  /** When the account is due to be erased, or null for an active account (sign-in checks it). */
+  async pendingDeletion(userId: string): Promise<Date | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { deleteAfter: true },
+    });
+    return user?.deleteAfter ?? null;
+  }
+
+  /** Support: reopen an account still inside its 30 days. False when it isn't pending deletion. */
+  async restoreAccount(userId: string): Promise<boolean> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: userId, deleteAfter: { not: null } },
+      data: { deleteAfter: null },
+    });
+    return count > 0;
+  }
+
+  /**
+   * Erases an account for good (its 30 days are up): every row that belongs to it (cascades),
+   * label scans unlinked, and its photos removed from storage (with hourly retries,
+   * `PhotoPurgeService`). Only for accounts pending deletion; a restored account is left alone.
+   */
+  async purgeAccount(userId: string, now = new Date()): Promise<boolean> {
+    const due = await this.prisma.user.findFirst({
+      where: { id: userId, deleteAfter: { lte: now } },
+      select: { id: true },
+    });
+    if (!due) return false;
+    await this.prisma.$transaction([
       // Label-scanned foods stay for everyone else, unlinked (Privacy §6 "Shared food data").
       this.prisma.food.updateMany({
         where: { submittedById: userId },
@@ -478,5 +535,6 @@ export class UsersService {
       this.prisma.photoPurge.upsert({ where: { userId }, create: { userId }, update: {} }),
     ]);
     await this.photoPurge.purge(userId);
+    return true;
   }
 }

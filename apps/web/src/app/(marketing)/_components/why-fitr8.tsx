@@ -16,7 +16,7 @@ export function WhyFitr8() {
   return (
     <section
       aria-labelledby="why-heading"
-      className="relative bg-black px-4 pt-20 pb-36 text-white sm:pt-28 sm:pb-48"
+      className="relative bg-black px-4 pt-20 pb-36 text-white sm:pt-28 sm:pb-48 lg:pt-20 lg:pb-32"
     >
       <div
         aria-hidden

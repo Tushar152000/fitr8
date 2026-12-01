@@ -1,5 +1,5 @@
 import type { HealthSummaryDto, RecoveryLevel } from "@fitr8/contracts";
-import { ChevronRight, Footprints, Moon } from "lucide-react-native";
+import { CalendarDays, ChevronRight, Footprints, Moon } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -8,13 +8,14 @@ import { PressableScale, Text } from "@/components/ui";
 import { formatInt } from "@/lib/format";
 import { makeStyles, radius, useColors, useScheme } from "@/lib/theme";
 import { HealthMetrics, RECOVERY_LABEL, sleepText } from "./metrics";
-import { StepsWeekChart } from "./steps-week-chart";
+import { StepsWeekChart, weekAverage } from "./steps-week-chart";
 
 /**
  * Home's health cards (user request 2026-11-30): `RecoveryCard` sits beside Hydration (same height;
  * its character is a still half-ring gauge filled to the score in the level's colour), and
- * `StepsSleepCard` is one full-width block under that pair (Steps with its goal bar | Sleep with its
- * stages and times). Either card opens all six numbers plus the week's steps (`HealthSheet`).
+ * `StepsCard` is one full-width block under that pair (Steps today with its goal bar | this week's
+ * daily average; 2026-12-01 it replaced Sleep there). Either card opens all six numbers, last
+ * night's sleep (stages and times) and the week's steps (`HealthSheet`).
  * Deliberately calm: no looping or count-up animation (user, 2026-11-30: the heartbeat line and
  * the small animations were too much). `sample` tags them "Sample data" (development preview only).
  */
@@ -117,31 +118,27 @@ export function RecoveryCard({ s, source, sample }: { s: HealthSummaryDto; sourc
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).replace(/\s?([ap])m/i, " $1m");
 
-/** Steps | Sleep, one full-width block under Hydration and Recovery. */
-export function StepsSleepCard({ s, source, sample }: { s: HealthSummaryDto; source: string; sample?: boolean }) {
+/**
+ * Steps today | this week's daily average, one full-width block under Hydration and Recovery
+ * (2026-12-01, user: the week's daily average replaces Sleep on Home; sleep lives in the sheet).
+ */
+export function StepsCard({ s, source, sample }: { s: HealthSummaryDto; source: string; sample?: boolean }) {
   const c = useColors();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const accent = useLevelColor(null);
   const steps = s.steps;
-  const pct = steps && steps.goal > 0 ? Math.min(1, steps.count / steps.goal) : 0;
-
-  const sleep = s.sleep;
-  const stages = sleep
-    ? [
-        { m: sleep.deepMinutes, color: c.ink },
-        { m: sleep.remMinutes, color: c.macroFat },
-        { m: sleep.lightMinutes, color: c.macroCarbs },
-        { m: sleep.awakeMinutes, color: c.lineStrong },
-      ].filter((x) => x.m > 0)
-    : [];
-  const stageTotal = stages.reduce((t, x) => t + x.m, 0);
+  const share = (n: number) => (steps && steps.goal > 0 ? Math.min(1, n / steps.goal) : 0);
+  const pct = steps ? share(steps.count) : 0;
+  const average = steps ? weekAverage(steps) : null;
+  const avgPct = average != null ? share(average) : 0;
+  const empty = sample ? "Sample data" : "No data yet";
 
   return (
     <>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`Steps ${steps ? formatInt(steps.count) : "no data"}. Sleep ${sleep ? sleepText(sleep.asleepMinutes) : "no data"}. Open all health numbers`}
+        accessibilityLabel={`Steps today ${steps ? formatInt(steps.count) : "no data"}. Daily average this week ${average != null ? formatInt(average) : "no data"}. Open all health numbers`}
         onPress={() => setOpen(true)}
         style={[styles.card, styles.split]}
       >
@@ -149,7 +146,7 @@ export function StepsSleepCard({ s, source, sample }: { s: HealthSummaryDto; sou
           <View style={styles.head}>
             <Footprints size={14} color={c.ink2} strokeWidth={2} />
             <Text variant="labelMedium" color={c.ink2}>
-              Steps
+              Steps today
             </Text>
           </View>
           <Text weight={700} size={22} tabular numberOfLines={1} style={{ letterSpacing: -0.4 }}>
@@ -159,7 +156,7 @@ export function StepsSleepCard({ s, source, sample }: { s: HealthSummaryDto; sou
             <View style={[styles.fill, { backgroundColor: accent, width: `${pct * 100}%` }]} />
           </View>
           <Text variant="caption" color={c.ink2} tabular numberOfLines={1}>
-            {steps ? `${Math.round(pct * 100)}% of ${formatInt(steps.goal)}` : "No data yet"}
+            {steps ? `${Math.round(pct * 100)}% of ${formatInt(steps.goal)}` : empty}
           </Text>
         </View>
 
@@ -167,22 +164,20 @@ export function StepsSleepCard({ s, source, sample }: { s: HealthSummaryDto; sou
 
         <View style={styles.half}>
           <View style={styles.head}>
-            <Moon size={14} color={c.ink2} strokeWidth={2} />
-            <Text variant="labelMedium" color={c.ink2} style={{ flex: 1 }}>
-              Sleep
+            <CalendarDays size={14} color={c.ink2} strokeWidth={2} />
+            <Text variant="labelMedium" color={c.ink2} style={{ flex: 1 }} numberOfLines={1}>
+              This week
             </Text>
             <ChevronRight size={16} color={c.ink2} />
           </View>
           <Text weight={700} size={22} tabular numberOfLines={1} style={{ letterSpacing: -0.4 }}>
-            {sleep ? sleepText(sleep.asleepMinutes) : "–"}
+            {average != null ? formatInt(average) : "–"}
           </Text>
-          <View style={[styles.track, { flexDirection: "row", gap: stages.length > 1 ? 2 : 0 }]}>
-            {stages.map((x, i) => (
-              <View key={i} style={{ flex: x.m / stageTotal, backgroundColor: x.color, borderRadius: 2 }} />
-            ))}
+          <View style={styles.track}>
+            <View style={[styles.fill, { backgroundColor: c.ink, width: `${avgPct * 100}%` }]} />
           </View>
           <Text variant="caption" color={c.ink2} tabular numberOfLines={1}>
-            {sleep ? `${clock(sleep.start)} – ${clock(sleep.end)}` : sample ? "Sample data" : "No data yet"}
+            {average != null ? "Daily average" : empty}
           </Text>
         </View>
       </PressableScale>
@@ -191,9 +186,57 @@ export function StepsSleepCard({ s, source, sample }: { s: HealthSummaryDto; sou
   );
 }
 
+/** Last night's sleep in the health sheet: time asleep, the stages as one bar, bed and wake times. */
+function SleepDetail({ sleep }: { sleep: NonNullable<HealthSummaryDto["sleep"]> }) {
+  const c = useColors();
+  const styles = useStyles();
+  const stages = [
+    { label: "Deep", m: sleep.deepMinutes, color: c.ink },
+    { label: "REM", m: sleep.remMinutes, color: c.macroFat },
+    { label: "Light", m: sleep.lightMinutes, color: c.macroCarbs },
+    { label: "Awake", m: sleep.awakeMinutes, color: c.lineStrong },
+  ].filter((x) => x.m > 0);
+  const total = stages.reduce((t, x) => t + x.m, 0);
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={styles.head}>
+        <Moon size={16} color={c.ink2} strokeWidth={2} />
+        <Text variant="heading3" style={{ flex: 1 }}>
+          Last night&apos;s sleep
+        </Text>
+        <Text variant="caption" color={c.ink2} tabular>
+          {`${clock(sleep.start)} – ${clock(sleep.end)}`}
+        </Text>
+      </View>
+      <Text weight={700} size={22} tabular style={{ letterSpacing: -0.4 }}>
+        {sleepText(sleep.asleepMinutes)}
+      </Text>
+      {total > 0 && (
+        <>
+          <View style={[styles.track, { flexDirection: "row", gap: stages.length > 1 ? 2 : 0 }]}>
+            {stages.map((x) => (
+              <View key={x.label} style={{ flex: x.m / total, backgroundColor: x.color, borderRadius: 2 }} />
+            ))}
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4 }}>
+            {stages.map((x) => (
+              <View key={x.label} style={styles.head}>
+                <View style={[styles.dot, { backgroundColor: x.color }]} />
+                <Text variant="caption" color={c.ink2} tabular>
+                  {`${x.label} ${sleepText(x.m)}`}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 // ── Shared ────────────────────────────────────────────────────────────────
 
-/** All six numbers (steps, heart rate, BMI, SpO2, sleep, recovery) and the week's steps. */
+/** All six numbers (steps, heart rate, BMI, SpO2, sleep, recovery), last night's sleep in detail and the week's steps. */
 function HealthSheet({
   s,
   source,
@@ -212,6 +255,7 @@ function HealthSheet({
     <Sheet open={open} onClose={onClose} title="Today's health" subtitle={`From ${source}`}>
       <View style={{ paddingBottom: 8, gap: 20 }}>
         <HealthMetrics s={s} />
+        {s.sleep && <SleepDetail sleep={s.sleep} />}
         {s.steps && (
           <View style={{ gap: 8 }}>
             <Text variant="heading3">Steps this week</Text>

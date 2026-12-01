@@ -72,3 +72,13 @@ export interface AdminSupportQuestionsDto {
   /** Open questions overall, for the menu and the admin home. */
   open: number;
 }
+
+/**
+ * WhatsApp support (2026-12-01, user): "Chat with us" in the app and on the website opens a
+ * WhatsApp chat with the team. `wa.me` opens the WhatsApp app when installed, else WhatsApp Web.
+ */
+export const SUPPORT_WHATSAPP = { number: "917838725479", display: "+91 78387 25479" } as const;
+
+/** A wa.me link to the support number, with `text` prefilled when given. */
+export const whatsappSupportUrl = (text?: string) =>
+  `https://wa.me/${SUPPORT_WHATSAPP.number}${text ? `?text=${encodeURIComponent(text)}` : ""}`;

@@ -26,6 +26,12 @@ function dayName(ymd: string) {
   return new Date(`${ymd}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 }
 
+/** The week's daily average steps over the days that have a count; null with none. */
+export function weekAverage(steps: NonNullable<HealthSummaryDto["steps"]>): number | null {
+  const counted = steps.week.filter((d) => d.count != null);
+  return counted.length ? Math.round(counted.reduce((t, d) => t + (d.count ?? 0), 0) / counted.length) : null;
+}
+
 /**
  * Steps this week as bars, read like Instagram's activity chart (user request 2026-11-30): touch or
  * drag across the bars and a bubble over the touched day shows its steps and date (that bar goes
@@ -40,8 +46,7 @@ export function StepsWeekChart({ steps }: { steps: NonNullable<HealthSummaryDto[
   const [sel, setSel] = useState<number | null>(null);
   const days = steps.week;
   const max = Math.max(steps.goal, ...days.map((d) => d.count ?? 0), 1);
-  const counted = days.filter((d) => d.count != null);
-  const average = counted.length ? Math.round(counted.reduce((t, d) => t + (d.count ?? 0), 0) / counted.length) : null;
+  const average = weekAverage(steps);
   const slot = width / Math.max(1, days.length);
 
   const indexAt = (e: GestureResponderEvent) =>

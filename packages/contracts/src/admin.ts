@@ -76,6 +76,8 @@ export interface AdminUsersOverviewDto {
  */
 export interface AdminUserDetailDto {
   id: string;
+  /** Deletion asked: the account is closed and is erased at this time (ISO); null = active. */
+  deleteAfter: string | null;
   name: string | null;
   lastName: string | null;
   email: string | null;

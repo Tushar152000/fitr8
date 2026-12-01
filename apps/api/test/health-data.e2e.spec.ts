@@ -387,12 +387,14 @@ describe("health data (Apple Health / Health Connect)", () => {
     expect(week.recovery.score).toBeGreaterThanOrEqual(67);
   });
 
-  it("is deleted with the account", async () => {
+  it("is deleted with the account (when its 30 days are up)", async () => {
+    const { AccountPurgeService } = await import("../src/modules/users/account-purge.service.js");
     const { userId, agent } = await t.signIn();
     await onboard(agent);
     await agent.post("/api/health-data/connect").send({ platform: "HEALTH_CONNECT" }).expect(200);
     await agent.post("/api/health-data/sync").send(batch().body).expect(200);
     await agent.delete("/api/account").send({}).expect(204);
+    await t.app.get(AccountPurgeService).run(new Date(Date.now() + 31 * 86_400_000));
     expect(await t.prisma.healthSample.count({ where: { userId } })).toBe(0);
     expect(await t.prisma.healthConnection.count({ where: { userId } })).toBe(0);
   });

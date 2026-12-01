@@ -14,7 +14,13 @@ function follow(href: string) {
   void Linking.openURL(url).catch(() => {});
 }
 
-/** Markup text (`[label](href)`, `**bold**`) as nested Text runs. */
+/**
+ * Markup text (`[label](href)`, `**bold**`) as nested Text runs. Links are tappable nested Text
+ * WITHOUT `accessibilityRole="link"` (2026-12-01, legal pages crashing on iOS): on the new
+ * architecture iOS builds an accessibility element per nested link (RCTParagraphComponent
+ * accessibility provider), a known crash path; the paragraph lists its links for screen readers
+ * through `accessibilityHint` instead.
+ */
 function Inline({ text }: { text: string }) {
   const c = useColors();
   return (
@@ -26,8 +32,8 @@ function Inline({ text }: { text: string }) {
             variant="bodySm"
             weight={600}
             color={c.brandText}
-            accessibilityRole="link"
             onPress={() => follow(run.href!)}
+            suppressHighlighting
           >
             {run.text}
           </Text>
@@ -43,12 +49,18 @@ function Inline({ text }: { text: string }) {
   );
 }
 
+/** "Links: Privacy Policy, email us" for screen readers, or undefined without links. */
+function linkHint(text: string): string | undefined {
+  const labels = legalInline(text).flatMap((r) => (r.href ? [r.text] : []));
+  return labels.length ? `Links: ${labels.join(", ")}` : undefined;
+}
+
 /** One block of a legal section: paragraph, sub-heading, bulleted list or highlighted note. */
 export function LegalBlockView({ block }: { block: LegalBlock }) {
   const c = useColors();
   if (typeof block === "string")
     return (
-      <Text variant="bodySm" color={c.ink2}>
+      <Text variant="bodySm" color={c.ink2} accessibilityHint={linkHint(block)}>
         <Inline text={block} />
       </Text>
     );
@@ -61,7 +73,7 @@ export function LegalBlockView({ block }: { block: LegalBlock }) {
   if ("note" in block)
     return (
       <View style={{ backgroundColor: c.brandSoft, borderRadius: radius.box, padding: 14 }}>
-        <Text variant="bodySm" color={c.ink}>
+        <Text variant="bodySm" color={c.ink} accessibilityHint={linkHint(block.note)}>
           <Inline text={block.note} />
         </Text>
       </View>
@@ -73,7 +85,7 @@ export function LegalBlockView({ block }: { block: LegalBlock }) {
           <Text variant="bodySm" color={c.ink3}>
             •
           </Text>
-          <Text variant="bodySm" color={c.ink2} style={{ flex: 1 }}>
+          <Text variant="bodySm" color={c.ink2} style={{ flex: 1 }} accessibilityHint={linkHint(item)}>
             <Inline text={item} />
           </Text>
         </View>

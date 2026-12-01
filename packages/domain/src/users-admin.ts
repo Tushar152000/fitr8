@@ -6,11 +6,14 @@ import type { StaffRole } from "./staff.js";
 
 export type UsersAdminAction =
   /** See the active-user numbers and the recently active list. */
-  "read";
+  | "read"
+  /** Reopen an account inside its 30-day deletion window, when the person emails support. */
+  | "restore";
 
 export function usersAdminCan(role: StaffRole, action: UsersAdminAction): boolean {
   switch (action) {
     case "read":
+    case "restore":
       return role === "ADMIN";
   }
 }

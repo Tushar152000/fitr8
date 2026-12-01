@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { AdminUserDetailDto, AdminUsersOverviewDto } from "@fitr8/contracts";
 import { ACTIVE_WINDOWS, dailyCounts, usersAdminCan } from "@fitr8/domain/users-admin";
 import { AppError, notFound } from "../../common/errors.js";
+import { UsersService } from "./users.service.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { StaffActor } from "../admin/staff.service.js";
 
@@ -17,7 +18,10 @@ const RECENT = 25;
  */
 @Injectable()
 export class UsersAdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly users: UsersService,
+  ) {}
 
   async overview(actor: StaffActor, now = new Date()): Promise<AdminUsersOverviewDto> {
     if (!usersAdminCan(actor.role, "read"))
@@ -107,12 +111,34 @@ export class UsersAdminService {
    * One person's basics (account, plan, goal kind and dates, usage counts, devices) for the
    * admin's user page. Deliberately no health values or meal contents. Unknown id → 404.
    */
+  /**
+   * Reopens an account inside its 30-day deletion window (the person emailed support, 2026-12-01).
+   * 409 when the account isn't pending deletion; 404 when it's gone (already erased).
+   */
+  async restore(actor: StaffActor, id: string): Promise<AdminUserDetailDto> {
+    if (!usersAdminCan(actor.role, "restore"))
+      throw new AppError(403, "Your role on the team can't do that");
+    const exists = await this.prisma.user.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) throw notFound("User");
+    if (!(await this.users.restoreAccount(id)))
+      throw new AppError(409, "This account isn't waiting to be deleted");
+    return this.detail(actor, id);
+  }
+
   async detail(actor: StaffActor, id: string, now = new Date()): Promise<AdminUserDetailDto> {
     if (!usersAdminCan(actor.role, "read"))
       throw new AppError(403, "Your role on the team can't do that");
     const user = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, name: true, lastName: true, email: true, phone: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        createdAt: true,
+        deleteAfter: true,
+      },
     });
     if (!user) throw notFound("User");
     const week = new Date(now.getTime() - 7 * DAY_MS);
@@ -168,6 +194,7 @@ export class UsersAdminService {
     const day = (d: Date) => d.toISOString().slice(0, 10);
     return {
       id: user.id,
+      deleteAfter: user.deleteAfter?.toISOString() ?? null,
       name: user.name,
       lastName: user.lastName,
       email: user.email,

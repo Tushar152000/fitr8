@@ -99,3 +99,12 @@ Vitest node env, `src/**/*.test.ts`: `lib/onboarding/{draft,estimate,pending}.te
   - `WhyFitr8` phones show real dark-mode app captures `public/landing/dark-{meals,workout,home,coach}.jpg` (1170 × 2532); blocks rise in with scroll parallax via `_components/rise.tsx` `Rise` (per-block `distance`, rAF, reduced motion = still). `fadeTo` prop: bottom melts into night blue when the stories band is absent.
   - `proof.tsx` `Proof` + `proof-carousel.tsx` `ProofCarousel` ("FITR8 works. Their progress proves it."): open white quote card with chained photo frames either side; moves on sideways trackpad swipe (wheel deltaX, non-passive, vertical scroll untouched), drag, arrow keys, side-frame click, dots. `STORIES` (real, approved) is empty, so the section renders **only in development** with `SAMPLE_STORIES` (stock photos, marked "Layout sample") — placeholder testimonials were removed on purpose in 107c0ee; add real stories with consent to ship it.
   - `GlassNav` Download arrow: on hover two stacked arrows loop through an overflow-hidden box (`nav-drop` / `nav-drop-in` keyframes in `globals.css`, `motion-safe` only).
+
+## 2026-12-01 round (branch fix/ui-round)
+
+- Hero phone video (`phone-showcase.tsx`): GIF-like — poster `Image` always underneath, video fades in on `playing`, no controls/PiP/remote/fullscreen, `pointer-events-none`, aria-hidden; `.gif-video` CSS hides WebKit control pseudo-elements (iOS Low Power Mode play button).
+- `/sitemap.xml` is now a route handler (`app/sitemap.xml/route.ts`, entries from `lib/sitemap-entries.ts`) emitting the same XML plus `<?xml-stylesheet href="/sitemap.xsl"?>`; `public/sitemap.xsl` = FITR8 dark/lime page (noindex). Test `route.test.ts`.
+- WhatsApp support: contact section card, footer link, help chat "Chat on WhatsApp" beside "Talk to the team" (contracts `whatsappSupportUrl`).
+- `/home` export link only when `GET /billing` `limits.dataExport`; else greyed "Premium: upgrade in the FITR8 app". `DangerZone` uses a `<dialog>` with the 30-day notice + type DELETE.
+- Admin user page: `RestoreAccount` banner/button when `deleteAfter` is set.
+- Landing desktop spacing: lg section paddings reduced (mission lg:py-28, why lg:pt-20/pb-32, proof lg:py-24, faq/contact lg:py-20).

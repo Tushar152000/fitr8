@@ -188,7 +188,7 @@ export interface TrainingWeekDto {
   profile: TrainingProfileDto;
   /** Today's recovery from Apple Health / Health Connect, when connected and known. */
   recovery: { score: number; level: RecoveryLevel; advice: string | null } | null;
-  /** The plan in a few words for the tab's eyebrow: "Full body A/B", "Upper / lower + running". */
+  /** The plan in a few words for the tab's eyebrow: "Push / pull / legs", "Full body", "Mixed plan". */
   plan: string;
   /**
    * Cardio for rest days as fields ("Today's recovery": activity, minutes, steps, no extra HIIT).

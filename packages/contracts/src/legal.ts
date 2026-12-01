@@ -51,7 +51,7 @@ export interface LegalDoc {
 }
 
 const EMAIL = `[${LEGAL_CONTACT_EMAIL}](mailto:${LEGAL_CONTACT_EMAIL})`;
-const UPDATED = "30 November 2026";
+const UPDATED = "1 December 2026";
 
 // ── Privacy Policy ─────────────────────────────────────────────────────────
 
@@ -68,7 +68,7 @@ const privacy: LegalDoc = {
     "We never sell your data and never use it for advertising.",
     "Health app data (Apple Health, Health Connect) is read only, never sent to analytics and never used for ads.",
     "Meal photos, typed meals and coach messages are processed by our AI provider (OpenAI) only to give you food estimates and coach replies.",
-    "You can download your meals, weigh-ins and measurements, ask us for a copy of the rest, and delete your account with everything in it, from the app at any time.",
+    "You can ask us for a copy of your data at any time (Premium members can also download it in the app), and delete your account with everything in it from the app: it closes at once and is erased 30 days later.",
   ],
   sections: [
     {
@@ -236,7 +236,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Your account and logs: for as long as your account exists.",
-            "When you delete your account: your account and everything in it (profile, goal, logs, measurements, photos, coach chats and memory, health app data, reminders and subscription status) are deleted straight away. Photos are removed from storage at the same time; if storage is briefly unavailable, FITR8 keeps retrying automatically until they are gone. Nutrition values you added by scanning a label stay in the shared food list with nothing linking them to you.",
+            "When you delete your account: it is closed straight away (you are signed out everywhere and can't sign in), and 30 days later your account and everything in it (profile, goal, logs, measurements, photos, coach chats and memory, health app data, reminders and subscription status) are erased for good. Photos are removed from storage at the same time; if storage is briefly unavailable, FITR8 keeps retrying automatically until they are gone. Within the 30 days you can ask us to restore the account by emailing us from its email address. Nutrition values you added by scanning a label stay in the shared food list with nothing linking them to you.",
             "Security events (sign-ins and sign-outs): up to 90 days. Expired sessions and one-time sign-in codes are cleared automatically.",
             "Deletion reasons and help-chat questions: kept without any link to you.",
             "Backups: deleted data may stay in encrypted backups for a short time until they are overwritten.",
@@ -251,8 +251,8 @@ const privacy: LegalDoc = {
         {
           list: [
             "**See and correct:** view and edit your profile, goal, measurements and logs in the app.",
-            "**Download:** Settings → Privacy & data → Export my data downloads a CSV file of your confirmed meals (each food with its portion, calories and macros), weigh-ins and body measurements. It does not yet include your profile, workouts, water, coach chats, health app data or photos: for a copy of those, use Privacy request (below) and we will send them.",
-            "**Delete:** Settings → Account → Delete account removes your account and all your data for good. Deleting the account does not cancel a store subscription: cancel it in the App Store or Google Play too.",
+            "**Download:** with FITR8 Premium, Settings → Privacy & data → Export my data downloads a CSV file of your confirmed meals (each food with its portion, calories and macros), weigh-ins and body measurements. It does not yet include your profile, workouts, water, coach chats, health app data or photos. On any plan, free or Premium, you can get a copy of all your data at no charge: use Privacy request (below) and we will send it.",
+            "**Delete:** Settings → Account → Delete account closes your account at once and erases it with all your data for good after 30 days. To change your mind within those 30 days, email us from your account's email and we will restore it. Deleting the account does not cancel a store subscription: cancel it in the App Store or Google Play too.",
             "**Withdraw consent:** turn off any permission in your phone’s settings, stop health sharing as described above, or delete your account.",
             "**Ask, correct or complain:** in the app, Settings → Privacy & data → Privacy request opens an email to us; or write to us directly. You may also nominate someone to exercise your rights if you can’t, and, if you are not satisfied with our answer, complain to the Data Protection Board of India.",
           ],
@@ -368,7 +368,7 @@ const terms: LegalDoc = {
       title: "5. Your account",
       blocks: [
         "You sign in with Google or Apple. Keep that account secure: you are responsible for what happens under your FITR8 account. Tell us at once if you think someone else has accessed it, and we will sign it out on every device.",
-        "You can delete your account at any time from Settings → Account → Delete account. Deletion is permanent and removes all your data, as described in the Privacy Policy.",
+        "You can delete your account at any time from Settings → Account → Delete account. The account closes at once and is permanently erased with all your data 30 days later, as described in the Privacy Policy; until then you can ask us by email to restore it.",
       ],
     },
     {

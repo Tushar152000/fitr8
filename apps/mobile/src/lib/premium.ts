@@ -32,6 +32,8 @@ export function isLocked(billing: BillingDto | undefined, feature: PremiumFeatur
       return count >= l.reminders;
     case "workouts":
       return !l.workouts;
+    case "data_export":
+      return !l.dataExport;
   }
 }
 
@@ -69,6 +71,7 @@ export const FEATURE_LABEL: Record<PremiumFeature, FeatureLabel> = {
   coach: "coach",
   reminders: "reminders",
   workouts: "workouts",
+  data_export: "export",
 };
 
 /** Opens the Premium screen (14c). Never call it for a Premium user: they get Manage subscription. */
@@ -109,6 +112,7 @@ export function openPremium(feature: PremiumFeature, context: LogContext = {}) {
   if (feature === "reminders") return openPaywall("locked_reminders");
   // The Workout tab explains Premium itself (16a); a 402 elsewhere goes straight to the plans.
   if (feature === "workouts") return openPaywall("workout_tab");
+  if (feature === "data_export") return openPaywall("locked_export");
   setLocked({ feature, context });
 }
 

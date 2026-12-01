@@ -25,9 +25,10 @@ const GOAL: Record<string, TrainingGoal> = {
 /**
  * Bump when `buildTrainingWeek`'s output changes for the same inputs (wording, templates), so this
  * week and later ones are rebuilt once; past weeks keep what was stored. 2: "deficit" wording
- * follows the deficit flag (2026-11-26).
+ * follows the deficit flag (2026-11-26). 3: gym-only weeks are push / pull / legs and day titles
+ * drop "A/B" (2026-12-01).
  */
-const WEEK_RULES = 2;
+const WEEK_RULES = 3;
 
 export const toTrainingTypes = (types: TrainingProfile["types"]): TrainingType[] =>
   types.map((t) => t.toLowerCase() as TrainingType);

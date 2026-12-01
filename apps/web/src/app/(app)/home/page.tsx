@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { formatInt } from "@fitr8/domain/format";
 import { requireOnboardedViewer, serverApiOrNull } from "@/lib/server/api";
 import { formatPhone } from "@fitr8/domain/person";
-import type { DashboardDto, PlanDto, WaterDayDto } from "@fitr8/contracts";
+import type { BillingDto, DashboardDto, PlanDto, WaterDayDto } from "@fitr8/contracts";
 import { DangerZone, SignOutButton } from "../(tabs)/profile/profile-controls";
 import { apiUrl } from "@/lib/api-url";
 
@@ -26,11 +26,14 @@ const GOAL_LABEL = {
  */
 export default async function HomePage() {
   const { name, lastName, phone, email, timezone } = await requireOnboardedViewer();
-  const [plan, day, water] = await Promise.all([
+  const [plan, day, water, billing] = await Promise.all([
     serverApiOrNull<PlanDto>("/plan"),
     serverApiOrNull<DashboardDto>("/dashboard"),
     serverApiOrNull<WaterDayDto>("/water"),
+    serverApiOrNull<BillingDto>("/billing"),
   ]);
+  // Export is Premium only (2026-12-01); the API answers 402 for free users.
+  const canExport = billing?.limits.dataExport ?? false;
   const first = name?.split(" ")[0];
   const display = [name, lastName].filter(Boolean).join(" ") || email || "You";
   const today = new Intl.DateTimeFormat("en-IN", {
@@ -98,13 +101,25 @@ export default async function HomePage() {
                 <AccountLink href="/onboarding" icon={<Pencil className="size-5 text-ink-2" />}>
                   Edit my plan
                 </AccountLink>
-                <AccountLink
-                  href={apiUrl("/api/export")}
-                  icon={<Download className="size-5 text-ink-2" />}
-                  plain
-                >
-                  Export my data (CSV)
-                </AccountLink>
+                {canExport ? (
+                  <AccountLink
+                    href={apiUrl("/api/export")}
+                    icon={<Download className="size-5 text-ink-2" />}
+                    plain
+                  >
+                    Export my data (CSV)
+                  </AccountLink>
+                ) : (
+                  <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+                    <span className="flex items-center gap-2.5 font-semibold text-ink-3">
+                      <Download className="size-5" aria-hidden />
+                      Export my data (CSV)
+                    </span>
+                    <span className="text-right text-xs text-ink-3">
+                      Premium: upgrade in the FITR8 app
+                    </span>
+                  </div>
+                )}
               </div>
               <SignOutButton />
               <DangerZone />

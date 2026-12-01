@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Heart, Watch } from "lucide-react-native";
+import { Heart } from "lucide-react-native";
 import { ProfilePage } from "@/components/profile/profile-page";
 import { QueryError } from "@/components/query-error";
 import { MenuGroup, MenuRow, StatusPill } from "@/components/ui";
@@ -10,8 +10,9 @@ import { usePullRefresh } from "@/lib/use-pull-refresh";
 
 /**
  * Figma frame 13 "Profile / Apps & devices": this phone's health app (Apple Health on iPhone,
- * Health Connect on Android) with its status, and wearables (coming soon). The health app row opens
- * the connection screen (connect, the numbers, sync).
+ * Health Connect on Android) with its status. The health app row opens the connection screen
+ * (connect, the numbers, sync). The "Wearables · Coming soon" row was removed for now (2026-12-01,
+ * user); add it back when Garmin/Fitbit/Whoop are real.
  */
 export default function AppsDevicesScreen() {
   const status = useQuery(healthStatusQuery);
@@ -35,12 +36,6 @@ export default function AppsDevicesScreen() {
           trailing={connection ? <StatusPill label="Connected" /> : undefined}
           accessibilityLabel={`${label}, ${connection ? "connected" : "not connected"}`}
           onPress={() => router.push("/health/connect")}
-        />
-        <MenuRow
-          icon={Watch}
-          title="Wearables"
-          subtitle="Garmin, Fitbit, Whoop"
-          trailing={<StatusPill label="Coming soon" tone="neutral" icon={null} />}
         />
       </MenuGroup>
     </ProfilePage>

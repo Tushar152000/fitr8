@@ -40,7 +40,7 @@ Cancel anytime; trial eligibility and renewal terms apply.
 | Workout tab (weekly plan, runs, yoga, logs) | preview: this week, first 2 exercises per gym day, 1 full sample session, free logging | ✓                           |
 | Custom reminders                            | 3                                                                                      | unlimited (fair-use cap 50) |
 | Weekly / monthly reports                    | basic week view                                                                        | detailed                    |
-| Data export                                 | simple CSV of your data (a user right)                                                 | + formatted reports         |
+| Data export                                 | by email on request (free copy of all data, a user right)                              | CSV download in the app     |
 | Health app connection                       | ✓                                                                                      | ✓ + insights                |
 
 - **Every Premium feature opens the same Premium screen** when a free user taps it (barcode,

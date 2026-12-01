@@ -4,6 +4,7 @@ import { SupportAdminController } from "./support-admin.controller.js";
 import { SupportController } from "./support.controller.js";
 import { SupportFaqService } from "./support-faq.service.js";
 import { SupportQuestionsService } from "./support-questions.service.js";
+import { SupportRetriever } from "./support-retriever.js";
 import { SupportService } from "./support.service.js";
 
 /**
@@ -13,6 +14,6 @@ import { SupportService } from "./support.service.js";
 @Module({
   imports: [AdminModule],
   controllers: [SupportController, SupportAdminController],
-  providers: [SupportService, SupportFaqService, SupportQuestionsService],
+  providers: [SupportService, SupportFaqService, SupportQuestionsService, SupportRetriever],
 })
 export class SupportModule {}

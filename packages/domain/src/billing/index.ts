@@ -56,6 +56,8 @@ export interface DailyLimits {
   reminders: number;
   /** The Workout tab: weekly plan, run/yoga days, training logs (/api/training). */
   workouts: boolean;
+  /** Self-serve CSV export (GET /api/export; 2026-12-01). Free users can still ask by email. */
+  dataExport: boolean;
 }
 
 /**
@@ -71,6 +73,7 @@ export function dailyLimits(plan: Plan, cfg: LimitConfig): DailyLimits {
         barcode: true,
         reminders: PREMIUM_REMINDERS,
         workouts: true,
+        dataExport: true,
       }
     : {
         scans: 0,
@@ -79,6 +82,7 @@ export function dailyLimits(plan: Plan, cfg: LimitConfig): DailyLimits {
         barcode: false,
         reminders: FREE_REMINDERS,
         workouts: false,
+        dataExport: false,
       };
 }
 

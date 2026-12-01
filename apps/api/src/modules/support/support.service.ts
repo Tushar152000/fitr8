@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { SupportChatInput, SupportChatReply } from "@fitr8/contracts";
+import { SUPPORT_WHATSAPP, type SupportChatInput, type SupportChatReply } from "@fitr8/contracts";
 import { AppError } from "../../common/errors.js";
 import { InjectEnv, type Env } from "../../config/config.module.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -8,6 +8,7 @@ import { isOffTopic } from "../coach/scope.js";
 import { redact, sanitizeQuestion } from "./question-log.js";
 import { SupportFaqService } from "./support-faq.service.js";
 import { SupportQuestionsService } from "./support-questions.service.js";
+import { SupportRetriever } from "./support-retriever.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL = "askfitr8@gmail.com";
@@ -21,7 +22,7 @@ export const SUPPORT_REPLIES = {
   offTopic:
     "I can only help with questions about FITR8: how it works, plans and pricing, your data and " +
     "your account. What would you like to know?",
-  notSure: `I'm not sure about that one. Please email us at ${EMAIL} and the team will help.`,
+  notSure: `I'm not sure about that one. Chat with the team on WhatsApp (${SUPPORT_WHATSAPP.display}) or email us at ${EMAIL}.`,
   unavailable: `I can't answer right now. Please try again in a moment, or email us at ${EMAIL}.`,
 } as const;
 
@@ -35,10 +36,11 @@ const reply = (text: string, answered: boolean, suggestions: string[] = []): Sup
 });
 
 /**
- * The website support bot (runs on Gemini, never on AI_PROVIDER; docs/CHATBOT.md). The model reads the whole FAQ (cached in its prompt) and answers from it,
- * or says it can't (NO_ANSWER), which the widget turns into "send this to the team". Small talk and
- * off-topic questions are answered without a model call. Without GEMINI_API_KEY (the mock) only the
- * keyword-search matches are used; questions it can't answer are collected for the team
+ * The website support bot (docs/CHATBOT.md). RAG (2026-12-01): `SupportRetriever` finds the FAQ
+ * entries that fit the question (keywords + meaning), the model answers from those only or says it
+ * can't (NO_ANSWER), which the widget turns into "chat on WhatsApp / send this to the team". Nothing
+ * retrieved means no model call at all. Small talk and off-topic questions are answered without a
+ * model call. The mock answers with the best keyword match; questions it can't answer are collected for the team
  * (`SupportQuestionsService`, sanitised, no visitor identity); if the model fails, the best match is used too. Nothing is stored except an `AiCall` row (no visitor text).
  * Abuse limits: SUPPORT_DAILY_LIMIT per IP (in memory, per process, like the global throttler), the
  * strict per-minute rate limit on the route, and input size caps.
@@ -54,6 +56,7 @@ export class SupportService {
     private readonly prisma: PrismaService,
     private readonly faqs: SupportFaqService,
     private readonly questions: SupportQuestionsService,
+    private readonly retriever: SupportRetriever,
     @Inject(SUPPORT_ANSWERER) private readonly answerer: SupportAnswerer,
   ) {}
 
@@ -74,16 +77,11 @@ export class SupportService {
       .map((t) => ({ ...t, text: redact(t.text) }))
       .filter((t) => t.text);
 
-    // Search the new message alone first. Only when that finds nothing is it a follow-up ("and on
-    // Android?"), so the visitor's previous question is added; this keeps a stray word from
-    // inheriting the last topic.
-    let matches = await this.faqs.search(message);
+    // Retrieve the FAQ entries for this question (the previous question joins only when the message
+    // alone finds nothing: "and on Android?"). Nothing relevant → not sure, no model call.
+    const last = [...history].reverse().find((t) => t.role === "user")?.text;
+    const matches = await this.retriever.retrieve(message, last);
     if (!matches.length) {
-      const last = [...history].reverse().find((t) => t.role === "user")?.text;
-      if (last) matches = await this.faqs.search(`${message} ${last}`);
-    }
-    // Without a model that reads the whole FAQ, no match means no answer.
-    if (this.answerer.grounding === "matches" && !matches.length) {
       await this.questions.record(message);
       return reply(SUPPORT_REPLIES.notSure, false);
     }
@@ -91,7 +89,7 @@ export class SupportService {
     const knowledge = await this.faqs.all();
     const started = Date.now();
     try {
-      const { data, usage } = await this.answerer.answer({ knowledge, matches, history, message });
+      const { data, usage } = await this.answerer.answer({ retrieved: matches, history, message });
       await this.logCall(usage, true);
       if (data.noAnswer || !data.reply) {
         await this.questions.record(message);

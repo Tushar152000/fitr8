@@ -6,7 +6,7 @@ import { ProfilePage } from "@/components/profile/profile-page";
 import { FAQS } from "@/components/support/faqs";
 import { PressableScale, PillButton, Text } from "@/components/ui";
 import { reveal } from "@/lib/motion";
-import { emailSupport } from "@/lib/support";
+import { chatOnWhatsApp, emailSupport } from "@/lib/support";
 import { makeStyles, radius, useColors } from "@/lib/theme";
 
 /** Help & support → FAQs: one white card of questions; tap one to open its answer. */
@@ -52,6 +52,7 @@ export default function FaqScreen() {
         <Text variant="bodySm" color={c.ink2} center>
           Didn&apos;t find your answer?
         </Text>
+        <PillButton label="Chat on WhatsApp" onPress={() => void chatOnWhatsApp()} />
         <PillButton variant="secondary" label="Email support" onPress={() => void emailSupport()} />
       </View>
     </ProfilePage>

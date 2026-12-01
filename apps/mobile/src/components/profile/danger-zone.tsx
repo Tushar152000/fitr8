@@ -6,8 +6,9 @@ import { Button, Chip, FieldError, MenuGroup, MenuRow, Text, TextField } from "@
 import { api } from "@/lib/api";
 import { PLATFORM_STORE } from "@/components/health/status";
 import { queryClient } from "@/lib/query";
-import { fonts, makeStyles, useColors } from "@/lib/theme";
-import type { DeleteReason } from "@fitr8/contracts";
+import { fonts, makeStyles, radius, useColors } from "@/lib/theme";
+import { ACCOUNT_DELETE_GRACE_DAYS, type DeleteReason } from "@fitr8/contracts";
+import { SUPPORT_EMAIL } from "@/lib/support";
 
 const LEAVE_REASONS: { value: DeleteReason; label: string }[] = [
   { value: "logging_effort", label: "Logging takes too long" },
@@ -19,11 +20,22 @@ const LEAVE_REASONS: { value: DeleteReason; label: string }[] = [
   { value: "other", label: "Something else" },
 ];
 
+/** The day the account is erased if deleted now ("1 Jan 2027"). */
+const eraseDate = () =>
+  new Date(Date.now() + ACCOUNT_DELETE_GRACE_DAYS * 86_400_000).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
 /**
  * Delete account, deliberately slow: 1) what goes, a billing warning, an optional "why" (reasons and a
  * note, stored without the user) and "Sign out instead"; 2) type DELETE, then the red button deletes.
  * No extra confirm dialog: it is a second Modal over this sheet's Modal, which iOS refuses to present
  * (the button then did nothing). Typing DELETE is the deliberate step.
+ * 30-day deletion (2026-12-01, user): the confirm step says what happens next in a highlighted box
+ * (signed out now, erased for good after 30 days, email us to recover before then); the API
+ * closes the account and erases it after ACCOUNT_DELETE_GRACE_DAYS.
  */
 export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; onSignOut: () => void }) {
   const c = useColors();
@@ -67,7 +79,7 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
         <MenuRow
           icon={Trash2}
           title="Delete account"
-          subtitle="Removes your account and all your data"
+          subtitle={`Closes it now, erased for good after ${ACCOUNT_DELETE_GRACE_DAYS} days`}
           onPress={() => setOpen(true)}
         />
       </MenuGroup>
@@ -75,15 +87,15 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
         {step === "why" ? (
           <>
             <Text color={c.ink2}>
-              Deleting removes, for good: your profile and goal, meals and food photos, water, weigh-ins and
-              measurements, workouts and plan, coach chats and memory, health app data, reminders and Premium status. We
-              can&apos;t bring them back. You can download your meals, weigh-ins and measurements first from Settings →
-              Privacy &amp; data.
+              Deleting closes your account straight away, and {ACCOUNT_DELETE_GRACE_DAYS} days later erases, for good:
+              your profile and goal, meals and food photos, water, weigh-ins and measurements, workouts and plan, coach
+              chats and memory, health app data, reminders and Premium status. Premium members can download meals,
+              weigh-ins and measurements first from Settings → Privacy &amp; data.
             </Text>
             <Text size={13} color={c.ink3}>
-              Photos leave our storage straight away, or within hours if storage is briefly unavailable. Copies in
-              encrypted backups expire on their own. Food data you added from nutrition labels stays, with nothing
-              linking it to you.
+              When the {ACCOUNT_DELETE_GRACE_DAYS} days are up, photos leave our storage (within hours if storage is
+              briefly unavailable). Copies in encrypted backups expire on their own. Food data you added from nutrition
+              labels stays, with nothing linking it to you.
             </Text>
             <Text size={13} color={c.cautionText}>
               Paying for FITR8 Premium through {PLATFORM_STORE}? Cancel it there too: deleting your account doesn&apos;t
@@ -128,7 +140,23 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
           </>
         ) : (
           <>
-            <Text color={c.ink2}>Type DELETE to confirm. This deletes everything now, for good.</Text>
+            <View style={styles.notice} accessibilityRole="summary">
+              <Text weight={600} color={c.ink}>
+                What happens next
+              </Text>
+              <Text size={14} color={c.ink2}>
+                • You&apos;re signed out on every device now, and you can&apos;t sign in to this account.
+              </Text>
+              <Text size={14} color={c.ink2}>
+                • On {eraseDate()}, {ACCOUNT_DELETE_GRACE_DAYS} days from now, your account and all its data are
+                completely removed from our servers. This can&apos;t be undone.
+              </Text>
+              <Text size={14} color={c.ink2}>
+                • Changed your mind? Email <Text weight={600}>{SUPPORT_EMAIL}</Text> from your account&apos;s email
+                before then and we&apos;ll restore it.
+              </Text>
+            </View>
+            <Text color={c.ink2}>Type DELETE to confirm.</Text>
             <TextField
               accessibilityLabel="Type DELETE to confirm"
               value={typed}
@@ -158,6 +186,8 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
 }
 
 // The bold, spaced-out text of the delete sheet's inputs (on top of TextField's box).
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles((c) => ({
   confirm: { fontFamily: fonts.sans600, fontSize: 18, letterSpacing: 2 },
+  // The "what happens next" box on the confirm step (30-day deletion).
+  notice: { gap: 6, padding: 14, borderRadius: radius.box, backgroundColor: c.cautionSoft },
 }));

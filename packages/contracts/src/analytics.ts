@@ -10,7 +10,7 @@ export type MealLogMethod = "photo" | "type" | "barcode" | "label" | "usual" | "
 
 /** Premium features as analytics labels. */
 export type PremiumFeatureLabel =
-  "photo" | "barcode" | "label" | "coach" | "reminders" | "workouts";
+  "photo" | "barcode" | "label" | "coach" | "reminders" | "workouts" | "export";
 
 /** Where the Premium screen was opened from. */
 export type PaywallSource =
@@ -25,6 +25,8 @@ export type PaywallSource =
   | "locked_coach"
   | "locked_reminders"
   | "locked_workouts"
+  /** Settings → Privacy & data → "Export my data" (free user, 2026-12-01). */
+  | "locked_export"
   | "workout_tab";
 
 export interface AnalyticsEvents {

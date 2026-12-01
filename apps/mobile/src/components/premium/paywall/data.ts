@@ -1,5 +1,14 @@
 import { PLATFORM_HEALTH_APP } from "@/components/health/status";
-import { Bell, Camera, Dumbbell, MessageCircle, ScanBarcode, ScanText, type LucideIcon } from "lucide-react-native";
+import {
+  Bell,
+  Camera,
+  Download,
+  Dumbbell,
+  MessageCircle,
+  ScanBarcode,
+  ScanText,
+  type LucideIcon,
+} from "lucide-react-native";
 
 export type PaywallFeature = {
   key: string;
@@ -56,7 +65,7 @@ export const FEATURES: PaywallFeature[] = [
     line: "A weekly plan for gym, running or yoga",
     detail:
       "Built around your calories and goal, adjusted to what you eat and how you slept. Log sets in seconds and see what each day burns.",
-    example: "Mon upper body · Tue easy run · Wed yoga",
+    example: "Mon push · Tue easy run · Wed yoga",
   },
   {
     key: "reminders",
@@ -65,6 +74,14 @@ export const FEATURES: PaywallFeature[] = [
     line: "Meals, water and workouts",
     detail: "Set as many reminders as you like, at the times that suit your day. Free includes 3.",
     example: "Water every 2 hours, 8 am to 8 pm",
+  },
+  {
+    key: "export",
+    icon: Download,
+    title: "Export your data",
+    line: "Your log as a spreadsheet, any time",
+    detail: "Download every confirmed meal, weigh-in and measurement as a CSV file to keep or share.",
+    example: "fitr8-export.csv → meals, weight, measurements",
   },
 ];
 
@@ -80,4 +97,5 @@ export const TIERS: Tier[] = [
   { label: "Weekly workout plan", free: false, premium: true },
   { label: PLATFORM_HEALTH_APP, free: true, premium: true },
   { label: "Reminders", free: "3", premium: "Unlimited" },
+  { label: "Export my data (CSV)", free: false, premium: true },
 ];

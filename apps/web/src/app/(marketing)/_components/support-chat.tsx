@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
-import type { SupportChatReply } from "@fitr8/contracts";
+import { whatsappSupportUrl, type SupportChatReply } from "@fitr8/contracts";
 import { CONTACT_EMAIL } from "./contact";
 import {
   SUGGESTIONS,
@@ -212,14 +212,26 @@ export function SupportChat() {
               <div key={i} className="flex flex-col gap-2">
                 <Bubble role={m.role}>{m.text}</Bubble>
                 {m.answered === false && (
-                  <Link
-                    href={contactHref(
-                      messages.slice(0, i).findLast((x) => x.role === "user")?.text ?? "",
-                    )}
-                    className="self-start rounded-full bg-fitr8 px-4 py-2 text-[13px] font-semibold text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fitr8"
-                  >
-                    Talk to the team
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={whatsappSupportUrl(
+                        messages.slice(0, i).findLast((x) => x.role === "user")?.text,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-full bg-fitr8 px-4 py-2 text-[13px] font-semibold text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fitr8"
+                    >
+                      Chat on WhatsApp
+                    </a>
+                    <Link
+                      href={contactHref(
+                        messages.slice(0, i).findLast((x) => x.role === "user")?.text ?? "",
+                      )}
+                      className={chip}
+                    >
+                      Talk to the team
+                    </Link>
+                  </div>
                 )}
                 {m === last && !sending && m.suggestions && m.suggestions.length > 0 && (
                   <div className="flex flex-wrap gap-2">

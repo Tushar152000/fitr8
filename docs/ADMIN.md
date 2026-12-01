@@ -75,6 +75,13 @@ time is refreshed at most once a day, so "today" can lag by up to a day. Code: `
 users-admin.{controller,service}.ts`; web `app/admin/(panel)/users/page.tsx`, menu group "Users",
 card on the admin home; e2e `test/admin-users.e2e.spec.ts`.
 
+**Restoring a deleted account (2026-12-01).** Deleting an account closes it at once and erases it
+30 days later (`AccountPurgeService`, hourly). When the person emails askfitr8@gmail.com within the
+30 days, check the request comes from the account's email, open them under Users (the page shows a
+"Deletion requested" banner with the erase date) and press **Restore account**
+(`POST /api/admin/users/:id/restore`, ADMIN only; 409 if not pending, 404 once erased). They can sign
+in again straight away.
+
 `GET /api/admin/users/:id` (ADMIN only, unknown id → 404) → `AdminUserDetailDto`: one person's
 **basics** for `/admin/users/[id]` (each row of the recently active list links there): account
 (name, email, phone, joined, onboarded, timezone), plan (Premium or Free, store, renews/ends), the

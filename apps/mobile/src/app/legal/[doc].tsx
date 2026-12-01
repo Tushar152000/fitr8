@@ -1,9 +1,9 @@
 import { isLegalDocId, LEGAL_DOCS, legalUrl } from "@fitr8/contracts";
-import { Redirect, useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
 import { Share2 } from "lucide-react-native";
-import { Share, View } from "react-native";
+import { Linking, Share, View } from "react-native";
 import { LegalBlockView } from "@/components/legal/legal-text";
-import { Card, IconButton, PageHeader, Screen, Text } from "@/components/ui";
+import { Button, Card, IconButton, PageHeader, Screen, Text } from "@/components/ui";
 import { radius, useColors } from "@/lib/theme";
 
 /**
@@ -20,8 +20,8 @@ export default function LegalScreen() {
 
   const share = () => {
     const url = legalUrl(doc);
-    // iOS shows `url` as the link; Android only reads `message`, so the link goes there too.
-    void Share.share({ title: `${doc.title} · FITR8`, message: `${doc.title} · FITR8\n${url}`, url }).catch(() => {});
+    // The link goes in `message` only: a separate `url` made WhatsApp on iOS show it twice.
+    void Share.share({ title: `${doc.title} · FITR8`, message: `${doc.title} · FITR8\n${url}` }).catch(() => {});
   };
 
   return (
@@ -66,6 +66,28 @@ export default function LegalScreen() {
           ))}
         </View>
       ))}
+    </Screen>
+  );
+}
+
+/**
+ * If the page ever fails to render (2026-12-01: reported crashing on iOS), it still opens: the
+ * same text on the website, or try again.
+ */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const c = useColors();
+  const { doc: id } = useLocalSearchParams<{ doc: string }>();
+  const doc = isLegalDocId(id) ? LEGAL_DOCS[id] : LEGAL_DOCS.privacy;
+  return (
+    <Screen>
+      <PageHeader title={doc.title} eyebrow="Legal" />
+      <Text variant="bodySm" color={c.ink2}>
+        This page didn&apos;t load in the app. You can read the same text on our website.
+      </Text>
+      <Button onPress={() => void Linking.openURL(legalUrl(doc)).catch(() => {})}>Open on the website</Button>
+      <Button variant="secondary" onPress={() => void retry()}>
+        Try again
+      </Button>
     </Screen>
   );
 }
