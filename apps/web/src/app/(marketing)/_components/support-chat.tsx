@@ -6,12 +6,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
 import { whatsappSupportUrl, type SupportChatReply } from "@fitr8/contracts";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { CONTACT_EMAIL } from "./contact";
 import {
   SUGGESTIONS,
   WELCOME,
   cleanQuestion,
-  contactHref,
   linkify,
   loadChat,
   saveChat,
@@ -219,18 +219,11 @@ export function SupportChat() {
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-full bg-fitr8 px-4 py-2 text-[13px] font-semibold text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fitr8"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-fitr8 px-4 py-2 text-[13px] font-semibold text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fitr8"
                     >
+                      <WhatsAppIcon className="size-4" />
                       Chat on WhatsApp
                     </a>
-                    <Link
-                      href={contactHref(
-                        messages.slice(0, i).findLast((x) => x.role === "user")?.text ?? "",
-                      )}
-                      className={chip}
-                    >
-                      Talk to the team
-                    </Link>
                   </div>
                 )}
                 {m === last && !sending && m.suggestions && m.suggestions.length > 0 && (

@@ -69,7 +69,7 @@ No. FITR8 gives general fitness and nutrition guidance. It does not diagnose or 
 You can log food from a photo, a barcode, a nutrition label or plain words, and the same app plans your workouts and adjusts your targets from your real progress. An AI coach ties it together.
 
 **Q10. How do I contact FITR8?**
-Chat with us on WhatsApp at +91 78387 25479 (in the app: Profile, then Help & support, then Chat with support), email askfitr8@gmail.com, or use the Contact page on the website.
+Chat with us on WhatsApp: tap the WhatsApp icon on the website (Contact section or footer), or in the app go to Profile, then Help & support, then Chat with support, email askfitr8@gmail.com, or use the Contact page on the website.
 
 ## 2. Getting started and sign-in (Q11–Q20)
 

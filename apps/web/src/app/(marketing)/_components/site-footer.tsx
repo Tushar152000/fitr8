@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/wordmark";
-import { SUPPORT_WHATSAPP, whatsappSupportUrl } from "@fitr8/contracts";
+import { whatsappSupportUrl } from "@fitr8/contracts";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { CONTACT_EMAIL } from "./contact";
 import { FooterReveal } from "./footer-reveal";
 
@@ -82,9 +83,10 @@ export function SiteFooter() {
                 href={whatsappSupportUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 block transition-colors hover:text-white"
+                aria-label="Chat with us on WhatsApp"
+                className="mt-3 inline-grid size-9 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
               >
-                WhatsApp: {SUPPORT_WHATSAPP.display}
+                <WhatsAppIcon className="size-5" />
               </a>
             </div>
           </div>

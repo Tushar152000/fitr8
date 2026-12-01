@@ -252,3 +252,4 @@ Screens in `src/app` are thin; sub-components live in `src/components/<area>/`, 
 
 - `ui/ring-arc.tsx` `RingArc` (calorie card, Meals daily summary) draws a real SVG arc path (`arcPath`, worklet; full ring = two half arcs) instead of a dashed Circle: the dash trick showed a flat/square sliver at the start and the round cap overlapped near 100 %.
 - Recovery colour by score (`lib/recovery.ts` `recoveryBand`/`recoveryColor`): < 30 red, 30–49 orange, 50–69 yellow, ≥ 70 green; palette `recoveryRed/Orange/Yellow/Green` (light + dark). Used by Home `RecoveryCard` (gauge, dot, label) and the HealthMetrics recovery tile icon. Replaces the old level colours (olive / caution / violet, "never red").
+- WhatsApp icon (2026-12-01): ui `WhatsAppIcon` (react-native-svg glyph cast to LucideIcon, always brand green) on Help & support "Chat with support" and the FAQ "Chat on WhatsApp" pill. No number shown anywhere (contracts `SUPPORT_WHATSAPP` has no display string).

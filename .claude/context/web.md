@@ -108,3 +108,4 @@ Vitest node env, `src/**/*.test.ts`: `lib/onboarding/{draft,estimate,pending}.te
 - `/home` export link only when `GET /billing` `limits.dataExport`; else greyed "Premium: upgrade in the FITR8 app". `DangerZone` uses a `<dialog>` with the 30-day notice + type DELETE.
 - Admin user page: `RestoreAccount` banner/button when `deleteAfter` is set.
 - Landing desktop spacing: lg section paddings reduced (mission lg:py-28, why lg:pt-20/pb-32, proof lg:py-24, faq/contact lg:py-20).
+- WhatsApp icon only (2026-12-01, branch fix/whatsapp-icon): the number is never displayed. `components/whatsapp-icon.tsx` (glyph + brand green from contracts `WHATSAPP_ICON`); contact section = icon link + "Tap the WhatsApp icon to start a chat", footer = round icon link, help chat = "Chat on WhatsApp" with the icon. Help chat "Talk to the team" removed (and `contactHref`); unanswered questions show only the WhatsApp button. /contact?message= still prefills the form.
