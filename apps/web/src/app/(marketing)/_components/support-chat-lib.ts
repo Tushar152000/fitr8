@@ -1,4 +1,4 @@
-import { CONTACT_MESSAGE_MAX, SUPPORT_HISTORY_MAX, SUPPORT_MESSAGE_MAX } from "@fitr8/contracts";
+import { SUPPORT_HISTORY_MAX, SUPPORT_MESSAGE_MAX } from "@fitr8/contracts";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -31,12 +31,6 @@ export function toHistory(messages: ChatMessage[]): { role: "user" | "assistant"
 /** The question as it will be sent: trimmed and cut to the API's limit. */
 export function cleanQuestion(raw: string): string {
   return raw.trim().slice(0, SUPPORT_MESSAGE_MAX);
-}
-
-/** The contact page with the visitor's question already in the message box. */
-export function contactHref(question: string): string {
-  const message = `Question from the FITR8 help chat: ${question}`.slice(0, CONTACT_MESSAGE_MAX);
-  return `/contact?${new URLSearchParams({ message }).toString()}`;
 }
 
 export type Segment = { text: string; href?: string; external?: boolean };

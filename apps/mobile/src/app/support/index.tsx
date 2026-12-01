@@ -1,7 +1,7 @@
 import { router } from "expo-router";
-import { CircleHelp, Mail, MessageCircle, MessageSquare } from "lucide-react-native";
+import { CircleHelp, Mail, MessageCircle } from "lucide-react-native";
 import { ProfilePage } from "@/components/profile/profile-page";
-import { MenuGroup, MenuRow } from "@/components/ui";
+import { MenuGroup, MenuRow, WhatsAppIcon } from "@/components/ui";
 import { chatOnWhatsApp, emailSupport } from "@/lib/support";
 
 /**
@@ -14,7 +14,7 @@ export default function SupportScreen() {
       <MenuGroup>
         <MenuRow icon={CircleHelp} title="FAQs" onPress={() => router.push("/support/faq")} />
         <MenuRow
-          icon={MessageSquare}
+          icon={WhatsAppIcon}
           title="Chat with support"
           subtitle="On WhatsApp · usually replies in a few hours"
           accessibilityLabel="Chat with support on WhatsApp, usually replies in a few hours"
