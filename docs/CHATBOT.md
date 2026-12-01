@@ -4,7 +4,7 @@ The help chat on every public page of fitr8.com. A visitor asks a question; the 
 FAQ and nothing else. No sign-in, nothing stored about the visitor. Built 2026-11-28. Not the same
 thing as the signed-in AI **coach** (`modules/coach`, Premium, docs/ARCHITECTURE.md §3.4).
 
-- **Answers:** `packages/db/prisma/data/support/*.md` (102 questions, 10 files). Human-readable copy of the
+- **Answers:** `packages/db/prisma/data/support/*.md` (113 questions, 10 files). Human-readable copy of the
   first version: `docs/CHATBOT-FAQ.md`. The `.md` files in `data/support/` are the source of truth.
 - **API:** `POST /api/support/chat` in `apps/api/src/modules/support` (public, rate-limited).
 - **Model access:** `apps/api/src/modules/ai/support/` (the `SUPPORT_ANSWERER` port, `chat.answerer.ts`: Gemini when `GEMINI_API_KEY` + `SUPPORT_GEMINI_MODEL` are set, else OpenAI on the main `OPENAI_API_KEY` when `AI_PROVIDER=openai` (model `AI_MODELS.openai.support` in `modules/ai/models.ts`), else the keyword mock).
