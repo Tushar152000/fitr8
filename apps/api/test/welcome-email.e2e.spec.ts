@@ -44,7 +44,8 @@ describe("welcome email", () => {
     const [mail] = sentTo(email);
     expect(mail).toMatchObject({ subject: "Welcome to FITR8, Asha 👋", fromName: "FITR8" });
     expect(mail!.text).toContain("Your account is ready.");
-    expect(mail!.text).toContain(`We’ll email you at ${email} the day it’s live.`);
+    expect(mail!.text).toContain("Get the FITR8 app");
+    expect(mail!.text).not.toMatch(/coming soon/i);
     expect(mail!.html).toContain("Build my plan");
     expect(await sentAt(email)).toBeInstanceOf(Date);
   });
