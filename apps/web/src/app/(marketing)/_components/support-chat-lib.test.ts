@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  cleanQuestion,
-  contactHref,
-  linkify,
-  toHistory,
-  type ChatMessage,
-} from "./support-chat-lib";
+import { cleanQuestion, linkify, toHistory, type ChatMessage } from "./support-chat-lib";
 
 describe("support chat helpers", () => {
   it("sends only the last six turns", () => {
@@ -30,14 +24,6 @@ describe("support chat helpers", () => {
   it("trims a question and cuts it to the API limit", () => {
     expect(cleanQuestion("  hello  ")).toBe("hello");
     expect(cleanQuestion("x".repeat(900))).toHaveLength(500);
-  });
-
-  it("builds a contact link with the question prefilled", () => {
-    const href = contactHref("How do I get a refund?");
-    expect(href.startsWith("/contact?message=")).toBe(true);
-    expect(new URLSearchParams(href.split("?")[1]).get("message")).toBe(
-      "Question from the FITR8 help chat: How do I get a refund?",
-    );
   });
 });
 

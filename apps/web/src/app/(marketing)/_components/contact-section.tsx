@@ -1,7 +1,8 @@
 "use client";
 
-import { CONTACT_MESSAGE_MAX, SUPPORT_WHATSAPP, whatsappSupportUrl } from "@fitr8/contracts";
-import { ArrowRight, CircleCheck, Loader2, Mail, MessageCircle, ShieldCheck } from "lucide-react";
+import { CONTACT_MESSAGE_MAX, whatsappSupportUrl } from "@fitr8/contracts";
+import { ArrowRight, CircleCheck, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { FieldError } from "@/components/ui/field-error";
@@ -115,19 +116,20 @@ export function ContactSection({
 
             <div className="mt-8 flex flex-col gap-6">
               <div className="flex gap-4">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-[#d4f54a] ring-1 ring-white/10">
-                  <MessageCircle className="size-5" aria-hidden />
-                </span>
-                <div className="flex flex-col gap-2">
+                <a
+                  href={whatsappSupportUrl("Hi FITR8, I have a question about")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Chat with us on WhatsApp"
+                  className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.06] ring-1 ring-white/10 transition-colors hover:bg-white/[0.12]"
+                >
+                  <WhatsAppIcon className="size-6" />
+                </a>
+                <div className="flex flex-col gap-1">
                   <p className="font-semibold">Chat with us on WhatsApp</p>
-                  <a
-                    href={whatsappSupportUrl("Hi FITR8, I have a question about")}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="self-start text-[15px] text-white underline underline-offset-4 hover:text-[#d4f54a]"
-                  >
-                    {SUPPORT_WHATSAPP.display}
-                  </a>
+                  <p className="text-[15px] text-white/65">
+                    Tap the WhatsApp icon to start a chat.
+                  </p>
                 </div>
               </div>
               <div className="flex gap-4">

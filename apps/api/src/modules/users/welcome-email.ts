@@ -6,7 +6,11 @@
  *
  * The HTML is built for email clients, not browsers: table layout, inline styles (a <style> block
  * only adds the phone-width tweaks for clients that support it), a bulletproof button, light colour
- * scheme pinned so dark-mode clients don't invert the brand purple, and a plain-text twin.
+ * scheme pinned so dark-mode clients don't invert the brand colours, and a plain-text twin.
+ *
+ * 2026-12-01 (user): no more "app coming soon" (the apps are in the stores; the callout now sends
+ * people to fitr8.com to get them), and the colours follow the app: black and olive with lime
+ * (mobile palette: ink #0c0c0c, olive #718b00, lime #c2e04a, canvas #f4f3f9), not the old purple.
  */
 
 /** Queue the welcome email job listens on (`WelcomeEmailJob`). */
@@ -16,8 +20,6 @@ export interface WelcomeEmailData {
   userId: string;
 }
 
-/** Flip to true once the iPhone and Android apps are live in the stores. */
-export const APPS_IN_STORES = false;
 /** Placeholder until the account is claimed. */
 export const INSTAGRAM_HANDLE = "fitr8_official";
 
@@ -45,7 +47,7 @@ const TIPS: { title: string; body: string }[] = [
   },
   {
     title: "Watch your ring fill up",
-    body: "Your daily calorie and protein targets live on the Today screen. Aim to log every meal for three days: roughly every day beats perfectly once a week.",
+    body: "Your daily calorie and protein targets live on the Home screen. Aim to log every meal for three days: roughly every day beats perfectly once a week.",
   },
   {
     title: "Ask your coach anything",
@@ -57,17 +59,24 @@ const TIPS: { title: string; body: string }[] = [
   },
 ];
 
-/** Brand palette (matches the web app's tokens). */
+/** Brand palette (the app's: black, olive, lime; apps/mobile/src/lib/palette.ts). */
 const C = {
-  brand: "#8116e0",
-  brandSoft: "#f3eafd",
-  ink: "#15111f",
-  ink2: "#4b4659",
-  ink3: "#8a8597",
-  line: "#ebe8f0",
-  ground: "#f5f3f8",
+  /** Olive deep enough for text and links on white (≥ 4.5:1). */
+  brand: "#536600",
+  olive: "#718b00",
+  lime: "#c2e04a",
+  /** Soft lime for number badges and the app callout. */
+  brandSoft: "#f1f6dc",
+  ink: "#0c0c0c",
+  ink2: "#4a4a4f",
+  ink3: "#7c7c82",
+  line: "#e9e8ee",
+  ground: "#f4f3f9",
   white: "#ffffff",
 };
+/** The app's primary button and top bar gradients (clients without gradients use the bgcolor). */
+const BUTTON_GRADIENT = "linear-gradient(135deg,#000000 0%,#1e2500 45%,#718b00 100%)";
+const BAR_GRADIENT = "linear-gradient(90deg,#c2e04a 0%,#718b00 100%)";
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
 const escapeHtml = (s: string) =>
@@ -95,7 +104,7 @@ export function welcomeEmail(input: WelcomeEmailInput): WelcomeEmail {
   const subject = `Welcome to FITR8, ${name} 👋`;
   const intro =
     "Thanks for joining FITR8. Your account is ready. Next, tell us your goal and we’ll set your daily calorie and protein targets, built around you.";
-  const appsNote = `The FITR8 app for iPhone and Android is coming soon. We’ll email you at ${input.email} the day it’s live. Until then, everything works on the web.`;
+  const appsNote = `Get the FITR8 app: snap meals, log water and workouts, chat with your coach and get reminders on your phone. Download it for iPhone or Android from ${links.site}.`;
   const footer = [
     "You’re receiving this because you created a FITR8 account.",
     "FITR8 gives general guidance, not medical advice.",
@@ -107,7 +116,7 @@ export function welcomeEmail(input: WelcomeEmailInput): WelcomeEmail {
     `Build my plan: ${links.app}`,
     "MAKE YOUR FIRST WEEK COUNT",
     ...TIPS.map((t, i) => `${i + 1}. ${t.title}\n${t.body}`),
-    ...(APPS_IN_STORES ? [] : [appsNote]),
+    appsNote,
     `For meal ideas, tips and updates, follow us on Instagram: @${INSTAGRAM_HANDLE} (${links.instagram})`,
     "Glad to have you with us,\nThe FITR8 team",
     "P.S. Just reply to this email if anything’s unclear. We read every reply.",
@@ -133,17 +142,15 @@ export function welcomeEmail(input: WelcomeEmailInput): WelcomeEmail {
   ).join("\n");
 
   const button = `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:8px 0 0;">
-<tr><td align="center" bgcolor="${C.brand}" style="border-radius:999px;">
-<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="${e(links.app)}" style="height:52px;v-text-anchor:middle;width:220px;" arcsize="50%" stroke="f" fillcolor="${C.brand}"><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">Build my plan</center></v:roundrect><![endif]-->
+<tr><td align="center" bgcolor="${C.ink}" style="border-radius:999px;background:${C.ink};background-image:${BUTTON_GRADIENT};">
+<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="${e(links.app)}" style="height:52px;v-text-anchor:middle;width:220px;" arcsize="50%" stroke="f" fillcolor="${C.ink}"><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">Build my plan</center></v:roundrect><![endif]-->
 <!--[if !mso]><!--><a href="${e(links.app)}" target="_blank" style="display:inline-block;padding:15px 34px;font-family:${FONT};font-size:16px;line-height:22px;font-weight:700;color:${C.white};text-decoration:none;border-radius:999px;">Build my plan<span style="font-family:Arial,Helvetica,sans-serif;font-size:20px;line-height:22px;font-weight:700;padding-left:8px;">&rarr;</span></a><!--<![endif]-->
 </td></tr>
 </table>`;
 
-  const appsCallout = APPS_IN_STORES
-    ? ""
-    : `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:6px 0 28px;">
-<tr><td style="background:${C.brandSoft};border-radius:12px;padding:16px 18px;">
-<p style="margin:0;font-family:${FONT};font-size:14px;line-height:22px;color:${C.ink2};"><strong style="color:${C.ink};">The FITR8 app is coming soon.</strong> We’ll email you at <span style="color:${C.ink};">${e(input.email)}</span> the day it’s live on iPhone and Android. Until then, everything works on the web.</p>
+  const appsCallout = `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:6px 0 28px;">
+<tr><td style="background:${C.brandSoft};border-radius:12px;padding:16px 18px;border-left:4px solid ${C.olive};">
+<p style="margin:0;font-family:${FONT};font-size:14px;line-height:22px;color:${C.ink2};"><strong style="color:${C.ink};">Get the FITR8 app.</strong> Snap meals, log water and workouts, chat with your coach and get reminders on your phone. <a href="${e(links.site)}" target="_blank" style="color:${C.brand};font-weight:700;text-decoration:none;">Download it for iPhone or Android&nbsp;&rarr;</a></p>
 </td></tr>
 </table>`;
 
@@ -176,12 +183,12 @@ a { color:${C.brand}; }
 <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width:600px;">
 
 <tr><td class="px" style="padding:0 40px 20px;">
-<span style="font-family:${FONT};font-size:24px;line-height:28px;font-weight:800;letter-spacing:-0.5px;color:${C.ink};">FIT<span style="color:${C.brand};">R8</span></span>
+<span style="font-family:${FONT};font-size:24px;line-height:28px;font-weight:800;letter-spacing:-0.5px;color:${C.ink};">FIT<span style="color:${C.olive};">R8</span></span>
 </td></tr>
 
 <tr><td style="background:${C.white};border-radius:16px;border:1px solid ${C.line};">
 <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
-<tr><td style="height:6px;line-height:6px;font-size:0;background:${C.brand};border-radius:16px 16px 0 0;">&nbsp;</td></tr>
+<tr><td bgcolor="${C.olive}" style="height:6px;line-height:6px;font-size:0;background:${C.olive};background-image:${BAR_GRADIENT};border-radius:16px 16px 0 0;">&nbsp;</td></tr>
 <tr><td class="px" style="padding:40px 40px 8px;">
 <h1 class="h1" style="margin:0 0 18px;font-family:${FONT};font-size:30px;line-height:36px;font-weight:800;letter-spacing:-0.6px;color:${C.ink};">Welcome to FITR8, ${e(name)}</h1>
 ${para(e(intro))}

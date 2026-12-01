@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { SUPPORT_WHATSAPP, type SupportChatInput, type SupportChatReply } from "@fitr8/contracts";
+import type { SupportChatInput, SupportChatReply } from "@fitr8/contracts";
 import { AppError } from "../../common/errors.js";
 import { InjectEnv, type Env } from "../../config/config.module.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -22,7 +22,7 @@ export const SUPPORT_REPLIES = {
   offTopic:
     "I can only help with questions about FITR8: how it works, plans and pricing, your data and " +
     "your account. What would you like to know?",
-  notSure: `I'm not sure about that one. Chat with the team on WhatsApp (${SUPPORT_WHATSAPP.display}) or email us at ${EMAIL}.`,
+  notSure: `I'm not sure about that one. Chat with the team on WhatsApp (the button below) or email us at ${EMAIL}.`,
   unavailable: `I can't answer right now. Please try again in a moment, or email us at ${EMAIL}.`,
 } as const;
 

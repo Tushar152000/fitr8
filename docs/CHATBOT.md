@@ -88,7 +88,7 @@ visitor question (≤ 500 chars) + last 6 turns
   → nothing retrieved → "not sure" (WhatsApp / email) + question saved for the team, no model call
   → AI model answers from the retrieved entries only
         ├─ answer + up to 3 follow-up questions (only real FAQ questions are kept)
-        └─ NO_ANSWER → "I'm not sure" + "Chat on WhatsApp" and "Talk to the team" buttons
+        └─ NO_ANSWER → "I'm not sure" + a "Chat on WhatsApp" button
 ```
 
 - **With a model key** retrieval catches rewording, typos and Hindi/Hinglish through the meaning search, and the
@@ -106,8 +106,8 @@ visitor question (≤ 500 chars) + last 6 turns
 - The chat is kept in the tab's `sessionStorage`: it survives page changes and refreshes, and "new chat"
   (the circular arrow) clears it.
 - Links in answers work: Privacy Policy, Terms, emails and web addresses.
-- **Talk to the team** (shown when the bot has no answer) opens `/contact?message=…` with the visitor's
-  question already in the message box.
+- **Chat on WhatsApp** (shown when the bot has no answer, WhatsApp icon) opens a WhatsApp chat with the
+  team, the visitor's question prefilled. "Talk to the team" was removed (2026-12-01, user).
 
 ### Questions the bot couldn't answer
 

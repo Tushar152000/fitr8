@@ -1,4 +1,4 @@
-import type { HealthSummaryDto, RecoveryLevel } from "@fitr8/contracts";
+import type { HealthSummaryDto } from "@fitr8/contracts";
 import { CalendarDays, ChevronRight, Footprints, Moon } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -6,6 +6,7 @@ import Svg, { Path } from "react-native-svg";
 import { Sheet } from "@/components/sheet";
 import { PressableScale, Text } from "@/components/ui";
 import { formatInt } from "@/lib/format";
+import { recoveryColor } from "@/lib/recovery";
 import { makeStyles, radius, useColors, useScheme } from "@/lib/theme";
 import { HealthMetrics, RECOVERY_LABEL, sleepText } from "./metrics";
 import { StepsWeekChart, weekAverage } from "./steps-week-chart";
@@ -24,13 +25,10 @@ import { StepsWeekChart, weekAverage } from "./steps-week-chart";
 export const PAIR_MIN_HEIGHT = 200;
 const GAUGE_STROKE = 10;
 
-/** The recovery level's colour: olive (lime in dark) when ready, amber to take it steady, violet to recover. Never red. */
-function useLevelColor(level: RecoveryLevel | null) {
+/** The steps accent: olive (lime in dark). */
+function useAccent() {
   const c = useColors();
-  const dark = useScheme() === "dark";
-  if (level === "steady") return c.caution;
-  if (level === "recover") return c.macroFat;
-  return dark ? c.highlight : c.brand;
+  return useScheme() === "dark" ? c.highlight : c.brand;
 }
 
 // ── Recovery ──────────────────────────────────────────────────────────────
@@ -62,7 +60,8 @@ export function RecoveryCard({ s, source, sample }: { s: HealthSummaryDto; sourc
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
   const recovery = s.recovery;
-  const color = useLevelColor(recovery?.level ?? null);
+  // By value: red, orange, yellow, green (`lib/recovery.ts`); neutral without data.
+  const color = recovery ? recoveryColor(recovery.score, c) : c.ink3;
   const gaugeW = Math.min(width, 150);
 
   return (
@@ -126,7 +125,7 @@ export function StepsCard({ s, source, sample }: { s: HealthSummaryDto; source: 
   const c = useColors();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
-  const accent = useLevelColor(null);
+  const accent = useAccent();
   const steps = s.steps;
   const share = (n: number) => (steps && steps.goal > 0 ? Math.min(1, n / steps.goal) : 0);
   const pct = steps ? share(steps.count) : 0;

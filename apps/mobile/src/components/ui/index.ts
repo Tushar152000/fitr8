@@ -33,3 +33,4 @@ export { IconTile, MenuGroup, MenuRow, SectionLabel, StatusPill } from "./menu";
 export { PillButton } from "./pill-button";
 export { Avatar } from "./avatar";
 export { OnSurface, useOnSurface } from "./surface";
+export { WhatsAppIcon } from "./whatsapp-icon";

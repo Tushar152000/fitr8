@@ -4,7 +4,7 @@ import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ProfilePage } from "@/components/profile/profile-page";
 import { FAQS } from "@/components/support/faqs";
-import { PressableScale, PillButton, Text } from "@/components/ui";
+import { PillButton, PressableScale, Text, WhatsAppIcon } from "@/components/ui";
 import { reveal } from "@/lib/motion";
 import { chatOnWhatsApp, emailSupport } from "@/lib/support";
 import { makeStyles, radius, useColors } from "@/lib/theme";
@@ -52,7 +52,7 @@ export default function FaqScreen() {
         <Text variant="bodySm" color={c.ink2} center>
           Didn&apos;t find your answer?
         </Text>
-        <PillButton label="Chat on WhatsApp" onPress={() => void chatOnWhatsApp()} />
+        <PillButton label="Chat on WhatsApp" icon={WhatsAppIcon} onPress={() => void chatOnWhatsApp()} />
         <PillButton variant="secondary" label="Email support" onPress={() => void emailSupport()} />
       </View>
     </ProfilePage>
