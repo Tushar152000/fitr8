@@ -52,6 +52,11 @@ export function tiltEdge(deg: number, width: number) {
  */
 export function stepSlosh(s: Slosh, target: number, dt: number, limit: number) {
   "worklet";
+  // A bad input (no sensor value yet, a zero-size card) must never poison the state with NaN:
+  // react-native-svg on Android throws on a NaN in a path and the app closes (2026-12-02).
+  if (!(dt > 0) || !Number.isFinite(dt)) return;
+  if (!Number.isFinite(target)) target = 0;
+  if (!Number.isFinite(limit) || limit < 0) limit = 0;
   // Small fixed steps keep the spring stable on a dropped frame.
   const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
   const h = Math.min(dt, 0.05) / steps;
@@ -68,6 +73,7 @@ export function stepSlosh(s: Slosh, target: number, dt: number, limit: number) {
     s.m += s.mv * h;
   }
   s.clock += dt;
+  if (![s.e, s.ev, s.m, s.mv, s.t, s.clock].every(Number.isFinite)) Object.assign(s, SLOSH_REST);
 }
 
 /** Height (px from the card top) of the surface at `x`, with the still level at `y0`. */
@@ -95,7 +101,10 @@ function surfaceY(s: Slosh, x: number, width: number, y0: number, layer: number)
  */
 export function surfacePath(s: Slosh, width: number, height: number, level: number, layer: number, closed: boolean) {
   "worklet";
-  const y0 = height - level;
+  // Until the card has a size there is nothing to draw (width 0 made every x/width NaN, and
+  // react-native-svg on Android crashes on "NaN" in a path: 2026-12-02 SM-M066B crash log).
+  if (!(width > 0) || !(height > 0) || !Number.isFinite(width) || !Number.isFinite(height)) return "";
+  const y0 = height - (Number.isFinite(level) ? level : 0);
   const n = Math.max(12, Math.round(width / 10));
   const xs: number[] = [];
   const ys: number[] = [];
@@ -103,7 +112,8 @@ export function surfacePath(s: Slosh, width: number, height: number, level: numb
     const x = (width * i) / n;
     xs.push(x);
     // Never above the card top or below its bottom.
-    ys.push(Math.max(-2, Math.min(height + 2, surfaceY(s, x, width, y0, layer))));
+    const y = surfaceY(s, x, width, y0, layer);
+    ys.push(Math.max(-2, Math.min(height + 2, Number.isFinite(y) ? y : y0)));
   }
   // Smooth curve through the points (quadratic segments to the midpoints).
   let d = `M0 ${ys[0]!.toFixed(2)}`;
