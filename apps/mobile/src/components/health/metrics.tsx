@@ -1,4 +1,5 @@
 import type { HealthSummaryDto } from "@fitr8/contracts";
+import { recoveryColor } from "@/lib/recovery";
 import { BatteryCharging, Droplets, Footprints, HeartPulse, Moon, Scale, type LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 import { ProgressFill, Text } from "@/components/ui";
@@ -81,7 +82,7 @@ export function HealthMetrics({ s }: { s: HealthSummaryDto }) {
       />
       <Tile
         icon={BatteryCharging}
-        tint={c.carbsText}
+        tint={s.recovery ? recoveryColor(s.recovery.score, c) : c.carbsText}
         label="Recovery"
         value={s.recovery ? `${s.recovery.score}` : null}
         unit="/100"

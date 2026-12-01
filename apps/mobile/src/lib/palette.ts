@@ -90,6 +90,14 @@ const light = {
   macroCarbs: "#00dbc6",
   macroFat: "#cb2fff",
   ringTrack: "#f0f0f0",
+  /**
+   * Recovery score bands (2026-12-01, user: red, orange, yellow, green by value; `lib/recovery.ts`).
+   * Readable as text on the card surface (the yellow is a deep gold in light mode).
+   */
+  recoveryRed: "#e5484d",
+  recoveryOrange: "#ea6c0a",
+  recoveryYellow: "#c99400",
+  recoveryGreen: "#2f9e5b",
   /** Always white: text/icons on brand, panel, photos and the camera. */
   white: "#ffffff",
 } as const;
@@ -159,6 +167,10 @@ const dark: Colors = {
   macroCarbs: "#2ee6d3",
   macroFat: "#d867ff",
   ringTrack: "#262626",
+  recoveryRed: "#ff6369",
+  recoveryOrange: "#ff8b3e",
+  recoveryYellow: "#ffd23f",
+  recoveryGreen: "#4cc38a",
   white: "#ffffff",
 };
 
