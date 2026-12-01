@@ -15,6 +15,7 @@ import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { JobQueue } from "../../infra/queue/job-queue.service.js";
 import { StorageService } from "../../infra/storage/storage.service.js";
 import { BillingService } from "../billing/billing.service.js";
+import { PhotoPurgeService } from "./photo-purge.service.js";
 import { WELCOME_EMAIL_QUEUE, type WelcomeEmailData } from "./welcome-email.js";
 
 export const DEFAULT_TIMEZONE = "Asia/Kolkata";
@@ -78,6 +79,7 @@ export class UsersService {
     private readonly storage: StorageService,
     private readonly billing: BillingService,
     private readonly jobs: JobQueue,
+    private readonly photoPurge: PhotoPurgeService,
   ) {}
 
   async timezone(userId: string): Promise<string> {
@@ -443,12 +445,10 @@ export class UsersService {
   }
 
   /**
-   * Removes the user and everything tied to it (all relations cascade), then their photos in
-   * storage. A storage failure is logged, never blocks the deletion: the rows are already gone.
-   */
-  /**
-   * Deletes the user and everything they own. Any reasons or feedback are kept in the same
-   * transaction, with no link to the user: only how many days the account existed.
+   * Deletes the user and everything they own (all relations cascade). Any reasons or feedback are
+   * kept in the same transaction, with no link to the user: only how many days the account existed.
+   * The same transaction records a `photo_purges` row, so the photos in storage are removed even if
+   * storage is down right now: `PhotoPurgeService` tries at once and retries hourly until it works.
    */
   async deleteAccount(userId: string, { reasons, feedback }: DeleteAccountInput = { reasons: [] }) {
     const user = await this.prisma.user.findUnique({
@@ -469,14 +469,14 @@ export class UsersService {
             }),
           ]
         : []),
+      // Label-scanned foods stay for everyone else, unlinked (Privacy §6 "Shared food data").
+      this.prisma.food.updateMany({
+        where: { submittedById: userId },
+        data: { submittedById: null },
+      }),
       this.prisma.user.delete({ where: { id: userId } }),
+      this.prisma.photoPurge.upsert({ where: { userId }, create: { userId }, update: {} }),
     ]);
-    await this.storage
-      .deleteUserPhotos(userId)
-      .catch((err) =>
-        this.logger.error(
-          `Photos of deleted user ${userId} not removed: ${err instanceof Error ? err.message : err}`,
-        ),
-      );
+    await this.photoPurge.purge(userId);
   }
 }

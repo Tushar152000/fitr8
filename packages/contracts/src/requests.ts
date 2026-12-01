@@ -1,12 +1,23 @@
 import { z } from "zod";
+import { ageFromBirthDate } from "@fitr8/domain/nutrition";
 import { normalizePhone } from "@fitr8/domain/person";
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
+/** Who can use FITR8: 13 or older (Terms §2, Privacy §10); over 100 is a typo. Same as the apps. */
+export const MIN_AGE_YEARS = 13;
+export const MAX_AGE_YEARS = 100;
+
 export const OnboardingSchema = z
   .object({
     sex: z.enum(["MALE", "FEMALE"]),
-    birthDate: ymd,
+    birthDate: ymd.refine(
+      (d) => {
+        const age = ageFromBirthDate(new Date(`${d}T00:00:00Z`));
+        return age >= MIN_AGE_YEARS && age <= MAX_AGE_YEARS;
+      },
+      { message: `Check your date of birth: FITR8 is for ages ${MIN_AGE_YEARS} and up` },
+    ),
     heightCm: z.number().min(120).max(230),
     weightKg: z.number().min(30).max(250),
     waistCm: z.number().min(40).max(200).optional(),

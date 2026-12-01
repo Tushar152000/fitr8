@@ -14,10 +14,11 @@ export const feedbackPlatform = (): "ios" | "android" | "web" =>
 
 /**
  * Help & support → "Chat with support": a new email to the team with the app version and platform
- * filled in. Without a mail app, a toast shows the address instead.
+ * filled in. Without a mail app, a toast shows the address instead. `subject` "Privacy request" is
+ * Settings → Privacy & data's route for access, correction, deletion and complaints (Privacy §8).
  */
-export async function emailSupport() {
-  const subject = encodeURIComponent("FITR8 support");
+export async function emailSupport(subjectText = "FITR8 support") {
+  const subject = encodeURIComponent(subjectText);
   const body = encodeURIComponent(`\n\n—\nFITR8 ${appVersion() ?? ""} · ${feedbackPlatform()}`);
   try {
     await Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`);

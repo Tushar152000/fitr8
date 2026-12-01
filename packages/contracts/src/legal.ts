@@ -9,6 +9,11 @@
  * those changes, change the matching paragraph here and bump `updated`. No company legal name or
  * postal address is published (user decision 2026-11-30): the contact is the email.
  *
+ * AI providers named here match production as deployed (GitHub repo variables, checked
+ * 2026-11-30): AI_PROVIDER=openai, GEMINI_PHOTOS_ENABLED and SUPPORT_GEMINI_MODEL unset, so every AI
+ * feature runs on OpenAI. Turning on Gemini (meals or the help bot) or switching to Anthropic
+ * changes who receives user data: update §4 and §6 of the Privacy Policy first (docs/RELEASE.md).
+ *
  * Text markup, read by `legalInline`: `[label](href)` is a link (`/path` = a FITR8 page, `mailto:` or
  * `https:` = outside) and `**words**` is bold. Nothing else is special.
  */
@@ -62,8 +67,8 @@ const privacy: LegalDoc = {
   summary: [
     "We never sell your data and never use it for advertising.",
     "Health app data (Apple Health, Health Connect) is read only, never sent to analytics and never used for ads.",
-    "Meal photos, typed meals and coach messages are processed by AI providers only to give you food estimates and coach replies.",
-    "You can download your data and delete your account, with everything in it, from the app at any time.",
+    "Meal photos, typed meals and coach messages are processed by our AI provider (OpenAI) only to give you food estimates and coach replies.",
+    "You can download your meals, weigh-ins and measurements, ask us for a copy of the rest, and delete your account with everything in it, from the app at any time.",
   ],
   sections: [
     {
@@ -115,7 +120,7 @@ const privacy: LegalDoc = {
         { h: "Apple Health and Health Connect (only if you connect them)" },
         {
           list: [
-            "If you connect Apple Health (iPhone) or Health Connect (Android), FITR8 reads only the types you allow: activity (steps, distance, floors, calories burned, exercise and workouts), heart (heart rate, resting heart rate, heart-rate variability), blood oxygen, respiratory rate, body temperature, blood pressure, blood glucose, VO2 max, body measurements (weight, height, body fat, lean, bone and water mass, BMI, waist) and sleep.",
+            "If you connect Apple Health (iPhone) or Health Connect (Android), FITR8 reads only the types you allow: activity (steps, distance, floors or elevation climbed, active and resting calories burned, basal metabolic rate, exercise and stand time, and workouts), heart (heart rate, resting and walking heart rate, heart-rate variability), blood oxygen, respiratory rate, body temperature, blood pressure, blood glucose, VO2 max, body measurements (weight, height, body fat, lean, bone and water mass, BMI, waist), sleep and mindful minutes. The exact list differs a little between iPhone and Android.",
             "FITR8 only reads this data. It never writes to, changes or deletes anything in Apple Health or Health Connect.",
           ],
         },
@@ -171,15 +176,17 @@ const privacy: LegalDoc = {
       id: "ai",
       title: "4. AI features",
       blocks: [
-        "FITR8 uses AI models from outside providers to do the things you ask for:",
+        "FITR8 uses AI models from OpenAI to do the things you ask for:",
         {
           list: [
-            "**Reading meals:** meal photos and typed meals are sent to Google’s Gemini models to identify foods and estimate portions.",
-            "**Nutrition labels, reminders and the AI coach:** label photos, the words of a reminder, and coach conversations (with the parts of your profile, plan, logs and health summary the coach needs to answer) are sent to Anthropic’s Claude models or OpenAI’s models, depending on how the service is configured.",
-            "**Website help chat:** questions, with contact details removed, are sent to Google’s Gemini models.",
+            "**Reading meals:** meal photos and typed meals, to identify foods and estimate portions.",
+            "**Nutrition labels and reminders:** label photos, to read the nutrition values, and the words of a reminder you type, to set its schedule.",
+            "**The AI coach:** your messages, with the parts of your profile, plan, logs, coach memory and health summary the coach needs to answer. When you ask, the coach can also log water or a weigh-in, or draft a meal for you to check and confirm.",
+            "**Website help chat:** questions, with emails, web addresses and phone numbers removed first.",
           ],
         },
-        "We send only what each task needs, over encrypted connections, through the providers’ business APIs. AI results are estimates: you review foods and portions before they are logged, and the coach gives general guidance, not medical advice. Please don’t put details about other people into photos, messages or the help chat.",
+        "We send only what each task needs, over encrypted connections, through OpenAI’s business API. We never send your email or phone number; the coach gets your first name only, to address you. What OpenAI may keep, for how long and where is set by its API terms; we store the AI’s answers (the foods it found, the coach’s replies) in your account. If we change AI provider, we update this section first.",
+        "AI results are estimates: you review foods and portions before they are logged, and the coach gives general guidance, not medical advice. Please don’t put details about other people into photos, messages or the help chat.",
       ],
     },
     {
@@ -209,7 +216,7 @@ const privacy: LegalDoc = {
             "**Cloudflare R2:** private storage for meal, label and profile photos.",
             "**Vercel:** website hosting.",
             "**Google and Apple:** sign-in, and the App Store and Google Play for purchases.",
-            "**Google (Gemini), Anthropic and OpenAI:** the AI features described above.",
+            "**OpenAI:** the AI features described above.",
             "**Google Analytics and Firebase Analytics:** usage analytics, as described above.",
             "**RevenueCat:** manages Premium subscriptions bought through the App Store or Google Play.",
             "**Open Food Facts and other product databases:** we send the barcode number only, never who scanned it.",
@@ -229,7 +236,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Your account and logs: for as long as your account exists.",
-            "When you delete your account: your account and everything in it (profile, logs, photos, coach chats and memory, health app data, reminders) are deleted straight away. Photos are removed from storage at the same time; if a storage error gets in the way, we remove them as soon as we find out.",
+            "When you delete your account: your account and everything in it (profile, goal, logs, measurements, photos, coach chats and memory, health app data, reminders and subscription status) are deleted straight away. Photos are removed from storage at the same time; if storage is briefly unavailable, FITR8 keeps retrying automatically until they are gone. Nutrition values you added by scanning a label stay in the shared food list with nothing linking them to you.",
             "Security events (sign-ins and sign-outs): up to 90 days. Expired sessions and one-time sign-in codes are cleared automatically.",
             "Deletion reasons and help-chat questions: kept without any link to you.",
             "Backups: deleted data may stay in encrypted backups for a short time until they are overwritten.",
@@ -244,10 +251,10 @@ const privacy: LegalDoc = {
         {
           list: [
             "**See and correct:** view and edit your profile, goal, measurements and logs in the app.",
-            "**Download:** Settings → Privacy & data → Export downloads your meals and weigh-ins as a CSV file. Email us for anything else you want a copy of.",
+            "**Download:** Settings → Privacy & data → Export my data downloads a CSV file of your confirmed meals (each food with its portion, calories and macros), weigh-ins and body measurements. It does not yet include your profile, workouts, water, coach chats, health app data or photos: for a copy of those, use Privacy request (below) and we will send them.",
             "**Delete:** Settings → Account → Delete account removes your account and all your data for good. Deleting the account does not cancel a store subscription: cancel it in the App Store or Google Play too.",
             "**Withdraw consent:** turn off any permission in your phone’s settings, stop health sharing as described above, or delete your account.",
-            "**Complain or ask:** email us. You may also nominate someone to exercise your rights if you can’t, and, if you are not satisfied with our answer, complain to the Data Protection Board of India.",
+            "**Ask, correct or complain:** in the app, Settings → Privacy & data → Privacy request opens an email to us; or write to us directly. You may also nominate someone to exercise your rights if you can’t, and, if you are not satisfied with our answer, complain to the Data Protection Board of India.",
           ],
         },
         `Grievances: write to ${EMAIL} with “Privacy” in the subject. We acknowledge requests promptly and resolve them within 30 days. We may ask you to confirm the request from the email on your account.`,
@@ -265,7 +272,7 @@ const privacy: LegalDoc = {
       id: "children",
       title: "10. Children and teenagers",
       blocks: [
-        "FITR8 is not for children under 13, and we don’t knowingly collect their data. If you are 13 to 17, use FITR8 only with a parent or guardian’s permission and involvement. For anyone under 18, FITR8 never sets a calorie deficit or surplus and gives a beginner training plan. If you think a child under 13 has an account, email us and we will delete it.",
+        "FITR8 is not for children under 13, and we don’t knowingly collect their data: setup asks for your date of birth and does not continue for anyone under 13. If you are 13 to 17, use FITR8 only with a parent or guardian’s permission and involvement. For anyone under 18, FITR8 never sets a calorie deficit or surplus and gives a beginner training plan. If you think a child under 13 has an account, email us and we will delete it.",
       ],
     },
     {

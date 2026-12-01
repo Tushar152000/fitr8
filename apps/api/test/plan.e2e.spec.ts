@@ -39,6 +39,23 @@ describe("plan", () => {
       .expect(400);
   });
 
+  it("accepts ages 13 to 100 only (Terms §2: FITR8 is not for children under 13)", async () => {
+    const { agent } = await t.signIn();
+    const yearsAgo = (n: number, days = 0) => {
+      const d = new Date();
+      d.setUTCFullYear(d.getUTCFullYear() - n);
+      d.setUTCDate(d.getUTCDate() + days);
+      return d.toISOString().slice(0, 10);
+    };
+    for (const birthDate of [yearsAgo(12), yearsAgo(13, 2), yearsAgo(101), "2020-13-40"]) {
+      const res = await agent.post("/api/onboarding").send(onboardingPayload({ birthDate }));
+      expect(res.status, birthDate).toBe(400);
+    }
+    await onboard(agent, { birthDate: yearsAgo(13, -2) });
+    const me = await agent.get("/api/me").expect(200);
+    expect(me.body.profile).toBeTruthy();
+  });
+
   it("keeps a medical note only while the medical box is ticked", async () => {
     const { agent } = await t.signIn();
     await agent

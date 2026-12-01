@@ -62,9 +62,10 @@ Settings table: docs/RELEASE.md, docs/DEPLOY.md.
 - **Data use.** Google's free tier may use prompts and responses to improve its products
   (https://ai.google.dev/gemini-api/docs/pricing). The bot only sends the visitor's question, the last
   few chat turns and our public FAQ, but visitors can type anything. The Privacy Policy
-  (`apps/web/src/app/(marketing)/privacy`, 29 Nov 2026) already names Google (Gemini) and tells visitors
-  not to put personal information in the chat. A paid Gemini key stops Google using the questions to
-  improve its products; if you switch, update that line.
+  (`packages/contracts/src/legal.ts`, 30 Nov 2026) names OpenAI only, because production runs the bot
+  on OpenAI; before setting `SUPPORT_GEMINI_MODEL`, add Google (Gemini) to Privacy §4 and §6. It
+  tells visitors not to put personal information in the chat. A paid Gemini key stops Google using
+  the questions to improve its products.
 - **Limits.** The free tier has low per-minute and per-day request limits per Google project, not
   guaranteed. When Gemini answers 429 or fails, the bot falls back to the best keyword match instead of an
   error, so visitors still get an answer; the failure is logged as a failed `ai_calls` row. Watch that
