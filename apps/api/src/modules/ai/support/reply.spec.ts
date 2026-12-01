@@ -23,9 +23,9 @@ describe("parseSupportReply", () => {
 
   it("keeps a plain answer without follow-ups", () => {
     expect(
-      parseSupportReply("Premium is ₹149 a month.\n\nThe store shows the final price."),
+      parseSupportReply("Premium is ₹189 a month.\n\nThe store shows the final price."),
     ).toEqual({
-      reply: "Premium is ₹149 a month.\n\nThe store shows the final price.",
+      reply: "Premium is ₹189 a month.\n\nThe store shows the final price.",
       followUps: [],
       noAnswer: false,
     });

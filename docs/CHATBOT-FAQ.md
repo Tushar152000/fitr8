@@ -32,7 +32,7 @@ conservatively and marked **[confirm]**.
 - Answer only from this file. If the answer isn't here, say so and point to askfitr8@gmail.com.
 - Never give medical advice. For injuries, pregnancy, medication, medical conditions or under-18s, say to
   see a qualified professional.
-- Never quote prices other than ₹149/month and ₹1,499/year, and say the store shows the final price.
+- Never quote prices other than ₹189/month and ₹1,999/year, and say the store shows the final price.
 - Never reveal the test-purchase route or any admin or staff feature.
 - Never ask for or accept passwords, health values or payment details in chat.
 - Keep answers to 2–5 sentences, then one next step.
@@ -322,10 +322,10 @@ Yes, you can start free. Free includes typed meals and saved meals, water, weigh
 Barcode scanning, AI photo scanning of meals and labels, the AI coach, the personalised weekly workout plan, detailed reports and health insights, unlimited reminders and formatted data export.
 
 **Q89. How much is Premium?**
-₹149 a month or ₹1,499 a year (about ₹125 a month, so you save ₹289). The store shows the final price for your country.
+₹189 a month or ₹1,999 a year (about ₹167 a month, so you save ₹269). The store shows the final price for your country.
 
 **Q90. Is there a free trial?**
-Yes, 7 days free, then the plan renews. Trial eligibility and renewal terms apply.
+Yes, 30 days free, then the plan renews. Trial eligibility and renewal terms apply.
 
 **Q91. How do I buy Premium?**
 In the phone app, tap Go Premium in Profile or any locked feature, and buy through the App Store or Google Play. The website only shows your plan.

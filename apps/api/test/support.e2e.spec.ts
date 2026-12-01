@@ -18,7 +18,7 @@ describe("website support bot", () => {
     const before = await t.prisma.aiCall.count({ where: { type: "SUPPORT_CHAT" } });
     const res = await ask(t, { message: "How much does Premium cost?" }).expect(200);
     expect(res.body).toEqual({
-      reply: expect.stringContaining("₹149"),
+      reply: expect.stringContaining("₹189"),
       answered: true,
       suggestions: expect.any(Array),
     });
@@ -36,7 +36,7 @@ describe("website support bot", () => {
       message: "and how do I cancel it?",
       history: [
         { role: "user", text: "How much is Premium?" },
-        { role: "assistant", text: "It is ₹149 a month or ₹1,499 a year." },
+        { role: "assistant", text: "It is ₹189 a month or ₹1,999 a year." },
       ],
     }).expect(200);
     expect(res.body.answered).toBe(true);

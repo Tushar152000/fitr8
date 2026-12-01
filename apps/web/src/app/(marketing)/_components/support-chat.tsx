@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, RotateCcw, SendHorizontal, X } from "lucide-react";
+import { RotateCcw, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
@@ -20,7 +20,11 @@ import {
 } from "./support-chat-lib";
 
 const chip =
-  "rounded-full border border-fitr8/30 bg-transparent px-3 py-1.5 text-left text-[13px] font-medium text-fitr8 hover:bg-fitr8-lilac-soft focus-visible:outline-2 focus-visible:outline-fitr8";
+  "rounded-full border border-fitr8/30 bg-transparent px-3 py-1.5 text-left text-[13px] font-medium text-fitr8 transition-[background-color,border-color,transform] duration-200 hover:border-fitr8/60 hover:bg-fitr8-lilac-soft active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-fitr8";
+/** New bubbles and chip rows ease up into place (2026-12-01, user: "make it smoother"). */
+const enter = "motion-safe:animate-[chat-in_360ms_cubic-bezier(0.22,1,0.36,1)_both]";
+/** How long the panel takes to animate out before it unmounts. */
+const CLOSE_MS = 200;
 
 /**
  * "Ask FITR8": the help chat on every marketing page. A visitor asks, POST /api/support/chat
@@ -31,6 +35,7 @@ const chip =
 export function SupportChat() {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   // The launcher arrives as just the orb, then its label slides open (smooth, once per load).
   const [unfolded, setUnfolded] = useState(false);
   useEffect(() => {
@@ -44,6 +49,7 @@ export function SupportChat() {
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
 
   // Restore this tab's chat once, then keep it saved.
   useEffect(() => {
@@ -60,14 +66,40 @@ export function SupportChat() {
     if (open) input.current?.focus();
   }, [open]);
 
+  // Jump to the end when the panel opens; glide there when a message arrives.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages, sending, open]);
+  }, [open]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [messages, sending]);
 
   function close() {
-    setOpen(false);
-    trigger.current?.focus();
+    if (closing) return;
+    setClosing(true);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(
+      () => {
+        setOpen(false);
+        setClosing(false);
+        // The launcher mounts again on the next render; focus it then.
+        requestAnimationFrame(() => trigger.current?.focus());
+      },
+      reduce ? 0 : CLOSE_MS,
+    );
   }
+
+  // A click or tap anywhere outside the open panel closes it (2026-12-01, user request).
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (panel.current && !panel.current.contains(e.target as Node)) closeRef.current();
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
 
   async function ask(raw: string) {
     const question = cleanQuestion(raw);
@@ -159,17 +191,41 @@ export function SupportChat() {
 
       {open && (
         <section
+          ref={panel}
           role="dialog"
           aria-labelledby={`${id}-title`}
           onKeyDown={(e) => e.key === "Escape" && close()}
-          className="fixed right-4 bottom-4 z-40 flex h-[min(560px,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-[380px] flex-col overflow-hidden rounded-[20px] bg-surface shadow-hard ring-1 ring-white/10 sm:right-6 sm:bottom-6"
+          className={cn(
+            "fixed right-4 bottom-4 z-40 flex h-[min(560px,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-[380px] origin-bottom-right flex-col overflow-hidden rounded-[22px] bg-surface shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85),0_12px_28px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:right-6 sm:bottom-6",
+            // Opens: grows out of the launcher's corner. Closes: sinks and fades, then unmounts.
+            "transition-[opacity,transform] motion-reduce:transition-none",
+            closing
+              ? "translate-y-3 scale-[0.96] opacity-0 duration-200 ease-[cubic-bezier(0.4,0,1,1)]"
+              : "translate-y-0 scale-100 opacity-100 duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] starting:translate-y-4 starting:scale-[0.92] starting:opacity-0",
+          )}
         >
-          <header className="flex items-center justify-between gap-3 bg-fitr8 px-4 py-3 text-on-brand">
-            <div>
-              <h2 id={`${id}-title`} className="text-base font-semibold">
-                Ask FITR8
-              </h2>
-              <p className="text-[12px] text-on-brand opacity-70">Quick answers about the app</p>
+          {/* Glass header on the brand's black → olive gradient (2026-12-01, user request): a
+              translucent gradient with backdrop blur, a light rim along the top and a soft sheen. */}
+          <header className="relative flex items-center justify-between gap-3 overflow-hidden border-b border-white/10 bg-[linear-gradient(120deg,rgba(10,11,6,0.92)_0%,rgba(44,54,5,0.85)_55%,rgba(83,102,0,0.8)_100%)] px-4 py-3 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl backdrop-saturate-150">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -top-10 -right-6 size-32 rounded-full bg-[radial-gradient(circle,rgba(212,245,74,0.35),transparent_70%)] blur-xl"
+            />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),transparent_55%)]"
+            />
+            <div className="relative flex items-center gap-3">
+              <span aria-hidden className="relative grid size-9 shrink-0 place-items-center">
+                <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_32%_28%,#f2ffb0_0%,#d4f54a_38%,#7d9a12_100%)] shadow-[0_0_16px_rgba(212,245,74,0.45)]" />
+                <ChatSpark className="relative size-[17px] text-black" />
+              </span>
+              <div>
+                <h2 id={`${id}-title`} className="text-base font-semibold">
+                  Ask FITR8
+                </h2>
+                <p className="text-[12px] text-white/60">Quick answers about the app</p>
+              </div>
             </div>
             <div className="flex items-center gap-1">
               {messages.length > 0 && (
@@ -177,7 +233,7 @@ export function SupportChat() {
                   type="button"
                   onClick={() => setMessages([])}
                   aria-label="Start a new chat"
-                  className="grid size-9 place-items-center rounded-full hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-on-brand"
+                  className="relative grid size-9 place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
                 >
                   <RotateCcw className="size-[18px]" aria-hidden />
                 </button>
@@ -186,7 +242,7 @@ export function SupportChat() {
                 type="button"
                 onClick={close}
                 aria-label="Close chat"
-                className="grid size-9 place-items-center rounded-full hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-on-brand"
+                className="relative grid size-9 place-items-center rounded-full transition-[background-color,transform] duration-200 hover:rotate-90 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
               >
                 <X className="size-5" aria-hidden />
               </button>
@@ -196,11 +252,11 @@ export function SupportChat() {
           <div
             role="log"
             aria-live="polite"
-            className="flex flex-1 flex-col gap-3 overflow-y-auto bg-fitr8-soft px-4 py-4 text-[15px]"
+            className="flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain scroll-smooth bg-fitr8-soft px-4 py-4 text-[15px]"
           >
             <Bubble role="assistant">{WELCOME}</Bubble>
             {messages.length === 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className={cn("flex flex-wrap gap-2 [animation-delay:120ms]", enter)}>
                 {SUGGESTIONS.map((s) => (
                   <button key={s} type="button" onClick={() => ask(s)} className={chip}>
                     {s}
@@ -209,7 +265,7 @@ export function SupportChat() {
               </div>
             )}
             {messages.map((m, i) => (
-              <div key={i} className="flex flex-col gap-2">
+              <div key={i} className={cn("flex flex-col gap-2", enter)}>
                 <Bubble role={m.role}>{m.text}</Bubble>
                 {m.answered === false && (
                   <div className="flex flex-wrap gap-2">
@@ -234,7 +290,7 @@ export function SupportChat() {
                   </div>
                 )}
                 {m === last && !sending && m.suggestions && m.suggestions.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className={cn("flex flex-wrap gap-2 [animation-delay:180ms]", enter)}>
                     {m.suggestions.map((s) => (
                       <button key={s} type="button" onClick={() => ask(s)} className={chip}>
                         {s}
@@ -245,11 +301,21 @@ export function SupportChat() {
               </div>
             ))}
             {sending && (
-              <Bubble role="assistant">
-                <span className="inline-flex items-center gap-2 text-ink-3">
-                  <Loader2 className="size-4 animate-spin" aria-hidden /> Looking that up…
-                </span>
-              </Bubble>
+              <div className={enter}>
+                <Bubble role="assistant">
+                  {/* Typing dots instead of a spinner. */}
+                  <span className="flex h-5 items-center gap-1" aria-label="Looking that up">
+                    {[0, 160, 320].map((d) => (
+                      <span
+                        key={d}
+                        aria-hidden
+                        className="size-1.5 rounded-full bg-ink-3 motion-safe:animate-[chat-dot_1.1s_ease-in-out_infinite]"
+                        style={{ animationDelay: `${d}ms` }}
+                      />
+                    ))}
+                  </span>
+                </Bubble>
+              </div>
             )}
             <div ref={end} />
           </div>
@@ -279,13 +345,13 @@ export function SupportChat() {
                   }
                 }}
                 placeholder="Type your question"
-                className="max-h-28 min-h-11 flex-1 resize-none rounded-input border border-line-strong bg-surface px-3 py-2.5 text-base outline-none placeholder:text-ink-3/60 focus:border-ink"
+                className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-line-strong bg-surface px-3.5 py-2.5 text-base transition-[border-color,box-shadow] duration-200 outline-none placeholder:text-ink-3/60 focus:border-fitr8/70 focus:shadow-[0_0_0_3px_rgba(212,245,74,0.15)]"
               />
               <button
                 type="submit"
                 disabled={sending || cleanQuestion(draft).length < 2}
                 aria-label="Send"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-fitr8 text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fitr8 disabled:opacity-40"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-fitr8 text-on-brand transition-[transform,opacity] duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fitr8 active:scale-95 disabled:scale-100 disabled:opacity-40"
               >
                 <SendHorizontal className="size-5" aria-hidden />
               </button>

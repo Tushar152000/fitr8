@@ -11,12 +11,12 @@ Barcode scanning, AI photo scanning of meals and labels, the AI coach, the full 
 Keywords: photo scan, free photo scans, scans per day, features included, locked
 
 ## How much is Premium?
-₹149 a month or ₹1,499 a year (about ₹125 a month, so you save ₹289). The store shows the final price for your country.
+₹189 a month or ₹1,999 a year (about ₹167 a month, so you save ₹269). The store shows the final price for your country.
 Keywords: price, cost, rupees, subscription, plan, pricing
 
 ## Is there a free trial?
-Yes, 7 days free, then the plan renews. Trial eligibility and renewal terms apply.
-Keywords: trial, free trial, 7 days
+Yes, 30 days free, then the plan renews. Trial eligibility and renewal terms apply.
+Keywords: trial, free trial, 30 days, 7 days, one month
 
 ## How do I buy Premium?
 In the phone app, tap Go Premium in Profile or any locked feature, and buy through the App Store or Google Play. The website only shows your plan.

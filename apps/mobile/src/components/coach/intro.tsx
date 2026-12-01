@@ -55,7 +55,7 @@ export function Intro({ onPick, locked }: { onPick: (text: string) => void; lock
           <View style={{ gap: 4 }}>
             <Text variant="heading3">Your coach is part of Premium</Text>
             <Text variant="bodySm" color={c.ink2}>
-              Try it free for 7 days: answers made for your goal, meals and training, backed by sports science.
+              Try it free for 30 days: answers made for your goal, meals and training, backed by sports science.
             </Text>
           </View>
           <PillButton icon={Crown} label="Unlock the AI Coach" onPress={() => openPremium("coach")} />

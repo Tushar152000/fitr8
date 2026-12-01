@@ -48,15 +48,15 @@ export function usePremium() {
 }
 
 /**
- * Launch prices (docs/PREMIUM.md), shown wherever the store's prices aren't loaded (banner, sheet,
+ * Launch prices (docs/PREMIUM.md; ₹189/month, ₹1,999/year since 2026-12-01), shown wherever the store's prices aren't loaded (banner, sheet,
  * Profile). The Premium screen uses the store's localised prices when it has them.
  */
 export const LIST_PRICE = {
-  month: "₹149",
-  year: "₹1,499",
-  perMonth: "₹125",
-  perDayUnder: "₹5",
-  yearSaving: "₹289",
+  month: "₹189",
+  year: "₹1,999",
+  perMonth: "₹167",
+  perDayUnder: "₹6",
+  yearSaving: "₹269",
 };
 
 /** Where the Premium screen was opened from (analytics `source`). */

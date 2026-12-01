@@ -19,6 +19,10 @@ const SIDE = [
   { w: 66, h: 184 },
 ];
 const GAP = 30;
+/** The open card's quote column: 46% of its inner width (640 − 2 × 24 padding), fixed in px. */
+const QUOTE_W = Math.round((CARD.w - 48) * 0.46);
+/** The open card's photo (inner size minus the quote column and the 24 px gap); fixed in px. */
+const PHOTO = { w: CARD.w - 48 - QUOTE_W - 24, h: CARD.h - 48 };
 /** How far a trackpad has to swipe sideways (summed deltaX) to move one story, and the pause after. */
 const SWIPE = 70;
 const LOCK_MS = 480;
@@ -138,29 +142,49 @@ export function ProofCarousel({ stories }: { stories: Story[] }) {
                   />
                 )}
                 <div className={cn("flex h-full", open ? "gap-6" : "gap-0")}>
+                  {/* The quote column grows as the card opens, but the text inside keeps its final
+                      width (`QUOTE_W`) and is only revealed, so it never re-wraps or "resizes"
+                      mid-slide (user request 2026-12-01); never smaller than the frame, so no grey shows mid-slide. */}
                   <figure
                     className={cn(
-                      "flex flex-col justify-between overflow-hidden transition-all duration-500",
-                      open ? "w-[46%] opacity-100" : "w-0 opacity-0",
+                      "shrink-0 overflow-hidden transition-[width,opacity] duration-500",
+                      open ? "opacity-100" : "w-0 opacity-0",
                     )}
+                    style={open ? { width: QUOTE_W } : undefined}
                   >
-                    <blockquote className="font-serif text-[22px] leading-[1.35] text-black italic">
-                      &ldquo;{s.quote}&rdquo;
-                    </blockquote>
-                    <figcaption className="text-right text-[12px] text-black/55">
-                      &ndash;{s.name}
-                    </figcaption>
+                    <div
+                      className="flex h-full flex-col justify-between"
+                      style={{ width: QUOTE_W }}
+                    >
+                      <blockquote className="font-serif text-[22px] leading-[1.35] text-black italic">
+                        &ldquo;{s.quote}&rdquo;
+                      </blockquote>
+                      <figcaption className="text-right text-[12px] text-black/55">
+                        &ndash;{s.name}
+                      </figcaption>
+                    </div>
                   </figure>
+                  {/* The frame is a window onto a photo of one fixed size (the open card's), centred,
+                      so the picture never zooms or re-crops while frames grow and shrink mid-swipe
+                      (user request 2026-12-01). */}
                   <div className="relative min-w-0 flex-1 overflow-hidden rounded-[14px] bg-neutral-200">
-                    <Image
-                      src={s.photo}
-                      alt={open ? `${s.name}` : ""}
-                      fill
-                      sizes="(min-width: 1024px) 330px, 200px"
-                      className="object-cover"
-                      style={{ objectPosition: s.focus ?? "50% 30%" }}
-                      draggable={false}
-                    />
+                    <div
+                      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+                      style={{
+                        width: `max(${PHOTO.w}px, 100%)`,
+                        height: `max(${PHOTO.h}px, 100%)`,
+                      }}
+                    >
+                      <Image
+                        src={s.photo}
+                        alt={open ? `${s.name}` : ""}
+                        fill
+                        sizes="(min-width: 1024px) 330px, 200px"
+                        className="object-cover"
+                        style={{ objectPosition: s.focus ?? "50% 30%" }}
+                        draggable={false}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
