@@ -40,7 +40,7 @@ Paths relative to `apps/api/`. Facts from the code, not docs. Known bugs live in
 
 - Sent once per account, on creation: `UsersService.create` (used by Google/Apple `IdentityService.resolveOnce` and dev login) calls `queueWelcomeEmail` → enqueue `welcome-email` `{userId}`, never awaited, errors only logged (no Redis → runs inline in the background; with Redis the worker consumes it, 3 attempts). Re-login and onboarding send nothing.
 - `WelcomeEmailJob` (users module): `UsersService.claimWelcomeEmail` (atomic `updateMany` where `welcomeEmailSentAt` null and email set) → `welcomeEmail()` (subject/text/html; first word of the provider name, dev-login names equal to the email local part → "there"; intro "Your account is ready", tell us your goal, button "Build my plan" → `PUBLIC_URL/home`) → MAILER with `fromName` "FITR8". Mailer off → whole email logged, claim kept. Send error → `releaseWelcomeEmail` + rethrow.
-- Copy constants: `APPS_IN_STORES` false ("app coming soon" paragraph), `INSTAGRAM_HANDLE` fitr8_official. No goal or health numbers (unknown at sign-in, and never in email).
+- Copy constants: `INSTAGRAM_HANDLE` fitr8_official. "Get the FITR8 app" callout links to the site (no "coming soon", `APPS_IN_STORES` removed 2026-12-01); colours = app palette (ink #0c0c0c, olive #718b00 / text #536600, lime #c2e04a, black→olive button, lime→olive top bar). No goal or health numbers (unknown at sign-in, and never in email).
 - Migrations: `20261119090000_user_welcome_email` (column; backfills onboarded users), `20261122090000_welcome_email_existing_users` (marks every existing account). Tests: `welcome-email.spec.ts`, `test/welcome-email.e2e.spec.ts` (fake Google callback + dev login).
 
 ## Auth (`modules/auth`)
