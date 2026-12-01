@@ -4,7 +4,7 @@ The help chat on every public page of fitr8.com. A visitor asks a question; the 
 FAQ and nothing else. No sign-in, nothing stored about the visitor. Built 2026-11-28. Not the same
 thing as the signed-in AI **coach** (`modules/coach`, Premium, docs/ARCHITECTURE.md §3.4).
 
-- **Answers:** `packages/db/prisma/data/support/*.md` (102 questions, 10 files). Human-readable copy of the
+- **Answers:** `packages/db/prisma/data/support/*.md` (110 questions, 10 files; facts re-checked against the code 2026-12-02). Human-readable copy of the
   first version: `docs/CHATBOT-FAQ.md`. The `.md` files in `data/support/` are the source of truth.
 - **API:** `POST /api/support/chat` in `apps/api/src/modules/support` (public, rate-limited).
 - **Model access:** `apps/api/src/modules/ai/support/` (the `SUPPORT_ANSWERER` port, `chat.answerer.ts`: Gemini when `GEMINI_API_KEY` + `SUPPORT_GEMINI_MODEL` are set, else OpenAI on the main `OPENAI_API_KEY` when `AI_PROVIDER=openai` (model `AI_MODELS.openai.support` in `modules/ai/models.ts`), else the keyword mock).
@@ -74,31 +74,45 @@ Settings table: docs/RELEASE.md, docs/DEPLOY.md.
 
 ## 2. How a question is answered
 
-RAG over the FAQ (2026-12-01): the model only ever sees the few FAQ entries retrieved for the question.
+RAG over the FAQ (2026-12-01; retrieval rebuilt 2026-12-02): the model only ever sees the few FAQ entries
+retrieved for the question, and may combine several of them.
 
 ```
 visitor question (≤ 500 chars) + last 6 turns
-  → greeting / thanks / off-topic?  → fixed reply, no model call
-  → retrieve (support-retriever.ts), hybrid, top 5:
-       keyword search over the FAQ (typo-tolerant full text)
-     + meaning search: cosine over FAQ embeddings (in memory, rebuilt when the FAQ changes;
-       OpenAI text-embedding-3-small or Gemini gemini-embedding-001, AI_MODELS in models.ts),
-       similarity ≥ 0.35
-     merged by reciprocal rank fusion
+  → greeting / thanks / clearly off-topic?  → fixed reply, no model call
+       (off-topic = the coach's code/homework/money check, unless the message is about the app:
+        "give me a program" or "is there a promo code" go to the FAQ; isOffTopicForSupport)
+  → retrieve (support-retriever.ts), hybrid, top 6:
+       keyword search (support-search.ts, in memory, BM25):
+         question and Keywords line count 3× the answer; light stemming; rare words outweigh common ones
+         synonyms + Hinglish (EXPANSIONS: pro → premium, ios → iphone, laptop → website, kitne/paise → price…)
+         typo fix against the FAQ's own words (typos.ts); a hit must cover ≥ 34% of what was asked
+       + meaning search: cosine over FAQ embeddings (question + keywords + answer; in memory, rebuilt
+         when the FAQ changes; OpenAI text-embedding-3-small or Gemini gemini-embedding-001,
+         AI_MODELS in models.ts), similarity ≥ 0.25
+       the visitor's previous question always takes part: as low-weight keywords and as a second
+       embedded query (message + previous); a follow-up ("and on Android?", "is that free?", ≤ 4 words)
+       leans on it strongly (0.8), a new question only lightly (0.3)
+       merged by weighted reciprocal rank fusion
   → nothing retrieved → "not sure" (WhatsApp / email) + question saved for the team, no model call
-  → AI model answers from the retrieved entries only
-        ├─ answer + up to 3 follow-up questions (only real FAQ questions are kept)
+  → AI model answers from the retrieved entries only (prompt.ts)
+        ├─ answer (combining entries, partial answers allowed) + up to 3 follow-up questions
+        │    (only real FAQ questions are kept)
         └─ NO_ANSWER → "I'm not sure" + a "Chat on WhatsApp" button
 ```
 
-- **With a model key** retrieval catches rewording, typos and Hindi/Hinglish through the meaning search, and the
-  prompt is small (5 entries, not the whole FAQ). The model replies in the visitor's language and says `NO_ANSWER`
-  when the retrieved entries don't answer the question, instead of guessing.
-- **Without a key (mock)** retrieval is keyword-only and the bot answers with the best match. **If the model or the
-  embeddings fail** the best retrieved match is used (embedding failure falls back to keywords).
-- The prompt lives in `apps/api/src/modules/ai/support/prompt.ts` (plain text sent with the FAQ on every question).
+- **With a model key** retrieval catches rewording, typos and Hindi/Hinglish through both halves, and the prompt is
+  small (6 entries, not the whole FAQ). The model uses the chat history for follow-ups, combines entries ("free vs
+  Premium", "is the coach free?"), answers the part it knows when only part is covered, replies in the visitor's
+  language, and says `NO_ANSWER` only when no entry is about the question. It never invents facts.
+- **Without a key (mock, local dev)** retrieval is keyword-only and the bot answers with the best entry word for word:
+  good for UI work and for checking retrieval, but it can't combine entries or reword. Judge answer quality with a key.
+  **If the model or the embeddings fail** the best retrieved match is used (embedding failure falls back to keywords).
+- The prompt lives in `apps/api/src/modules/ai/support/prompt.ts` (plain text sent with the retrieved entries on every question).
 - The only thing stored is an `ai_calls` row (type `SUPPORT_CHAT`: model, tokens, time). Never the
   visitor's words.
+- **Retrieval check:** `support-search.spec.ts` runs about 25 realistic visitor questions (prices, Hinglish, typos,
+  follow-ups) against the real `data/support/*.md` files. If an FAQ edit breaks one, fix the entry's `Keywords:` line.
 
 ### What the widget does
 
@@ -127,7 +141,8 @@ editors): the list is most asked first. Add an answer to the FAQ (§3), then mar
 ## 3. Change or add answers
 
 1. Edit the matching file in `packages/db/prisma/data/support/`. Format (one `##` heading per question,
-   answer under it, optional last `Keywords:` line for words people type that the question doesn't contain):
+   answer under it, optional last `Keywords:` line for words and phrases people type that the question doesn't
+   contain; a whole phrase typed by the visitor, like "free vs premium", gives that entry a boost):
 
    ```markdown
    ## Can I use FITR8 on a tablet?
@@ -160,19 +175,21 @@ bot follows the billing rules).
 
 ```bash
 pnpm --filter @fitr8/api test        # unit + e2e (needs Docker for the e2e database)
+pnpm db:seed                         # after editing data/support/*.md (dev database)
 ```
 
 By hand, in the chat, with a Gemini key set:
 
-| Ask                                  | Expect                                                |
-| ------------------------------------ | ----------------------------------------------------- |
-| "is it on adnroid"                   | The iPhone and Android answer (typo understood)       |
-| "can i get a routine"                | The weekly workout plan (Premium) answer              |
-| "kya ye free hai"                    | A free-plan answer in Hindi or Hinglish               |
-| "and how do I cancel?" after pricing | The cancellation answer (follow-up understood)        |
-| "what's the weather?" / "jj"         | "I'm not sure" with a **Talk to the team** button     |
-| tap **Talk to the team**             | `/contact` opens with the question in the message box |
-| refresh the page                     | The chat is still there                               |
+| Ask                                  | Expect                                            |
+| ------------------------------------ | ------------------------------------------------- |
+| "is it on adnroid"                   | The iPhone and Android answer (typo understood)   |
+| "can i get a routine"                | The weekly workout plan (Premium) answer          |
+| "kya ye free hai"                    | A free-plan answer in Hindi or Hinglish           |
+| "and how do I cancel?" after pricing | The cancellation answer (follow-up understood)    |
+| "is that free?" after the coach      | The coach is Premium, with the price and trial    |
+| "free vs premium"                    | Both lists, combined in one answer                |
+| "what's the weather?" / "jj"         | "I'm not sure" with a **Chat on WhatsApp** button |
+| refresh the page                     | The chat is still there                           |
 
 ## 6. Not built yet
 

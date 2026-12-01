@@ -1,14 +1,30 @@
-import { describe, expect, it } from "vitest";
-import { normaliseQuestion, supportSearchText } from "./support-faq.service.js";
+import { describe, expect, it, vi } from "vitest";
+import type { PrismaService } from "../../infra/prisma/prisma.service.js";
+import { SupportFaqService, normaliseQuestion } from "./support-faq.service.js";
 
-describe("supportSearchText", () => {
-  it("drops filler words that match every FAQ", () => {
-    expect(supportSearchText("Can I get a routine in FITR8?")).toBe("routine");
-    expect(supportSearchText("how many free photo scans")).toBe("how free photo scans");
-  });
+const ROWS = [
+  {
+    slug: "free",
+    question: "Is FITR8 free?",
+    keywords: "cost, price",
+    answer: "Yes, you can start free.",
+  },
+  {
+    slug: "cancel",
+    question: "How do I cancel?",
+    keywords: "refund",
+    answer: "In the store settings.",
+  },
+];
 
-  it("returns an empty string when nothing meaningful is left", () => {
-    expect(supportSearchText("can you ?")).toBe("");
+describe("SupportFaqService", () => {
+  it("loads the FAQ once into memory and searches it there", async () => {
+    const findMany = vi.fn(async () => ROWS);
+    const faqs = new SupportFaqService({ supportFaq: { findMany } } as unknown as PrismaService);
+    expect((await faqs.search("can I get a refund?")).map((f) => f.slug)).toEqual(["cancel"]);
+    expect((await faqs.search("Is FITR8 free?"))[0]!.slug).toBe("free");
+    expect(await faqs.all()).toHaveLength(2);
+    expect(findMany).toHaveBeenCalledTimes(1);
   });
 });
 

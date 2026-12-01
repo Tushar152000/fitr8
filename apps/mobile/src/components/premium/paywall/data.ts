@@ -90,7 +90,7 @@ export const TIERS: Tier[] = [
   { label: "Type meals", free: true, premium: true },
   { label: "Calorie and protein targets", free: true, premium: true },
   { label: "Water and weight tracking", free: true, premium: true },
-  { label: "AI photo scanning", free: false, premium: "10 a day" },
+  { label: "AI photo scanning", free: false, premium: "10/day" },
   { label: "Barcode scanning", free: false, premium: true },
   { label: "Nutrition label reading", free: false, premium: true },
   { label: "AI Coach", free: false, premium: true },

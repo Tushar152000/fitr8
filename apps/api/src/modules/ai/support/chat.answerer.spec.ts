@@ -32,7 +32,7 @@ describe("ChatSupportAnswerer", () => {
     )[0];
     expect(req.model).toBe("m-1");
     expect(req.messages.map((m) => m.role)).toEqual(["system", "user", "user"]);
-    expect(req.messages[0]!.content).toContain("Q: Is FITR8 free?");
+    expect(req.messages[0]!.content).toContain("[1] Q: Is FITR8 free?");
     expect(req.messages[0]!.content).toContain("NO_ANSWER");
     expect(req.messages[2]!.content).toBe("<visitor>\nis it free\n</visitor>");
   });

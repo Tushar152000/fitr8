@@ -3,7 +3,8 @@ import { GlassNav } from "./glass-nav";
 
 /**
  * Shared frame for /privacy, /terms and /community-guidelines: glass nav and footer, one readable
- * column (dark theme). `action` sits beside the date (the Share button).
+ * column (dark theme). `action` sits beside the date (empty today: the Share
+ * button was removed 2026-12-02 at the user's request).
  */
 export function LegalPage({
   title,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/wordmark";
 import { whatsappSupportUrl } from "@fitr8/contracts";
+import { Mail } from "lucide-react";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { CONTACT_EMAIL } from "./contact";
 import { FooterReveal } from "./footer-reveal";
@@ -35,7 +36,7 @@ export function SiteFooter() {
         }
       >
         <div className="mx-auto max-w-[1100px] px-5 pt-16 pb-8 sm:px-8 sm:pt-20">
-          <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)]">
+          <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_max-content]">
             <div>
               <Link href="/" aria-label="FITR8 home" className="inline-block text-white">
                 <Wordmark className="h-[18px] w-auto" />
@@ -76,18 +77,34 @@ export function SiteFooter() {
               <h2 className="mb-4 text-[12px] font-semibold tracking-[0.08em] text-white uppercase">
                 Contact us
               </h2>
-              <a href={`mailto:${CONTACT_EMAIL}`} className="transition-colors hover:text-white">
-                E-mail: {CONTACT_EMAIL}
-              </a>
-              <a
-                href={whatsappSupportUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Chat with us on WhatsApp"
-                className="mt-3 inline-grid size-9 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
-              >
-                <WhatsAppIcon className="size-5" />
-              </a>
+              {/* Two matching rows, icon tile + label, centred on one line each (2026-12-02, user:
+                  "align the WhatsApp icon perfectly"). The number is never shown, only the icon. */}
+              <ul className="flex flex-col gap-3">
+                <li>
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}`}
+                    className="group inline-flex items-center gap-3 transition-colors hover:text-white"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 transition-colors group-hover:bg-white/20">
+                      <Mail className="size-[18px] text-white" aria-hidden />
+                    </span>
+                    <span className="whitespace-nowrap">{CONTACT_EMAIL}</span>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={whatsappSupportUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex items-center gap-3 transition-colors hover:text-white"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 transition-colors group-hover:bg-white/20">
+                      <WhatsAppIcon className="size-5" />
+                    </span>
+                    <span className="whitespace-nowrap">Chat on WhatsApp</span>
+                  </a>
+                </li>
+              </ul>
             </div>
           </div>
           <div className="mt-14 flex flex-wrap justify-between gap-3 border-t border-white/15 pt-6 text-[12px] text-white/55">

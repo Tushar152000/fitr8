@@ -540,6 +540,7 @@
  * video buttons, including iOS Safari's big play button when autoplay is refused.
  */
 .gif-video::-webkit-media-controls,
+.gif-video::-webkit-media-controls-enclosure,
 .gif-video::-webkit-media-controls-panel,
 .gif-video::-webkit-media-controls-overlay-play-button,
 .gif-video::-webkit-media-controls-start-playback-button {
@@ -568,5 +569,22 @@
   30% {
     transform: translateY(-4px);
     opacity: 1;
+  }
+}
+
+/* 404 / error pages (2026-12-02): content rises in; the "0" rings spin. */
+@keyframes status-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

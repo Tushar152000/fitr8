@@ -47,7 +47,7 @@ export function PlanPicker({
             badge={saving ? `Save ${saving}` : undefined}
             detail={`Under ${perDayUnder} a day · best value`}
             price={yearPrice}
-            priceDetail={`a year · ${perMonth}/mo`}
+            priceDetail={`/year · ${perMonth}/month`}
           />
           <PlanCard
             selected={picked === "month"}
@@ -56,7 +56,7 @@ export function PlanPicker({
             title="Monthly"
             detail="Billed every month, cancel anytime"
             price={monthPrice}
-            priceDetail="a month"
+            priceDetail="/month"
           />
         </View>
       )}

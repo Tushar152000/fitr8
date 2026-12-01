@@ -22,7 +22,8 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
  * `height`), filling from empty on first render; `bump` (a counter) swells it when water is added;
  * `slosh` (a counter: a tap or a shake) rocks it; `deviceTilt` (degrees, raw from the
  * accelerometer) keeps it level with the ground, and quick moves make it slosh. Runs only while
- * the screen is focused. Reduce Motion: still, flat water at the level.
+ * the screen is focused. Reduce Motion: still, flat water at the level. No white line on the
+ * surface any more (2026-12-02, user: "remove the white wave"): the two water layers alone.
  */
 export function WaterWave({
   width,
@@ -126,10 +127,6 @@ export function WaterWave({
     tick.get();
     return { d: surfacePath(state.get(), w.get(), ht.get(), h.get(), 1, true) };
   });
-  const tideProps = useAnimatedProps(() => {
-    tick.get();
-    return { d: surfacePath(state.get(), w.get(), ht.get(), h.get(), 0, false) };
-  });
 
   if (width <= 0) return null;
   return (
@@ -137,13 +134,6 @@ export function WaterWave({
       <Svg width={width} height={height}>
         <AnimatedPath animatedProps={backProps} fill={back} />
         <AnimatedPath animatedProps={frontProps} fill={front} />
-        <AnimatedPath
-          animatedProps={tideProps}
-          fill="none"
-          stroke="rgba(255,255,255,0.75)"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-        />
       </Svg>
     </View>
   );

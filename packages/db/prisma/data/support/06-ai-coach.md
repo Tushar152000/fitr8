@@ -3,7 +3,12 @@ section: AI coach
 ---
 
 ## What is the AI coach?
-A chat inside FITR8 that answers questions about food, training, running, recovery and using the app, using your profile and today's numbers. It's a Premium feature.
+A chat inside the FITR8 phone app that answers questions about food, training, running, recovery and using the app, using your profile and today's numbers. It's a Premium feature.
+Keywords: trainer, chatbot, assistant, personal coach, nutritionist
+
+## Is the AI coach free?
+No, the AI coach is part of FITR8 Premium (up to 40 messages a day). You can try it with the 30-day free trial; Premium is ₹189 a month or ₹1,999 a year.
+Keywords: coach free, coach price, coach premium
 
 ## What can I ask the coach?
 Meal ideas, protein or calorie questions, workout and recovery advice, hydration, supplements, sleep, habits and how to use FITR8.
@@ -18,7 +23,7 @@ Yes. It can see your profile, goals, today's meals, history and, if connected, y
 It can prepare a meal for you to check and confirm in the app. It will not say a meal is logged until you confirm. It can also log water and weigh-ins when you give the amount.
 
 ## Can the coach change my calorie targets?
-No. Targets come from the app's rules. The coach can explain them. To change them, edit your goal in Profile.
+No. Targets come from the app's rules. The coach can explain them. To change them, edit your goal in Profile, then Goal.
 
 ## What does the coach remember?
 Lasting facts you tell it, like an injury, an allergy, foods you avoid or your schedule. You can see and manage these in Coach memory.

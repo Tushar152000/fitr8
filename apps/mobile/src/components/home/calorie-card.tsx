@@ -9,7 +9,10 @@ import { makeStyles, radius, useColors } from "@/lib/theme";
 const TRACK = 8;
 const ARC = 10;
 const SIZE = 130;
-const R = 61;
+// The arc's outer edge must stay inside the Svg: R + ARC / 2 ≤ SIZE / 2. At 61 it reached 66 px of a
+// 65 px half-box, so the stroke was cut flat at 12, 3, 6 and 9 o'clock and the ring looked squarish
+// (2026-12-02, user: "not perfectly round, taking a slightly square shape").
+const R = (SIZE - ARC) / 2;
 
 type Macros = { proteinG: number; carbsG: number; fatG: number };
 

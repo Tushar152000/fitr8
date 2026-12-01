@@ -26,8 +26,22 @@ export const SUPPORT_REPLIES = {
   unavailable: `I can't answer right now. Please try again in a moment, or email us at ${EMAIL}.`,
 } as const;
 
-const GREETING = /^(hi+|hello+|hey+|hola|namaste|yo|good (morning|afternoon|evening))\b[\s!.?]*$/i;
-const THANKS = /^(thanks?( you)?|thank u|thx|ok(ay)?|cool|great|got it|bye)\b[\s!.?]*$/i;
+const GREETING =
+  /^(hi+|hello+|hey+|hola|namaste|namaskar|yo|good (morning|afternoon|evening)|who are you|what can you do|help)\b[\s,!.?]*((there|fitr8|team|ji|bro|sir|ma'?am|everyone|all)\b)?[\s!.?]*$/i;
+const THANKS =
+  /^(thanks?( you)?( so much)?|thank u|thx|ty|ok(ay)?|cool|great|nice|got it|bye|shukriya|dhanyavaad)\b[\s,!.?]*((a lot|again|fitr8|bro|ji)\b)?[\s!.?]*$/i;
+
+/**
+ * Visitor words about FITR8 itself (plans, devices, accounts) that the coach's off-topic check knows
+ * as programming or money words: "give me a program", "is there a promo code", "can I invest less".
+ * Any of these sends the question to the FAQ instead of the off-topic reply.
+ */
+const SUPPORT_TOPIC =
+  /\b(app|premium|pro|price|cost|pay\w*|subscri\w*|trial|free|refund|cancel|discount|promo|coupon|referral|offer|student|account|sign|login|data|privacy|delete|download|install|iphone|ios|android|phone|website|web|program(me)?s?|routine|reminders?|notifications?|health|watch|support|contact)\b/i;
+
+/** Clearly not a FITR8 question: the coach's off-topic signals, minus anything about the app. */
+export const isOffTopicForSupport = (message: string) =>
+  isOffTopic(message) && !SUPPORT_TOPIC.test(message);
 
 const reply = (text: string, answered: boolean, suggestions: string[] = []): SupportChatReply => ({
   reply: text,
@@ -66,7 +80,7 @@ export class SupportService {
 
     if (GREETING.test(raw)) return reply(SUPPORT_REPLIES.greeting, true);
     if (THANKS.test(raw)) return reply(SUPPORT_REPLIES.thanks, true);
-    if (isOffTopic(raw)) return reply(SUPPORT_REPLIES.offTopic, true);
+    if (isOffTopicForSupport(raw)) return reply(SUPPORT_REPLIES.offTopic, true);
 
     // From here on only the cleaned text is used (searched, sent to the model, collected): emails,
     // web addresses and phone numbers a visitor typed never leave this method.
@@ -77,8 +91,8 @@ export class SupportService {
       .map((t) => ({ ...t, text: redact(t.text) }))
       .filter((t) => t.text);
 
-    // Retrieve the FAQ entries for this question (the previous question joins only when the message
-    // alone finds nothing: "and on Android?"). Nothing relevant → not sure, no model call.
+    // Retrieve the FAQ entries for this question; the previous question joins at a lower weight
+    // ("and on Android?", "is that free?"). Nothing relevant → not sure, no model call.
     const last = [...history].reverse().find((t) => t.role === "user")?.text;
     const matches = await this.retriever.retrieve(message, last);
     if (!matches.length) {

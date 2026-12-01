@@ -70,7 +70,8 @@ export function Faq() {
       </Drift>
       <div className="relative mx-auto max-w-[1100px] px-5 sm:px-8">
         <div className="flex items-center gap-6">
-          <h2 className="shrink-0 text-[30px] leading-tight font-light tracking-[-0.02em] sm:text-[44px]">
+          {/* Wraps to two lines on phones instead of running off the edge (2026-12-02, user). */}
+          <h2 className="min-w-0 text-[28px] leading-tight font-light tracking-[-0.02em] text-balance sm:text-[36px] lg:shrink-0 lg:text-[44px]">
             Frequently Asked Questions
           </h2>
           <Drift mode="draw" className="hidden flex-1 sm:block">
