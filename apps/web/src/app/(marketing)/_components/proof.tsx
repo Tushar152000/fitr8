@@ -85,7 +85,7 @@ export function Proof() {
           Their progress proves it.
         </h2>
         {sample && (
-          <p className="mx-auto mt-3 w-fit rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1 text-[12px] text-amber-200">
+          <p className="mx-auto mt-3 w-fit max-w-[min(100%,34rem)] rounded-2xl border border-amber-300/40 bg-amber-300/10 px-3 py-1.5 text-center text-[11px] leading-snug text-balance text-amber-200 sm:rounded-full sm:text-[12px]">
             Layout sample (local only): add real, approved stories in proof.tsx
           </p>
         )}

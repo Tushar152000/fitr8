@@ -50,10 +50,16 @@ export function Mission() {
       aria-labelledby="mission-heading"
       className="relative bg-black py-28 text-white sm:py-40 lg:py-28"
     >
-      {/* One olive glow across the boundary with the hero, so the floor's light flows into this section. */}
+      {/* One soft olive glow across the boundary with the hero (toned down 2026-12-01: at full strength its centre drew a bright band right on the seam). */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-[260px] left-1/2 h-[460px] w-[90%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(140,170,20,0.5),rgba(113,139,0,0.16)_45%,transparent_72%)] blur-2xl"
+        className="pointer-events-none absolute -top-[180px] left-1/2 h-[420px] w-[80%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(130,160,20,0.2),rgba(113,139,0,0.07)_50%,transparent_75%)] blur-3xl"
+      />
+      {/* Full-width continuation of the hero floor's olive band: starts on the same colour the hero
+          ends with at the seam (rgba(113,139,0,0.05)) and fades out, so the sides connect. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[320px] bg-[linear-gradient(to_bottom,rgba(113,139,0,0.05),transparent)]"
       />
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <FanLines />

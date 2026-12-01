@@ -8,7 +8,7 @@ import { SupportRetriever } from "./support-retriever.js";
 import { SUPPORT_REPLIES, SupportService } from "./support.service.js";
 
 const FREE = { slug: "free", question: "Is FITR8 free?", answer: "Yes, you can start free." };
-const PRICE = { slug: "price", question: "How much is Premium?", answer: "₹149 a month." };
+const PRICE = { slug: "price", question: "How much is Premium?", answer: "₹189 a month." };
 const CANCEL = { slug: "cancel", question: "How do I cancel?", answer: "In the store settings." };
 const KNOWLEDGE = [FREE, PRICE, CANCEL];
 

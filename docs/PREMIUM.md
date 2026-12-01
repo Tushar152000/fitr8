@@ -15,7 +15,7 @@ Essential fitness tracking for everyone.
 - **Reminders:** water and meal reminders, plus up to 3 of your own
 - **Health apps:** connect Apple Health or Health Connect (steps, heart rate, BMI, SpO2, sleep, recovery)
 
-### FITR8 Premium · ₹149/month or ₹1,499/year
+### FITR8 Premium · ₹189/month or ₹1,999/year
 
 More intelligence. Better guidance. Smarter fitness. Everything in Free, plus:
 
@@ -27,7 +27,8 @@ More intelligence. Better guidance. Smarter fitness. Everything in Free, plus:
 - **Unlimited reminders**
 - **Data export:** full reports to download
 
-Yearly is about ₹125/month (save ₹289). **7-day free trial**, then ₹149/month or ₹1,499/year.
+Yearly is about ₹167/month (save ₹269). **30-day free trial** (was 7 days until 2026-12-01), then ₹189/month or ₹1,999/year.
+(Prices raised 2026-12-01 from ₹149/month and ₹1,499/year; the website shows ~~₹199~~ and ~~₹2,400~~ as reference prices.)
 Cancel anytime; trial eligibility and renewal terms apply.
 
 ## Rules (what the code enforces)
@@ -128,10 +129,10 @@ API: /api/me.plan, /api/billing, /api/usage, coach + label checks read BillingSe
 ## Setup (once, by you)
 
 1. **Stores** (after the app exists in each store):
-   - App Store Connect → Subscriptions → group "FITR8 Premium" → `fitr8_pro_monthly` (₹149) and
-     `fitr8_pro_yearly` (₹1,499), each with a 7-day free-trial introductory offer. Paid Apps
+   - App Store Connect → Subscriptions → group "FITR8 Premium" → `fitr8_pro_monthly` (₹189) and
+     `fitr8_pro_yearly` (₹1,999), each with a 30-day free-trial introductory offer. Paid Apps
      agreement, tax and banking must be complete.
-   - Play Console → Monetize → Subscriptions → same two ids, base plans monthly / yearly, a 7-day
+   - Play Console → Monetize → Subscriptions → same two ids, base plans monthly / yearly, a 30-day
      free-trial offer.
 2. **RevenueCat** (app.revenuecat.com): project FITR8 → add the iOS app (`com.fitr8.app`, App Store
    Connect API key / in-app purchase key) and the Android app (Play service-account JSON) →

@@ -19,8 +19,12 @@ const SCROLL_SPAN = 700;
  * - A realistic phone: titanium-edged frame, side buttons, a thin bezel, dynamic island, glass glare.
  * - Inside it, the real app plays: each screen scrolls a little, a tap ripple lands, then it slides
  *   to the next (Home → Meals → Workout → Coach).
- * - Motion, from inside out: a slow cinematic camera move (`hero-camera` keyframes), a turn driven
- *   by page scroll (rotates, sinks and steps back as you scroll down), and a pointer parallax tilt.
+ * - Motion (reworked 2026-12-01, user: "cinematic, like an action movie; not so much of the top and
+ *   bottom"): a one-time fly-in with a spin (`hero-enter`) and a flare of the glow behind it, then
+ *   a slow camera circling the phone (`hero-orbit`, rotateY only) with light gliding over the glass
+ *   (`hero-glint`); scrolling turns it side-on and sinks it, with a little lag so scrolling back
+ *   glides it home, where a light sweeps in from the left; a gentle pointer tilt. No rotateZ and
+ *   rotateX stays within a few degrees, so the phone is never seen from above or below.
  * Reduced motion: a still phone on the first screen.
  *
  * 2026-12-01 (user: "like a plain GIF, no video buttons"): the recording behaves like a GIF. No
@@ -35,6 +39,7 @@ export function PhoneShowcase() {
   const tilt = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const sweep = useRef<HTMLSpanElement>(null);
   const [playing, setPlaying] = useState(false);
 
   // Autoplay can be refused (Low Power Mode); then the poster just stays.
@@ -43,22 +48,47 @@ export function PhoneShowcase() {
     video.current?.play().catch(() => {});
   }, [reduced]);
 
-  // Scroll: the phone turns away, tips and sinks as the page scrolls down (rAF-throttled).
+  // Scroll: the camera pulls back as the page scrolls down: the phone turns side-on, sinks and
+  // steps back (rAF-throttled). Only rotateY (2026-12-01): tipping on X or rolling on Z showed
+  // the top and bottom of the phone and looked crooked.
+  // The phone follows with a little lag (eased toward the scroll position each frame), so scrolling
+  // back up glides it home to its main pose instead of snapping; when it gets home after being
+  // turned away, a band of light sweeps across the glass from the left (user request 2026-12-01).
   useEffect(() => {
     if (reduced) return;
     let raf = 0;
-    const apply = () => {
-      raf = 0;
-      const p = Math.min(1, Math.max(0, window.scrollY / SCROLL_SPAN));
+    let current = Math.min(1, Math.max(0, window.scrollY / SCROLL_SPAN));
+    let wentAway = current > 0.3;
+    const render = () => {
       const el = scroller.current;
       if (!el) return;
-      el.style.transform = `translateY(${p * 140}px) rotateY(${p * 38}deg) rotateZ(${p * -10}deg) rotateX(${p * 12}deg) scale(${1 - p * 0.12})`;
-      el.style.opacity = String(1 - p * 0.35);
+      const e = current * current * (3 - 2 * current); // smoothstep, like a camera move
+      el.style.transform = `translateY(${e * 110}px) rotateY(${e * 32}deg) scale(${1 - e * 0.1})`;
+    };
+    const tick = () => {
+      raf = 0;
+      const target = Math.min(1, Math.max(0, window.scrollY / SCROLL_SPAN));
+      current += (target - current) * 0.09;
+      if (Math.abs(target - current) < 0.001) current = target;
+      render();
+      if (current > 0.3) wentAway = true;
+      if (wentAway && current < 0.02) {
+        wentAway = false;
+        sweep.current?.animate(
+          [
+            { transform: "translateX(-130%) skewX(-18deg)", opacity: 0 },
+            { opacity: 1, offset: 0.25 },
+            { transform: "translateX(230%) skewX(-18deg)", opacity: 0 },
+          ],
+          { duration: 1300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+      }
+      if (current !== target) raf = requestAnimationFrame(tick);
     };
     const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(apply);
+      if (!raf) raf = requestAnimationFrame(tick);
     };
-    apply();
+    render();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
@@ -74,8 +104,8 @@ export function PhoneShowcase() {
       const r = el.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width - 0.5;
       const y = (e.clientY - r.top) / r.height - 0.5;
-      tilt.current?.style.setProperty("--tilt-y", `${x * 14}deg`);
-      tilt.current?.style.setProperty("--tilt-x", `${-y * 10}deg`);
+      tilt.current?.style.setProperty("--tilt-y", `${x * 8}deg`);
+      tilt.current?.style.setProperty("--tilt-x", `${-y * 3}deg`);
     };
     const leave = () => {
       tilt.current?.style.setProperty("--tilt-y", "0deg");
@@ -91,62 +121,77 @@ export function PhoneShowcase() {
 
   return (
     <div ref={stage} className="relative mx-auto flex w-full justify-center [perspective:1400px]">
-      {/* Soft olive light behind the phone. */}
+      {/* Soft olive light behind the phone; flares up as the phone lands. */}
       <div
         aria-hidden
-        className="absolute top-1/2 left-1/2 size-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(194,224,74,0.26),rgba(113,139,0,0.12)_45%,transparent_70%)] blur-2xl"
+        className="absolute top-1/2 left-1/2 size-[440px] rounded-full bg-[radial-gradient(circle,rgba(194,224,74,0.26),rgba(113,139,0,0.12)_45%,transparent_70%)] blur-2xl motion-safe:animate-[hero-flare_1.8s_cubic-bezier(0.16,1,0.3,1)_both]"
+        style={{ transform: "translate(-50%, -50%)" }}
       />
-      <div ref={scroller} className="will-change-transform [transform-style:preserve-3d]">
-        <div
-          ref={tilt}
-          className="transition-transform duration-500 ease-out [transform-style:preserve-3d]"
-          style={{ transform: "rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))" }}
-        >
+      <div ref={scroller} className="will-change-transform transform-3d">
+        {/* Entrance: flies in once and settles at the rest pose (rotateY -12deg). */}
+        <div className="transform-[rotateY(-12deg)] transform-3d motion-safe:animate-[hero-enter_1.8s_cubic-bezier(0.16,1,0.3,1)_both]">
           <div
-            className={cn(
-              "relative [transform-style:preserve-3d]",
-              !reduced && "animate-[hero-camera_16s_ease-in-out_infinite]",
-            )}
+            ref={tilt}
+            className="transition-transform duration-500 ease-out transform-3d"
+            style={{ transform: "rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))" }}
           >
-            <Phone>
-              <Image
-                src={POSTER}
-                alt="FITR8 app demo: Home, Meals, Workout and the AI coach"
-                fill
-                priority
-                sizes="290px"
-                className="object-cover object-top"
-              />
-              {!reduced && (
-                <video
-                  ref={video}
-                  src={VIDEO}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  preload="auto"
-                  controls={false}
-                  disablePictureInPicture
-                  disableRemotePlayback
-                  controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
-                  x-webkit-airplay="deny"
-                  tabIndex={-1}
-                  aria-hidden
-                  onPlaying={() => setPlaying(true)}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className={cn(
-                    "gif-video pointer-events-none absolute inset-0 size-full object-cover object-top transition-opacity duration-300 select-none",
-                    playing ? "opacity-100" : "opacity-0",
-                  )}
-                />
-              )}
-            </Phone>
-            {/* Its reflection on the floor. */}
             <div
-              aria-hidden
-              className="mx-auto mt-7 h-6 w-[70%] rounded-[50%] bg-[radial-gradient(ellipse,rgba(194,224,74,0.35),transparent_70%)] blur-md"
-            />
+              className={cn(
+                "relative transform-3d",
+                !reduced && "animate-[hero-orbit_14s_ease-in-out_1.8s_infinite]",
+              )}
+            >
+              <Phone>
+                <Image
+                  src={POSTER}
+                  alt="FITR8 app demo: Home, Meals, Workout and the AI coach"
+                  fill
+                  priority
+                  sizes="290px"
+                  className="object-cover object-top"
+                />
+                {!reduced && (
+                  <video
+                    ref={video}
+                    src={VIDEO}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="auto"
+                    controls={false}
+                    disablePictureInPicture
+                    disableRemotePlayback
+                    controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
+                    x-webkit-airplay="deny"
+                    tabIndex={-1}
+                    aria-hidden
+                    onPlaying={() => setPlaying(true)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className={cn(
+                      "gif-video pointer-events-none absolute inset-0 size-full object-cover object-top transition-opacity duration-300 select-none",
+                      playing ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                )}
+                {/* Light catching the glass as the camera circles (synced to hero-orbit). */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-0 z-10 w-1/2 -translate-x-[130%] bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.16),transparent)] motion-safe:animate-[hero-glint_14s_ease-in-out_1.8s_infinite]"
+                />
+                {/* The sweep from the left when the phone glides home (played from the scroll effect). */}
+                <span
+                  ref={sweep}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-0 z-10 w-2/3 bg-[linear-gradient(90deg,transparent,rgba(214,240,110,0.22)_45%,rgba(255,255,255,0.3)_50%,transparent)] opacity-0"
+                />
+              </Phone>
+              {/* Its reflection on the floor. */}
+              <div
+                aria-hidden
+                className="mx-auto mt-7 h-6 w-[70%] rounded-[50%] bg-[radial-gradient(ellipse,rgba(194,224,74,0.35),transparent_70%)] blur-md"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -154,51 +199,63 @@ export function PhoneShowcase() {
   );
 }
 
+/** How thick the phone is (px) and how many slices draw its metal edge. */
+const DEPTH = 16;
+const SLICES = 12;
+const BUTTON = "absolute w-[4px] bg-linear-to-b from-[#6a6a70] to-[#2a2a2d]";
+
 /**
  * A realistic phone: a titanium-edged frame (light catching the rim), side buttons, a thin black
  * bezel, rounded screen, dynamic island and a soft diagonal glass glare over the screen.
+ *
+ * 2026-12-01 (user: "make the mobile more 3D"): it is now a solid object, not a flat card. Behind
+ * the face sit `SLICES` rounded metal slices across `DEPTH` px (the classic CSS way to give a
+ * rounded shape thickness) and a back plate with the camera bump, so as the phone turns you see its
+ * titanium edge, the buttons standing out of the side and the back. Needs every ancestor up to the
+ * stage to keep `transform-style: preserve-3d` (no opacity/filter/overflow on them while visible).
  */
 function Phone({ children }: { children: React.ReactNode }) {
   return (
     // Sized from the screen height so it never crowds the nav or the bottom edge (2026-11-30):
     // ~2.2 × width tall plus the status bar and bezels, leaving room for the nav and margins.
-    <div className="relative w-[clamp(200px,calc((100svh-340px)/2.2),284px)]">
-      {/* Side buttons: action + volume on the left, power on the right. */}
-      <span
+    <div className="relative w-[clamp(200px,calc((100svh-340px)/2.2),284px)] transform-3d">
+      {/* Back plate (frosted dark glass) with the camera bump, facing away. */}
+      <div
         aria-hidden
-        className="absolute top-[18%] -left-[3px] h-7 w-[4px] rounded-l-sm bg-gradient-to-b from-[#5a5a5e] to-[#2a2a2d]"
-      />
-      <span
-        aria-hidden
-        className="absolute top-[26%] -left-[3px] h-12 w-[4px] rounded-l-sm bg-gradient-to-b from-[#5a5a5e] to-[#2a2a2d]"
-      />
-      <span
-        aria-hidden
-        className="absolute top-[35%] -left-[3px] h-12 w-[4px] rounded-l-sm bg-gradient-to-b from-[#5a5a5e] to-[#2a2a2d]"
-      />
-      <span
-        aria-hidden
-        className="absolute top-[28%] -right-[3px] h-16 w-[4px] rounded-r-sm bg-gradient-to-b from-[#5a5a5e] to-[#2a2a2d]"
-      />
-      {/* Titanium frame. */}
-      <div className="rounded-[50px] bg-[linear-gradient(145deg,#8a8a90_0%,#3a3a3e_18%,#1c1c1f_45%,#3d3d41_75%,#8f8f95_100%)] p-[3px] shadow-[0_50px_100px_-25px_rgba(0,0,0,0.95),0_0_60px_-10px_rgba(194,224,74,0.18)]">
+        className="absolute inset-0 rounded-[50px] bg-[linear-gradient(160deg,#2b2d22,#121310_55%,#20221a)] [backface-visibility:hidden]"
+        style={{ transform: `translateZ(${-DEPTH}px) rotateY(180deg)` }}
+      >
+        <span className="absolute top-5 left-5 size-[34%] rounded-[30%] bg-[#0c0c0b] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]" />
+      </div>
+      {/* The metal edge: slices stacked through the phone's thickness. */}
+      {Array.from({ length: SLICES }, (_, i) => (
+        <div
+          key={i}
+          aria-hidden
+          className="absolute inset-0 rounded-[50px] bg-[linear-gradient(90deg,#a3a3aa_0%,#4a4a4f_10%,#26262a_50%,#4a4a4f_90%,#a3a3aa_100%)]"
+          style={{ transform: `translateZ(${-((i + 1) * DEPTH) / (SLICES + 1)}px)` }}
+        />
+      ))}
+      {/* Side buttons, standing out of the middle of the edge: action + volume left, power right. */}
+      <div
+        className="absolute inset-0 transform-3d"
+        style={{ transform: `translateZ(${-DEPTH / 2}px)` }}
+      >
+        <span aria-hidden className={`${BUTTON} top-[18%] -left-[3px] h-7 rounded-l-sm`} />
+        <span aria-hidden className={`${BUTTON} top-[26%] -left-[3px] h-12 rounded-l-sm`} />
+        <span aria-hidden className={`${BUTTON} top-[35%] -left-[3px] h-12 rounded-l-sm`} />
+        <span aria-hidden className={`${BUTTON} top-[28%] -right-[3px] h-16 rounded-r-sm`} />
+      </div>
+      {/* Front: titanium frame (a hair in front of the slices so they never flicker through). */}
+      <div
+        className="relative rounded-[50px] bg-[linear-gradient(145deg,#8a8a90_0%,#3a3a3e_18%,#1c1c1f_45%,#3d3d41_75%,#8f8f95_100%)] p-[3px] shadow-[0_50px_100px_-25px_rgba(0,0,0,0.95),0_0_60px_-10px_rgba(194,224,74,0.18)]"
+        style={{ transform: "translateZ(0.5px)" }}
+      >
         {/* Black bezel. */}
         <div className="rounded-[47px] bg-[#050505] p-[9px]">
           <div className="relative flex flex-col overflow-hidden rounded-[38px] bg-black">
-            {/* Status bar: the recording starts below it, so the island never covers the app. */}
-            <div className="flex h-[34px] shrink-0 items-center justify-between px-6 pt-1 text-[11px] font-semibold text-white">
-              <span>9:41</span>
-              <span className="flex items-center gap-1" aria-hidden>
-                <span className="flex items-end gap-[1.5px]">
-                  {[4, 6, 8, 10].map((h) => (
-                    <span key={h} className="w-[2.5px] rounded-sm bg-white" style={{ height: h }} />
-                  ))}
-                </span>
-                <span className="ml-1 h-[10px] w-[20px] rounded-[3px] border border-white/70 p-[1.5px]">
-                  <span className="block h-full w-[75%] rounded-[1px] bg-white" />
-                </span>
-              </span>
-            </div>
+            {/* The screen: the recording carries its own status bar (dark time and battery on the
+                app's background, like a real phone; 2026-12-01), the island sits over it. */}
             <div className="relative aspect-[390/844]">{children}</div>
             {/* Dynamic island. */}
             <span

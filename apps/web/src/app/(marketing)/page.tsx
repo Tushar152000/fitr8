@@ -4,6 +4,7 @@ import { Faq } from "./_components/faq";
 import { GlassNav } from "./_components/glass-nav";
 import { HeroDark } from "./_components/hero-dark";
 import { Mission } from "./_components/mission";
+import { Premium } from "./_components/premium";
 import { Proof } from "./_components/proof";
 import { SiteFooter } from "./_components/site-footer";
 import { WhyFitr8 } from "./_components/why-fitr8";
@@ -24,6 +25,7 @@ export default function LandingPage() {
         <HeroDark />
         <Mission />
         <WhyFitr8 />
+        <Premium />
         <Proof />
         <Faq />
         <ContactSection heading="h2" />

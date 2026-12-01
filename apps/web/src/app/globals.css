@@ -385,21 +385,103 @@
   }
 }
 
-/* Hero phone demo (2026-11-30): a slow cinematic camera around the phone, the screen "scrolling",
-   and a tap ripple. */
-@keyframes hero-camera {
-  0%,
-  100% {
-    transform: translateY(0) rotateY(-16deg) rotateX(6deg) scale(0.96);
-  }
-  30% {
-    transform: translateY(-14px) rotateY(10deg) rotateX(2deg) scale(1.02);
+/* Hero phone (2026-12-01, user: "cinematic, like an action movie; don't show so much of the top
+   and bottom of the phone"). Turns are around the vertical axis only: rotateX stays within ±3°,
+   no rotateZ roll, so the phone is never seen from above or below.
+   - hero-enter: once on load, the phone flies in from deep behind the screen with a fast spin and
+     settles at its rest pose (-12deg), like a film title reveal.
+   - hero-orbit: then a slow camera circling it (-12° ↔ 12°), floating, with a slight push-in.
+   - hero-glint: a band of light sweeps across the glass as it turns. */
+@keyframes hero-enter {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translate3d(0, 60px, -700px) rotateY(-160deg) scale(0.7);
   }
   55% {
-    transform: translateY(-6px) rotateY(4deg) rotateX(-4deg) scale(1.06);
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, -10px, 40px) rotateY(8deg) scale(1.04);
   }
-  80% {
-    transform: translateY(-12px) rotateY(-8deg) rotateX(4deg) scale(1);
+  /* filter: none (not blur(0)) at the end: any filter would flatten the phone's 3D edge. */
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, 0, 0) rotateY(-12deg) scale(1);
+  }
+}
+@keyframes hero-orbit {
+  0%,
+  100% {
+    transform: translateY(0) rotateY(0deg) rotateX(2deg) scale(1);
+  }
+  25% {
+    transform: translateY(-10px) rotateY(12deg) rotateX(0deg) scale(1.02);
+  }
+  50% {
+    transform: translateY(-4px) rotateY(24deg) rotateX(-2deg) scale(1.04);
+  }
+  75% {
+    transform: translateY(-12px) rotateY(12deg) rotateX(0deg) scale(1.02);
+  }
+}
+@keyframes hero-glint {
+  0%,
+  55% {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  80%,
+  100% {
+    transform: translateX(230%) skewX(-18deg);
+  }
+}
+@keyframes hero-flare {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* QR "scanner" (2026-12-01): a lime laser line with a fading trail sweeps down the code, like a
+   camera reading it; the corners lock in slightly as each sweep starts. */
+@keyframes qr-scan {
+  0% {
+    top: -24px;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+@keyframes qr-lock {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  8% {
+    transform: translate(var(--qr-dx, 0), var(--qr-dy, 0));
+    opacity: 0.7;
+  }
+  20% {
+    transform: translate(0, 0);
+    opacity: 1;
   }
 }
 
@@ -453,18 +535,6 @@
 }
 
 /* Hero QR brackets: a slow breathe outward and back. */
-@keyframes qr-breathe {
-  0%,
-  100% {
-    transform: translate(0, 0);
-    opacity: 0.85;
-  }
-  50% {
-    transform: translate(var(--qr-dx, 0), var(--qr-dy, 0));
-    opacity: 1;
-  }
-}
-
 /*
  * The hero's phone recording plays like a GIF (phone-showcase.tsx): never show the browser's own
  * video buttons, including iOS Safari's big play button when autoplay is refused.
@@ -475,4 +545,28 @@
 .gif-video::-webkit-media-controls-start-playback-button {
   display: none !important;
   -webkit-appearance: none;
+}
+
+/* Help chat (2026-12-01): bubbles ease up into place; typing dots. */
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes chat-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
 }
