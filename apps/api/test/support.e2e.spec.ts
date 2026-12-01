@@ -43,6 +43,19 @@ describe("website support bot", () => {
     expect(res.body.reply.toLowerCase()).toContain("cancel");
   });
 
+  it.each([
+    ["I can't sign in", "same Google or Apple account you signed up with"],
+    ["my data disappeared after I switched phone", "Your data is saved to your FITR8 account"],
+    ["the scan got the wrong food", "Nothing is logged until you confirm"],
+    ["app keeps closing", "Update FITR8 from the App Store or Google Play"],
+    ["no photo scans left today", "resets at midnight"],
+    ["I want a refund", "refunds are handled by the store"],
+  ])("finds the fix for a problem in the visitor's own words: %s", async (message, fix) => {
+    const res = await ask(t, { message }).expect(200);
+    expect(res.body.answered).toBe(true);
+    expect(res.body.reply).toContain(fix);
+  });
+
   it("points to the team's email when the FAQ has no answer, with no model call", async () => {
     const before = await t.prisma.aiCall.count({ where: { type: "SUPPORT_CHAT" } });
     const res = await ask(t, { message: "flurbozibble quantumwhatsit" }).expect(200);

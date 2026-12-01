@@ -10,11 +10,12 @@ export interface ChatMessage {
 }
 
 /** What the empty chat suggests; each is answered by the FAQ. */
+/** The empty chat's quick questions: real FAQ questions, word for word (2026-12-01). */
 export const SUGGESTIONS = [
+  "What is FITR8?",
   "Is FITR8 free?",
-  "How much is Premium?",
-  "How does food scanning work?",
-  "Is my data private?",
+  "What is the AI coach?",
+  "Is my data private and safe?",
 ] as const;
 
 export const WELCOME =
