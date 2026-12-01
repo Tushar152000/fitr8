@@ -4,7 +4,7 @@ The help chat on every public page of fitr8.com. A visitor asks a question; the 
 FAQ and nothing else. No sign-in, nothing stored about the visitor. Built 2026-11-28. Not the same
 thing as the signed-in AI **coach** (`modules/coach`, Premium, docs/ARCHITECTURE.md §3.4).
 
-- **Answers:** `packages/db/prisma/data/support/*.md` (102 questions, 10 files). Human-readable copy of the
+- **Answers:** `packages/db/prisma/data/support/*.md` (128 questions, 11 files (11-troubleshooting.md = fixes for common problems)). Human-readable copy of the
   first version: `docs/CHATBOT-FAQ.md`. The `.md` files in `data/support/` are the source of truth.
 - **API:** `POST /api/support/chat` in `apps/api/src/modules/support` (public, rate-limited).
 - **Model access:** `apps/api/src/modules/ai/support/` (the `SUPPORT_ANSWERER` port, `chat.answerer.ts`: Gemini when `GEMINI_API_KEY` + `SUPPORT_GEMINI_MODEL` are set, else OpenAI on the main `OPENAI_API_KEY` when `AI_PROVIDER=openai` (model `AI_MODELS.openai.support` in `modules/ai/models.ts`), else the keyword mock).
@@ -96,6 +96,11 @@ visitor question (≤ 500 chars) + last 6 turns
   when the retrieved entries don't answer the question, instead of guessing.
 - **Without a key (mock)** retrieval is keyword-only and the bot answers with the best match. **If the model or the
   embeddings fail** the best retrieved match is used (embedding failure falls back to keywords).
+- Problems ("sign-in isn't working", "my data is missing") get the fix as up to four numbered steps from the
+  Troubleshooting topic; answers can combine several retrieved entries; partly covered questions point to WhatsApp
+  for the rest (2026-12-01).
+- The empty chat's quick questions (`SUGGESTIONS` in the widget) are real FAQ questions word for word: What is
+  FITR8? · Is FITR8 free? · What is the AI coach? · Is my data private and safe?
 - The prompt lives in `apps/api/src/modules/ai/support/prompt.ts` (plain text sent with the FAQ on every question).
 - The only thing stored is an `ai_calls` row (type `SUPPORT_CHAT`: model, tokens, time). Never the
   visitor's words.
