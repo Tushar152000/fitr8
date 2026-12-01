@@ -2,7 +2,6 @@ import { legalInline, type LegalBlock, type LegalDoc } from "@fitr8/contracts";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { LegalPage } from "./legal-page";
-import { SharePage } from "./share-page";
 
 /** Markup text (`[label](href)`, `**bold**`) as React: FITR8 pages via Link, the rest as <a>. */
 function Inline({ text }: { text: string }) {
@@ -74,7 +73,6 @@ export function LegalDocPage({
     <LegalPage
       title={doc.title}
       updated={doc.updated}
-      action={<SharePage title={`${doc.title} · FITR8`} text={doc.description} />}
       intro={<p className="!mt-0 !text-lg">{doc.intro}</p>}
     >
       <section aria-labelledby="in-short" className="mt-8 rounded-[20px] bg-fitr8-soft p-6 sm:p-7">

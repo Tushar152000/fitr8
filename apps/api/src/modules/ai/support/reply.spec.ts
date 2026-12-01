@@ -30,4 +30,12 @@ describe("parseSupportReply", () => {
       noAnswer: false,
     });
   });
+
+  it("never shows the NO_ANSWER marker: stray markers after text are removed", () => {
+    expect(parseSupportReply("Premium is ₹189 a month. NO_ANSWER")).toEqual({
+      reply: "Premium is ₹189 a month.",
+      followUps: [],
+      noAnswer: false,
+    });
+  });
 });

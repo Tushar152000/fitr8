@@ -17,16 +17,17 @@ No. FITR8 uses your Google or Apple account, so there is no separate password to
 On iPhone, use Sign in with Apple. Otherwise create a free Google account first. If you're stuck, email askfitr8@gmail.com.
 
 ## How long does setup take?
-A few minutes. It's one question per screen: your name, goal, activity level, where and how often you train, a few body details and your weekly pace.
+A few minutes. It's a few short steps: your name, your goal and by when, a few body details and your activity level, then your diet and how you like to train.
 
 ## What do you ask during setup, and why?
-Name, goal, activity level, training location and schedule, sex, age, height, weight, goal weight and weekly pace. FITR8 uses these to calculate calorie and macro targets and to build your workout plan.
+Your name, your goal (lose fat, build muscle or recomposition), the weight or body fat you're aiming for and by when, sex, date of birth, height, weight, activity level, diet, where and how often you train, and any injuries or health condition. FITR8 uses these to calculate your calorie and macro targets and to build your workout plan.
 
 ## Do I have to give my phone number?
 No, it's optional. It's used for your account only, never for marketing or ads.
 
 ## Can I change my answers after setup?
-Yes. Go to Profile and tap "Edit body and training" to update your goal, body details and training setup.
+Yes. In the app go to Profile, then Goal, and tap Update goal or any row under Plan details or About you to change it. On the website, use "Edit my plan".
+Keywords: change goal, edit goal, update goal, edit profile, change weight, change diet
 
 ## I signed out. Will I lose my data?
 No. Your data lives in your account. Sign back in with the same Google or Apple account.

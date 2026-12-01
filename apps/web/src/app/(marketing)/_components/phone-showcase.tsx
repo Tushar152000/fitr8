@@ -41,11 +41,15 @@ export function PhoneShowcase() {
   const video = useRef<HTMLVideoElement>(null);
   const sweep = useRef<HTMLSpanElement>(null);
   const [playing, setPlaying] = useState(false);
+  /** Autoplay was refused (iOS Low Power Mode, data saver): drop the video, keep the poster. */
+  const [refused, setRefused] = useState(false);
 
-  // Autoplay can be refused (Low Power Mode); then the poster just stays.
+  // Autoplay can be refused; then the video element is removed altogether, because some browsers
+  // (iOS Safari, Android Chrome) still paint their own play button over a paused video even when it
+  // is transparent (2026-12-02, user: "control buttons show in the video").
   useEffect(() => {
     if (reduced) return;
-    video.current?.play().catch(() => {});
+    video.current?.play().catch(() => setRefused(true));
   }, [reduced]);
 
   // Scroll: the camera pulls back as the page scrolls down: the phone turns side-on, sinks and
@@ -150,7 +154,7 @@ export function PhoneShowcase() {
                   sizes="290px"
                   className="object-cover object-top"
                 />
-                {!reduced && (
+                {!reduced && !refused && (
                   <video
                     ref={video}
                     src={VIDEO}
@@ -167,10 +171,12 @@ export function PhoneShowcase() {
                     tabIndex={-1}
                     aria-hidden
                     onPlaying={() => setPlaying(true)}
+                    onPause={() => setPlaying(false)}
                     onContextMenu={(e) => e.preventDefault()}
                     className={cn(
                       "gif-video pointer-events-none absolute inset-0 size-full object-cover object-top transition-opacity duration-300 select-none",
-                      playing ? "opacity-100" : "opacity-0",
+                      // `invisible` (not just transparent) also hides native play overlays.
+                      playing ? "visible opacity-100" : "invisible opacity-0",
                     )}
                   />
                 )}
@@ -218,11 +224,22 @@ function Phone({ children }: { children: React.ReactNode }) {
   return (
     // Sized from the screen height so it never crowds the nav or the bottom edge (2026-11-30):
     // ~2.2 × width tall plus the status bar and bezels, leaving room for the nav and margins.
-    <div className="relative w-[clamp(200px,calc((100svh-340px)/2.2),284px)] transform-3d">
+    // Corners and the island scale with the phone (2026-12-02, user: "phone is too rounded", "notch
+    // covers the status bar"): fixed px looked bubbly and the island ran into the app header on
+    // small screens. `--pw` is the phone width; the screen is `--pw` minus 24 px of frame + bezel.
+    <div
+      className="relative w-(--pw) transform-3d"
+      style={
+        {
+          "--pw": "clamp(200px, calc((100svh - 340px) / 2.2), 284px)",
+          "--pr": "calc(var(--pw) * 0.135)",
+        } as React.CSSProperties
+      }
+    >
       {/* Back plate (frosted dark glass) with the camera bump, facing away. */}
       <div
         aria-hidden
-        className="absolute inset-0 rounded-[50px] bg-[linear-gradient(160deg,#2b2d22,#121310_55%,#20221a)] [backface-visibility:hidden]"
+        className="absolute inset-0 rounded-(--pr) bg-[linear-gradient(160deg,#2b2d22,#121310_55%,#20221a)] [backface-visibility:hidden]"
         style={{ transform: `translateZ(${-DEPTH}px) rotateY(180deg)` }}
       >
         <span className="absolute top-5 left-5 size-[34%] rounded-[30%] bg-[#0c0c0b] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]" />
@@ -232,7 +249,7 @@ function Phone({ children }: { children: React.ReactNode }) {
         <div
           key={i}
           aria-hidden
-          className="absolute inset-0 rounded-[50px] bg-[linear-gradient(90deg,#a3a3aa_0%,#4a4a4f_10%,#26262a_50%,#4a4a4f_90%,#a3a3aa_100%)]"
+          className="absolute inset-0 rounded-(--pr) bg-[linear-gradient(90deg,#a3a3aa_0%,#4a4a4f_10%,#26262a_50%,#4a4a4f_90%,#a3a3aa_100%)]"
           style={{ transform: `translateZ(${-((i + 1) * DEPTH) / (SLICES + 1)}px)` }}
         />
       ))}
@@ -248,19 +265,20 @@ function Phone({ children }: { children: React.ReactNode }) {
       </div>
       {/* Front: titanium frame (a hair in front of the slices so they never flicker through). */}
       <div
-        className="relative rounded-[50px] bg-[linear-gradient(145deg,#8a8a90_0%,#3a3a3e_18%,#1c1c1f_45%,#3d3d41_75%,#8f8f95_100%)] p-[3px] shadow-[0_50px_100px_-25px_rgba(0,0,0,0.95),0_0_60px_-10px_rgba(194,224,74,0.18)]"
+        className="relative rounded-(--pr) bg-[linear-gradient(145deg,#8a8a90_0%,#3a3a3e_18%,#1c1c1f_45%,#3d3d41_75%,#8f8f95_100%)] p-[3px] shadow-[0_50px_100px_-25px_rgba(0,0,0,0.95),0_0_60px_-10px_rgba(194,224,74,0.18)]"
         style={{ transform: "translateZ(0.5px)" }}
       >
         {/* Black bezel. */}
-        <div className="rounded-[47px] bg-[#050505] p-[9px]">
-          <div className="relative flex flex-col overflow-hidden rounded-[38px] bg-black">
+        <div className="rounded-[calc(var(--pr)-3px)] bg-[#050505] p-[9px]">
+          <div className="relative flex flex-col overflow-hidden rounded-[calc(var(--pr)-12px)] bg-black">
             {/* The screen: the recording carries its own status bar (dark time and battery on the
                 app's background, like a real phone; 2026-12-01), the island sits over it. */}
             <div className="relative aspect-[390/844]">{children}</div>
-            {/* Dynamic island. */}
+            {/* Dynamic island, sized from the screen width so it stays inside the recording's
+                47/390 status bar, level with the time, at every phone size. */}
             <span
               aria-hidden
-              className="absolute top-[11px] left-1/2 z-10 h-[24px] w-[82px] -translate-x-1/2 rounded-full bg-black"
+              className="absolute top-[calc((var(--pw)-24px)*0.028)] left-1/2 z-10 h-[calc((var(--pw)-24px)*0.077)] w-[calc((var(--pw)-24px)*0.27)] -translate-x-1/2 rounded-full bg-black"
             />
             {/* Glass glare. */}
             <span

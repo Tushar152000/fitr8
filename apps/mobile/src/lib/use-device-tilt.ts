@@ -1,7 +1,7 @@
 import { useIsFocused } from "expo-router";
 import { Accelerometer } from "expo-sensors";
 import { useEffect } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { useSharedValue, type SharedValue } from "react-native-reanimated";
 
 /** The water never leans further than this (degrees). */
@@ -25,21 +25,29 @@ export function useDeviceTilt(enabled = true): SharedValue<number> {
   const focused = useIsFocused();
 
   useEffect(() => {
-    if (!enabled || !focused) {
+    // No accelerometer on the web preview: `addListener` throws there ("_nativeModule.addListener
+    // is not a function", 2026-12-02), so the water just stays level.
+    if (!enabled || !focused || Platform.OS === "web") {
       tilt.set(0);
       return;
     }
     let sub: { remove: () => void } | null = null;
     let live = true;
+    /** Only true once the sensor said it exists; coming back to the app never starts it before that. */
+    let available = false;
     const start = () => {
-      if (sub) return;
-      Accelerometer.setUpdateInterval(33);
-      sub = Accelerometer.addListener(({ x, y, z }) => {
-        // Roll: the gravity's sideways share against the rest (works upright or lying back).
-        const roll = (Math.atan2(x, Math.sqrt(y * y + z * z)) * 180) / Math.PI;
-        const target = Math.max(-MAX_DEG, Math.min(MAX_DEG, SIGN * roll));
-        tilt.set(target);
-      });
+      if (sub || !available || !live) return;
+      try {
+        Accelerometer.setUpdateInterval(33);
+        sub = Accelerometer.addListener(({ x, y, z }) => {
+          // Roll: the gravity's sideways share against the rest (works upright or lying back).
+          const roll = (Math.atan2(x, Math.sqrt(y * y + z * z)) * 180) / Math.PI;
+          const target = Math.max(-MAX_DEG, Math.min(MAX_DEG, SIGN * roll));
+          tilt.set(target);
+        });
+      } catch {
+        sub = null; // No sensor after all: keep the water level.
+      }
     };
     const stop = () => {
       sub?.remove();
@@ -48,7 +56,8 @@ export function useDeviceTilt(enabled = true): SharedValue<number> {
     };
     void Accelerometer.isAvailableAsync()
       .then((ok) => {
-        if (ok && live && AppState.currentState === "active") start();
+        available = ok;
+        if (AppState.currentState === "active") start();
       })
       .catch(() => {});
     const app = AppState.addEventListener("change", (s) => (s === "active" ? start() : stop()));

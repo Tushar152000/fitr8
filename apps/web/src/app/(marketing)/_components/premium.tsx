@@ -14,14 +14,14 @@ const LIME = "#d4f54a";
  */
 const FREE = [
   "Type meals, calories and macros",
-  "Log workouts, sets and PRs",
+  "Custom reminders, up to 3",
   "Water, weight and progress",
   "Apple Health and Health Connect",
 ];
 const PREMIUM = [
   "Photo, barcode and label scanning",
   "The AI coach that knows your day",
-  "Your weekly plan, adjusted daily",
+  "Workouts personalised to your goal",
   "Reports, insights and data export",
 ];
 /** Yearly has the same features; its card lists what's different about paying yearly. */

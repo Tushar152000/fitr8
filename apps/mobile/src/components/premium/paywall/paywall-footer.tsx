@@ -30,7 +30,6 @@ export function PaywallFooter({ paywall }: { paywall: Paywall }) {
     buy,
     restore,
   } = paywall;
-  const period = picked === "year" ? "year" : "month";
 
   const label =
     busy === "buy"
@@ -39,12 +38,12 @@ export function PaywallFooter({ paywall }: { paywall: Paywall }) {
         ? "Coming soon"
         : trialDays
           ? `Try ${trialDays} days free`
-          : `Get Premium · ${chosenPrice}/${period === "year" ? "yr" : "mo"}`;
+          : `Get Premium · ${chosenPrice}`;
 
   const terms = testMode
     ? "Test purchase · no money is charged"
     : trialDays
-      ? `Then ${chosenPrice}/${period} · cancel anytime`
+      ? `Then ${chosenPrice} · cancel anytime`
       : picked === "year"
         ? `${perMonth}/month, billed yearly · renews until you cancel`
         : "Billed monthly · renews until you cancel";

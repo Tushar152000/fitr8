@@ -253,3 +253,9 @@ Screens in `src/app` are thin; sub-components live in `src/components/<area>/`, 
 - `ui/ring-arc.tsx` `RingArc` (calorie card, Meals daily summary) draws a real SVG arc path (`arcPath`, worklet; full ring = two half arcs) instead of a dashed Circle: the dash trick showed a flat/square sliver at the start and the round cap overlapped near 100 %.
 - Recovery colour by score (`lib/recovery.ts` `recoveryBand`/`recoveryColor`): < 30 red, 30–49 orange, 50–69 yellow, ≥ 70 green; palette `recoveryRed/Orange/Yellow/Green` (light + dark). Used by Home `RecoveryCard` (gauge, dot, label) and the HealthMetrics recovery tile icon. Replaces the old level colours (olive / caution / violet, "never red").
 - WhatsApp icon (2026-12-01): ui `WhatsAppIcon` (react-native-svg glyph cast to LucideIcon, always brand green) on Help & support "Chat with support" and the FAQ "Chat on WhatsApp" pill. No number shown anywhere (contracts `SUPPORT_WHATSAPP` has no display string).
+
+## 2026-12-02 round (branch fix/ui-round-2)
+
+- Home `DaySwitcher` day label = `heading2` (was bodyStrong). Calorie ring `R = (SIZE - ARC) / 2` (61 clipped the 10 px stroke at the Svg edge → flat sides). Hydration `WaterWave`: white surface stroke removed.
+- Paywall: footer "Get Premium · ₹X/year|month"; plan picker "/year · ₹Y/month", "/month"; compare table photo scans "10/day".
+- Crash fixes (app closed instantly on iOS + Android; not reproduced, from code): contracts `WHATSAPP_ICON.path` rewritten with separated arc flags + leading zeros (react-native-svg's native parser can throw on `0 01-5.03`; identical rendering verified); legal text has no pressable nested Text any more: links highlighted inline + `LinkRow` buttons under each paragraph (`components/legal/legal-text.tsx`); `support/index.tsx` exports an `ErrorBoundary` (WhatsApp / email / retry). Confirm on devices after the OTA.

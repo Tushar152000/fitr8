@@ -3,10 +3,12 @@ section: Apple Health and Health Connect
 ---
 
 ## Can FITR8 connect to Apple Health or Health Connect?
-Yes, it's free. Go to Profile, then Health apps, and tap Connect.
+Yes, it's free. In the app go to Profile, then Apps & devices, choose Apple Health (iPhone) or Health Connect (Android) and tap Connect.
+Keywords: google fit, smartwatch, watch, wearable, sync, steps, fitbit, connect health
 
 ## What does FITR8 show from my health app?
 Steps, heart rate, BMI, blood oxygen, sleep and a recovery score.
+Keywords: count steps, step count, step counter, heart rate, spo2, sleep tracking
 
 ## Does FITR8 change my health data?
 No. It only reads the types you allow and never writes to Apple Health or Health Connect.

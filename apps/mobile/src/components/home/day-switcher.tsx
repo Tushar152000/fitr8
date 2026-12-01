@@ -44,7 +44,7 @@ export function DaySwitcher({
           hitSlop={{ top: 12, bottom: canNewer ? 2 : 12, left: 24, right: 24 }}
           style={styles.midPress}
         >
-          <Text variant="bodyStrong" style={styles.tight} accessibilityLiveRegion="polite" numberOfLines={1}>
+          <Text variant="heading2" style={styles.day} accessibilityLiveRegion="polite" numberOfLines={1}>
             {dayLabel(day)}
           </Text>
           {!canNewer && (
@@ -111,4 +111,7 @@ const useStyles = makeStyles((c) => ({
   midPress: { alignItems: "center", gap: 2 },
   // Figma letter-spacing on this component: -2 %.
   tight: { letterSpacing: -0.26 },
+  // The day itself ("Today", "Yesterday", "Mon, 30 Nov") one step bigger than the body text
+  // (2026-12-02, user: "today, yesterday and other date size increase").
+  day: { letterSpacing: -0.36 },
 }));

@@ -5,7 +5,7 @@ import type { SupportAnswerer, SupportModelReply } from "../ai/index.js";
 import { SupportFaqService } from "./support-faq.service.js";
 import { SupportQuestionsService } from "./support-questions.service.js";
 import { SupportRetriever } from "./support-retriever.js";
-import { SUPPORT_REPLIES, SupportService } from "./support.service.js";
+import { SUPPORT_REPLIES, SupportService, isOffTopicForSupport } from "./support.service.js";
 
 const FREE = { slug: "free", question: "Is FITR8 free?", answer: "Yes, you can start free." };
 const PRICE = { slug: "price", question: "How much is Premium?", answer: "₹189 a month." };
@@ -22,7 +22,9 @@ interface Opts {
 function setup(opts: Opts = {}) {
   const calls: unknown[] = [];
   const prisma = { aiCall: { create: vi.fn(async (a: unknown) => calls.push(a)) } };
-  const search = vi.fn(async (_text: string) => opts.matches ?? [FREE]);
+  const search = vi.fn(
+    async (_text: string, _limit?: number, _opts?: object) => opts.matches ?? [FREE],
+  );
   const all = vi.fn(async () => KNOWLEDGE);
   const record = vi.fn(async (_question: string) => undefined);
   const answer = vi.fn(async () => {
@@ -70,7 +72,10 @@ describe("SupportService", () => {
       },
       "1.1.1.1",
     );
-    expect(search).toHaveBeenCalledWith("mail or call about refunds?", 5);
+    expect(search).toHaveBeenCalledWith("mail or call about refunds?", 6, {
+      context: "my email is , is it free?",
+      contextWeight: 0.3,
+    });
     expect(answer).toHaveBeenCalledWith(
       expect.objectContaining({
         message: "mail or call about refunds?",
@@ -136,23 +141,46 @@ describe("SupportService", () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it("searches the new message alone first, and adds the previous question only when that finds nothing", async () => {
+  it("searches with the previous question as context: strong for a follow-up, weak for a new question", async () => {
     const history = [
       { role: "user" as const, text: "Does FITR8 work on iPhone?" },
       { role: "assistant" as const, text: "Yes." },
     ];
-    const first = setup();
-    await first.service.chat(ask("and on Android?", history), "1.1.1.1");
-    expect(first.search).toHaveBeenCalledTimes(1);
-    expect(first.search).toHaveBeenCalledWith("and on Android?", 5);
-
     const followUp = setup();
-    followUp.search.mockResolvedValueOnce([]).mockResolvedValueOnce([FREE]);
     await followUp.service.chat(ask("and on Android?", history), "1.1.1.1");
-    expect(followUp.search).toHaveBeenLastCalledWith(
-      "and on Android? Does FITR8 work on iPhone?",
-      5,
-    );
+    expect(followUp.search).toHaveBeenCalledWith("and on Android?", 6, {
+      context: "Does FITR8 work on iPhone?",
+      contextWeight: 0.8,
+    });
+
+    const fresh = setup();
+    await fresh.service.chat(ask("how do I delete my account forever", history), "1.1.1.1");
+    expect(fresh.search).toHaveBeenCalledWith("how do I delete my account forever", 6, {
+      context: "Does FITR8 work on iPhone?",
+      contextWeight: 0.3,
+    });
+
+    const first = setup();
+    await first.service.chat(ask("and on Android?"), "1.1.1.1");
+    expect(first.search).toHaveBeenCalledWith("and on Android?", 6, {});
+  });
+
+  it("sends questions about FITR8 to the FAQ even when they use programming or money words", async () => {
+    const { service, search } = setup({ limit: 10 });
+    for (const q of [
+      "give me a program",
+      "is there a promo code",
+      "hi there",
+      "thank you so much",
+    ]) {
+      await service.chat(ask(q), "1.1.1.1");
+    }
+    expect(search.mock.calls.map((c) => c[0])).toEqual([
+      "give me a program",
+      "is there a promo code",
+    ]);
+    expect(isOffTopicForSupport("write a python function for a linked list")).toBe(true);
+    expect(isOffTopicForSupport("is there an api for the app")).toBe(false);
   });
 
   it("when the model fails (rate limit, outage) answers from the best keyword match and logs the failure", async () => {

@@ -115,7 +115,9 @@ export function ContactSection({
             </p>
 
             <div className="mt-8 flex flex-col gap-6">
-              <div className="flex gap-4">
+              {/* Icon centred on its two lines, glyph the same optical size as the other rows'
+                  icons (2026-12-02, user: "contact us alignment in WhatsApp icon"). */}
+              <div className="flex items-center gap-4">
                 <a
                   href={whatsappSupportUrl("Hi FITR8, I have a question about")}
                   target="_blank"
@@ -123,9 +125,9 @@ export function ContactSection({
                   aria-label="Chat with us on WhatsApp"
                   className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.06] ring-1 ring-white/10 transition-colors hover:bg-white/[0.12]"
                 >
-                  <WhatsAppIcon className="size-6" />
+                  <WhatsAppIcon className="size-[22px]" />
                 </a>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <p className="font-semibold">Chat with us on WhatsApp</p>
                   <p className="text-[15px] text-white/65">
                     Tap the WhatsApp icon to start a chat.

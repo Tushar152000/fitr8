@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupportAnswerer } from "../ai/index.js";
 import type { FaqEntry, SupportFaqService } from "./support-faq.service.js";
-import { MIN_SIMILARITY, SupportRetriever, cosine, fuse } from "./support-retriever.js";
+import {
+  MIN_SIMILARITY,
+  SupportRetriever,
+  cosine,
+  embedText,
+  fuse,
+  isFollowUp,
+} from "./support-retriever.js";
 
 const e = (slug: string): FaqEntry => ({ slug, question: `${slug}?`, answer: slug });
 const FREE = e("free");
@@ -75,5 +82,41 @@ describe("SupportRetriever (RAG over the FAQ)", () => {
     // One call for the FAQ index, one per question.
     expect(embedFn).toHaveBeenCalledTimes(3);
     expect(embedFn.mock.calls[0]![0]).toHaveLength(ALL.length);
+  });
+
+  it("weights fused lists: one strong list beats a weak one", () => {
+    expect(
+      fuse([
+        { list: [FREE], weight: 0.4 },
+        { list: [PRICE], weight: 1 },
+      ]).map((x) => x.slug),
+    ).toEqual(["price", "free"]);
+  });
+
+  it("tells a follow-up from a new question", () => {
+    expect(isFollowUp("and on Android?")).toBe(true);
+    expect(isFollowUp("is that free?")).toBe(true);
+    expect(isFollowUp("uska price kya hai")).toBe(true);
+    expect(isFollowUp("how many per day?")).toBe(true);
+    expect(isFollowUp("how do I delete my account forever")).toBe(false);
+  });
+
+  it("uses the previous question for keywords (as context) and for meaning (embedded with the message)", async () => {
+    const { retriever, search, embedFn } = setup({ keyword: [] });
+    // The message alone points nowhere; with the previous question it is about the price.
+    const found = await retriever.retrieve("and yearly?", "what is the PRICE");
+    expect(search).toHaveBeenCalledWith("and yearly?", 6, {
+      context: "what is the PRICE",
+      contextWeight: 0.8,
+    });
+    expect(embedFn).toHaveBeenLastCalledWith(["and yearly?", "what is the PRICE\nand yearly?"]);
+    expect(found[0]).toEqual(PRICE);
+  });
+
+  it("embeds each entry with its keywords", () => {
+    expect(embedText({ slug: "x", question: "Q?", answer: "A.", keywords: "k1, k2" })).toBe(
+      "Q?\nAlso asked as: k1, k2\nA.",
+    );
+    expect(embedText({ slug: "x", question: "Q?", answer: "A." })).toBe("Q?\nA.");
   });
 });
