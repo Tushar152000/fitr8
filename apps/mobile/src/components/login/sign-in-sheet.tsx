@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import * as AppleAuthentication from "expo-apple-authentication";
-import type { ProvidersDto } from "@fitr8/contracts";
+import type { LegalDocId, ProvidersDto } from "@fitr8/contracts";
 import { LogIn } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
@@ -9,7 +9,7 @@ import { Sheet } from "@/components/sheet";
 import { Button, FieldError, Text, TextField } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { openLegal } from "@/lib/legal";
+import { showLegal } from "@/lib/legal";
 import { useColors } from "@/lib/theme";
 
 export type SignInMode = "signup" | "login";
@@ -50,6 +50,16 @@ export function SignInSheet({ mode, onClose }: { mode: SignInMode | null; onClos
   // Keep the last heading while the sheet slides away.
   const [shownMode, setShownMode] = useState<SignInMode>("signup");
   if (mode && mode !== shownMode) setShownMode(mode);
+
+  /**
+   * Terms / Privacy as the in-app page, not the website (2026-12-02: the website's menu shows Premium
+   * and its prices, and the app must not point to where Premium is sold). The sheet closes first so
+   * the page isn't pushed underneath it (the old iOS crash came from presenting over the sheet).
+   */
+  function readLegal(id: LegalDocId) {
+    onClose();
+    setTimeout(() => showLegal(id), 260);
+  }
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -102,11 +112,11 @@ export function SignInSheet({ mode, onClose }: { mode: SignInMode | null; onClos
       <DevSignIn />
       <Text variant="caption" color={c.ink3} center>
         By continuing you agree to our{" "}
-        <Text variant="captionStrong" color={c.brandText} onPress={() => openLegal("terms")}>
+        <Text variant="captionStrong" color={c.brandText} onPress={() => readLegal("terms")}>
           Terms
         </Text>{" "}
         and{" "}
-        <Text variant="captionStrong" color={c.brandText} onPress={() => openLegal("privacy")}>
+        <Text variant="captionStrong" color={c.brandText} onPress={() => readLegal("privacy")}>
           Privacy Policy
         </Text>
         . FITR8 gives general fitness guidance and is not medical advice.

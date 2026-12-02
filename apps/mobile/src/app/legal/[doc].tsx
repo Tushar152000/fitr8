@@ -1,6 +1,6 @@
-import { inAppLegalDoc, isLegalDocId, LEGAL_DOCS, legalUrl } from "@fitr8/contracts";
+import { inAppLegalDoc, isLegalDocId, LEGAL_DOCS } from "@fitr8/contracts";
 import { Redirect, useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { LegalBlockView } from "@/components/legal/legal-text";
 import { Button, Card, PageHeader, Screen, Text } from "@/components/ui";
 import { radius, useColors } from "@/lib/theme";
@@ -59,8 +59,9 @@ export default function LegalScreen() {
 }
 
 /**
- * If the page ever fails to render (2026-12-01: reported crashing on iOS), it still opens: the
- * same text on the website, or try again.
+ * If the page ever fails to render (2026-12-01: reported crashing on iOS): try again. No link to the
+ * website (2026-12-02): its menu shows Premium prices, and the app must not point to where Premium is
+ * sold (App Store 3.1.1 / 3.1.3, Play payments policy).
  */
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   const c = useColors();
@@ -70,12 +71,9 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
     <Screen>
       <PageHeader title={doc.title} eyebrow="Legal" />
       <Text variant="bodySm" color={c.ink2}>
-        This page didn&apos;t load in the app. You can read the same text on our website.
+        This page didn&apos;t load. Please try again.
       </Text>
-      <Button onPress={() => void Linking.openURL(legalUrl(doc)).catch(() => {})}>Open on the website</Button>
-      <Button variant="secondary" onPress={() => void retry()}>
-        Try again
-      </Button>
+      <Button onPress={() => void retry()}>Try again</Button>
     </Screen>
   );
 }
