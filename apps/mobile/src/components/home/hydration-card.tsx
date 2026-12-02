@@ -98,7 +98,12 @@ export function HydrationCard({ compact }: { compact?: boolean } = {}) {
     setBump((b) => b + 1);
     if (!reduce) {
       ripple.set(0);
-      ripple.set(withTiming(1, { duration: 650, easing: Easing.out(Easing.quad) }));
+      // Back to 0 when done, so the ring never lingers at full size.
+      ripple.set(
+        withTiming(1, { duration: 650, easing: Easing.out(Easing.quad) }, (finished) => {
+          if (finished) ripple.set(0);
+        }),
+      );
       if (reaches) glow.set(withSequence(withTiming(1, { duration: 300 }), withTiming(0, { duration: 1400 })));
     }
   };
@@ -379,7 +384,9 @@ const useStyles = makeStyles((c, shadows) => ({
     justifyContent: "center",
   },
   add: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
-  ripple: { position: "absolute", width: 52, height: 52, borderRadius: 26, borderWidth: 2 },
+  // Never touchable (2026-12-02 fix): after a "+" the ring stays scaled ×3.4 (invisible) over "−",
+  // which swallowed every "−" tap after the first "+".
+  ripple: { position: "absolute", width: 52, height: 52, borderRadius: 26, borderWidth: 2, pointerEvents: "none" },
   foot: { flexDirection: "row", alignItems: "center", minHeight: 32 },
   size: { flexDirection: "row", alignItems: "center", gap: 6 },
   undo: {

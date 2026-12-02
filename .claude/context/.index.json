@@ -515,8 +515,8 @@
   }
  },
  "mobile": {
-  "syncedAt": "2026-12-02T11:22:49.065Z",
-  "head": "4f81979",
+  "syncedAt": "2026-12-02T11:50:43.312Z",
+  "head": "4f678be",
   "files": {
    "apps/mobile/.claude/settings.json": "14b797af98bf",
    "apps/mobile/.gitignore": "1b3d2a4eff0b",
@@ -614,7 +614,7 @@
    "apps/mobile/src/components/home/day-pager.tsx": "b66600a25942",
    "apps/mobile/src/components/home/day-switcher.tsx": "0f3688d8a0d1",
    "apps/mobile/src/components/home/home-header.tsx": "66dee00d92d6",
-   "apps/mobile/src/components/home/hydration-card.tsx": "8da3a3440d22",
+   "apps/mobile/src/components/home/hydration-card.tsx": "09b078a74e1c",
    "apps/mobile/src/components/home/leak-overlay.tsx": "018077587814",
    "apps/mobile/src/components/home/live-fire.tsx": "14ccc2a20840",
    "apps/mobile/src/components/home/streak-celebration.tsx": "426ae3506cac",
