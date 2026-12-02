@@ -4,7 +4,6 @@ import { ChevronRight, UtensilsCrossed } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { PAIR_MIN_HEIGHT, RecoveryCard, StepsCard } from "@/components/health/home-cards";
 import { HealthConnectPrompt, useHealthToday } from "@/components/health/today-card";
-import { PremiumBanner } from "@/components/premium/home-banner";
 import { QueryError } from "@/components/query-error";
 import { TodaySkeleton } from "@/components/skeletons";
 import { Card, FadeIn, InsightCard, Skeleton, Text } from "@/components/ui";
@@ -63,7 +62,6 @@ function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
         <>
           <HydrationAndHealth />
           <TodayWeight />
-          <PremiumBanner />
           {/* Design 16: workouts for free users. */}
           <WorkoutUnlockBanner />
         </>

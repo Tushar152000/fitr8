@@ -2,7 +2,9 @@ import { Global, Module } from "@nestjs/common";
 import { ENV, type Env } from "../../config/config.module.js";
 import { BillingController } from "./billing.controller.js";
 import { BillingService } from "./billing.service.js";
+import { RAZORPAY, RazorpayClient } from "./razorpay.js";
 import { REVENUECAT, RevenueCatClient } from "./revenuecat.js";
+import { WebBillingService } from "./web-billing.service.js";
 
 /**
  * FITR8 Pro (docs/PREMIUM.md). Owns entitlements and billing_events. Global: quotas in meals,
@@ -13,6 +15,13 @@ import { REVENUECAT, RevenueCatClient } from "./revenuecat.js";
   controllers: [BillingController],
   providers: [
     BillingService,
+    WebBillingService,
+    {
+      provide: RAZORPAY,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        new RazorpayClient({ keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET }),
+    },
     {
       provide: REVENUECAT,
       inject: [ENV],
@@ -23,6 +32,6 @@ import { REVENUECAT, RevenueCatClient } from "./revenuecat.js";
         }),
     },
   ],
-  exports: [BillingService],
+  exports: [BillingService, WebBillingService],
 })
 export class BillingModule {}

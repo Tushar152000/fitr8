@@ -47,8 +47,14 @@ export interface BillingDto {
   proUntil: string | null;
   lifetime: boolean;
   willRenew: boolean;
-  /** Store the subscription was bought in (APP_STORE, PLAY_STORE, TEST…), for "manage subscription". */
+  /** Where it was bought (RAZORPAY = the website; APP_STORE, PLAY_STORE, TEST…), for "manage subscription". */
   store: string | null;
+  /**
+   * Website Premium (Razorpay) only: "trial" (free days, first charge at `proUntil`), "active",
+   * "cancelling" (ends at `proUntil`, no more charges), "due" (a payment failed: locked until paid),
+   * "ended"; null otherwise.
+   */
+  webStatus: WebStatus | null;
   /** Yearly or monthly Premium, from the product bought; null on Free or when unknown. */
   period: "year" | "month" | null;
   limits: {
@@ -80,3 +86,50 @@ export interface ProRequiredDetails {
   reason: "pro_required";
   feature: PremiumFeature;
 }
+
+// ── Website Premium (Razorpay, 2026-12-02) ─────────────────────────────────
+
+export type WebStatus = "trial" | "active" | "cancelling" | "due" | "ended";
+export type WebPeriod = "month" | "year";
+
+/** GET /api/billing/web — what the website's Premium page shows the signed-in user. */
+export interface WebOfferDto {
+  /** False until the API has Razorpay keys: the page shows "coming soon". */
+  enabled: boolean;
+  /** Razorpay key id for Checkout (public by design). */
+  keyId: string | null;
+  plans: { period: WebPeriod; amountPaise: number; trialDays: number }[];
+  /** This account pays the team price (₹1). */
+  team: boolean;
+  /** A new subscription would start with the free trial. */
+  trialEligible: boolean;
+  /** The user's Premium now (same as GET /api/billing). */
+  billing: BillingDto;
+  /** A website subscription the user can cancel (not already ending), if any. */
+  cancellable: boolean;
+  /** Successful payments, newest first (up to 24). */
+  payments: { id: string; amountPaise: number; paidAt: string; period: WebPeriod | null }[];
+}
+
+/** POST /api/billing/web/subscribe — start Razorpay Checkout for a plan. */
+export const WebSubscribeSchema = z.object({ period: z.enum(["month", "year"]) });
+export type WebSubscribeInput = z.infer<typeof WebSubscribeSchema>;
+
+/** What Razorpay Checkout needs (prices come from the server, never the page). */
+export interface WebSubscribeDto {
+  subscriptionId: string;
+  keyId: string;
+  period: WebPeriod;
+  /** First charge (0 during a free trial: only Razorpay's refundable check). */
+  amountPaise: number;
+  trialDays: number;
+  prefill: { name: string | null; email: string | null };
+}
+
+/** POST /api/billing/web/verify — Checkout's success handler, checked with the key secret. */
+export const WebVerifySchema = z.object({
+  subscriptionId: z.string().regex(/^sub_[A-Za-z0-9]{6,40}$/),
+  paymentId: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
+  signature: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type WebVerifyInput = z.infer<typeof WebVerifySchema>;

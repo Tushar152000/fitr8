@@ -617,6 +617,8 @@ export interface WaterDayDto {
   consumedMl: number;
   logs: { id: string; ml: number }[];
   remind: boolean;
+  /** The user's glass size (ml): one "+" tap on the Home card. PUT /api/water/glass changes it. */
+  glassMl: number;
 }
 
 // ── Workouts ──────────────────────────────────────────────────────────────

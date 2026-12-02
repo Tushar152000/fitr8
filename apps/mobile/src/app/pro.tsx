@@ -1,23 +1,18 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { BillingNotes } from "@/components/premium/paywall/billing-notes";
-import { CompareTable } from "@/components/premium/paywall/compare-table";
-import { FEATURES } from "@/components/premium/paywall/data";
-import { Faq } from "@/components/premium/paywall/faq";
-import { FeatureList } from "@/components/premium/paywall/feature-list";
-import { PaywallFooter } from "@/components/premium/paywall/paywall-footer";
-import { PlanPicker } from "@/components/premium/paywall/plan-picker";
-import { PaywallHero } from "@/components/premium/paywall/paywall-hero";
-import { PageHeader, Screen, SectionLabel } from "@/components/ui";
+import { View } from "react-native";
+import { CompareTable } from "@/components/premium/info/compare-table";
+import { FEATURES } from "@/components/premium/info/data";
+import { FeatureList } from "@/components/premium/info/feature-list";
+import { PremiumHero } from "@/components/premium/info/hero";
+import { Button, PageHeader, Screen, Text } from "@/components/ui";
 import { track } from "@/lib/analytics";
-import type { PaywallSource } from "@/lib/premium";
-import { usePaywall } from "@/lib/use-paywall";
+import type { PremiumSource } from "@/lib/premium";
+import { useColors } from "@/lib/theme";
+import { usePremiumScreen } from "@/lib/use-premium-screen";
 
-const SOURCES: PaywallSource[] = [
-  "home_banner",
-  "home_header",
+const SOURCES: PremiumSource[] = [
   "profile",
-  "onboarding",
   "locked_photo",
   "locked_barcode",
   "locked_label",
@@ -29,24 +24,23 @@ const SOURCES: PaywallSource[] = [
 ];
 
 /**
- * Design 14c: the Premium screen. Opened from the Today banner, Profile, a locked feature's sheet
- * (`?source=`), or once after onboarding. Prices come from the store (Google Play / App Store through
- * RevenueCat) and the per-month, per-day and savings figures are computed from them; until store
- * billing is connected, "Get Premium" is a one-tap test purchase (docs/PREMIUM.md "Buying").
+ * The Premium screen: informational only. The app sells nothing (owner decision 2026-12-02; App
+ * Store 3.1.1 / 3.1.3, Google Play payments policy; see lib/premium.ts), so there are no prices, no
+ * buy / trial / restore buttons and nothing that says where Premium is sold. It shows what Premium
+ * adds (a preview of the feature the person came for, `?source=`), the features and the Free vs
+ * Premium table, the account's plan and a neutral "Check again" that re-reads the server
+ * (POST /api/billing/refresh): Premium on the account closes the screen and unlocks the feature.
  *
- * First screen (redesign 2026-11-28): a personal headline from the goal, a living preview of the
- * feature the person came for (`source`), three outcome lines, then the plan picker and the sticky
- * button; features, comparison, billing notes and FAQ sit below under "Everything in Premium".
- *
- * Never blocks: the back button and "Continue with Free" always return to where the user was. Already
- * Premium (a stale link, a reload): nothing to sell; usePaywall leaves, back or to Profile.
+ * Never blocks: back and "Close" return to where the user was. Already Premium (a stale link, a
+ * reload): usePremiumScreen leaves, back or to Profile.
  */
 export default function ProScreen() {
+  const c = useColors();
   const params = useLocalSearchParams<{ source?: string }>();
-  const source: PaywallSource = SOURCES.includes(params.source as PaywallSource)
-    ? (params.source as PaywallSource)
+  const source: PremiumSource = SOURCES.includes(params.source as PremiumSource)
+    ? (params.source as PremiumSource)
     : "profile";
-  const paywall = usePaywall(source);
+  const screen = usePremiumScreen(source);
   const [open, setOpen] = useState<string>(
     source === "workout_tab" || source === "locked_workouts"
       ? "workouts"
@@ -55,25 +49,37 @@ export default function ProScreen() {
         : FEATURES[0]!.key,
   );
 
-  if (paywall.alreadyPremium) return null;
+  if (screen.premium) return null;
+
+  const status =
+    screen.billing?.webStatus === "due" ? "Premium is paused: a payment is due." : "Your account is on the free plan.";
 
   return (
-    <Screen footer={<PaywallFooter paywall={paywall} />}>
-      <PageHeader eyebrow="FITR8" title="Premium" onBack={paywall.close} />
-      <PaywallHero source={source} />
-      <PlanPicker
-        loading={paywall.loadingPrices}
-        picked={paywall.picked}
-        disabled={paywall.busy !== null}
-        onPick={paywall.pick}
-        saving={paywall.saving}
-        perDayUnder={paywall.perDayUnder}
-        perMonth={paywall.perMonth}
-        yearPrice={paywall.yearPrice}
-        monthPrice={paywall.monthPrice}
-      />
-      {/* Detail for those who want it, below the first screen. */}
-      <SectionLabel>Everything in Premium</SectionLabel>
+    <Screen
+      footer={
+        <View style={{ gap: 8 }}>
+          <Text variant="labelMedium" color={c.ink2} center accessibilityLiveRegion="polite">
+            {screen.note ?? status}
+          </Text>
+          <Button height={50} variant="secondary" onPress={screen.check} loading={screen.checking}>
+            Check again
+          </Button>
+          <Text
+            variant="captionStrong"
+            color={c.ink2}
+            center
+            onPress={screen.close}
+            accessibilityRole="button"
+            suppressHighlighting
+            style={{ paddingVertical: 6 }}
+          >
+            Close
+          </Text>
+        </View>
+      }
+    >
+      <PageHeader eyebrow="FITR8" title="Premium" onBack={screen.close} />
+      <PremiumHero source={source} />
       <FeatureList
         open={open}
         onExpand={(key) => {
@@ -82,8 +88,6 @@ export default function ProScreen() {
         }}
       />
       <CompareTable />
-      <BillingNotes testMode={paywall.testMode} storeName={paywall.storeName} storeSettings={paywall.storeSettings} />
-      <Faq storeSettings={paywall.storeSettings} />
     </Screen>
   );
 }

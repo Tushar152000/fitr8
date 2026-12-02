@@ -17,6 +17,9 @@ Baseline: HEAD 107c0ee, 2026-11-11.
 
 ## Medium
 
+- **App Store review of web-only Premium (2026-12-02):** a non-reader app that unlocks web-bought Premium without offering IAP can be rejected under 3.1.3(b). Mitigation in code: the app shows no price/buy/link and the in-app Terms omit where it's sold (`inAppLegalDoc`). Fallback: Apple IAP via the dormant RevenueCat code.
+- **Razorpay go-live (2026-12-02):** needs KYC + Subscriptions enabled + live keys + webhook (docs/PREMIUM.md Setup). Without keys `/premium` shows "opens soon" and production has no way to buy (test purchases are off in production).
+
 - **iOS build with RN Firebase unverified (2026-11-13).** `app.config.ts` forces iOS `useFrameworks: "dynamic"` (RN Firebase v27 requirement; officially tested on Expo 58, we are on 57). Never built for iOS here (Linux); first EAS iOS build may fail in pods (worklets, purchases). Android release build verified.
 
 8. 500s instead of 400: unvalidated `?date` (meals, dashboard), invalid onboarding timezone, workout plan find-then-create race (P2002; GET `/water` + `/workouts/today` in parallel), label save twice (duplicate Food / P2002), OFF timeout.

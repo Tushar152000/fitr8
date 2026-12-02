@@ -69,7 +69,7 @@ export default function RemindersScreen() {
   const full = reminders.length >= max;
   // Free plan at its 3 reminders: more is a Premium feature, not a hard wall.
   const { locked, isPremium } = usePremium();
-  const upgradeForMore = locked("reminders", reminders.length);
+  const atFreeLimit = locked("reminders", reminders.length);
 
   async function create() {
     const value = text.trim();
@@ -199,7 +199,7 @@ export default function RemindersScreen() {
           error={parseError}
           max={max}
           full={full}
-          upgradeForMore={upgradeForMore}
+          atFreeLimit={atFreeLimit}
           parsing={parsing}
           onCreate={create}
         />

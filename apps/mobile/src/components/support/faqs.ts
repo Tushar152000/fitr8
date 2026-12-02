@@ -1,4 +1,4 @@
-import { PLATFORM_HEALTH_APP, PLATFORM_STORE } from "@/components/health/status";
+import { PLATFORM_HEALTH_APP } from "@/components/health/status";
 /**
  * Help & support → FAQs. DRAFT (2026-11-26), written from how the app works today (docs/PREMIUM.md,
  * docs/HEALTH.md, packages/domain nutrition/progress rules): awaiting product review. Keep answers
@@ -23,8 +23,8 @@ export const FAQS: { q: string; a: string }[] = [
     a: `Free: typing meals, calorie and protein targets, water and weight tracking, 3 custom reminders and ${PLATFORM_HEALTH_APP}. Premium adds photo scanning (10 a day), barcode and label scanning, the AI coach (40 messages a day), your weekly workout plan and unlimited reminders.`,
   },
   {
-    q: "How do I cancel Premium?",
-    a: `Premium is billed by ${PLATFORM_STORE}, so you cancel it there (Profile → Manage subscription opens the right page). Deleting your FITR8 account does not stop the store billing you.`,
+    q: "Premium isn't showing on this phone",
+    a: "Make sure you're signed in to the same FITR8 account, then pull down on Home to refresh.",
   },
   {
     q: "How does my streak work?",

@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Text } from "@/components/ui";
 import { makeStyles, useColors } from "@/lib/theme";
 import { TIERS, type TierValue } from "./data";
-import { PaywallGroup } from "./group";
+import { InfoGroup } from "./group";
 import { useListStyles } from "./list-styles";
 
 /** Design 14c "Free and Premium": the feature-by-feature comparison table. */
@@ -12,7 +12,7 @@ export function CompareTable() {
   const styles = useStyles();
   const list = useListStyles();
   return (
-    <PaywallGroup label="Free and Premium">
+    <InfoGroup label="Free and Premium">
       <View style={list.list}>
         <View style={styles.tierRow} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <View style={{ flex: 1 }} />
@@ -42,7 +42,7 @@ export function CompareTable() {
           </View>
         ))}
       </View>
-    </PaywallGroup>
+    </InfoGroup>
   );
 }
 

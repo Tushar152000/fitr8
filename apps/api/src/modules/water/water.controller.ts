@@ -1,5 +1,11 @@
-import { Controller, Delete, Get, HttpCode, Param, Post } from "@nestjs/common";
-import { WaterAddSchema, type WaterAddInput, type WaterDayDto } from "@fitr8/contracts";
+import { Controller, Delete, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import {
+  WaterAddSchema,
+  WaterGlassSchema,
+  type WaterAddInput,
+  type WaterDayDto,
+  type WaterGlassInput,
+} from "@fitr8/contracts";
 import { UserId } from "../../common/auth/decorators.js";
 import { ZodBody } from "../../common/http/zod.js";
 import { wire } from "../../common/http/wire.js";
@@ -29,6 +35,16 @@ export class WaterController {
     const date = await this.users.today(userId);
     await this.water.add(userId, date, ml);
     return wire(this.water.getDay(userId, date));
+  }
+
+  /** Change the glass size (one "+" tap); returns the updated day. */
+  @Put("glass")
+  async glass(
+    @UserId() userId: string,
+    @ZodBody(WaterGlassSchema) { ml }: WaterGlassInput,
+  ): Promise<WaterDayDto> {
+    await this.water.setGlass(userId, ml);
+    return wire(this.water.getDay(userId, await this.users.today(userId)));
   }
 
   /** Undo one water entry. */

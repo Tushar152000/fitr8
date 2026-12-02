@@ -145,6 +145,13 @@ describe("Premium features", () => {
     });
     const proRequired = (feature: string) => ({ reason: "pro_required", feature });
 
+    // No photo is even uploaded on the free plan (2026-12-02: "snap is only for Premium").
+    const upload = await agent
+      .post("/api/meals/upload-url")
+      .send({ contentType: "image/jpeg", sizeBytes: 1000 })
+      .expect(402);
+    expect(upload.body.details).toEqual(proRequired("photo_scan"));
+
     const photo = await agent
       .post("/api/meals")
       .send({ source: "PHOTO", mealType: "LUNCH", photoKey: `meals/${userId}/a.jpg` })

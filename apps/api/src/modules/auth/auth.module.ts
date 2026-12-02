@@ -6,7 +6,7 @@ import { AuthEventsService } from "./auth-events.service.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthGuard } from "./auth.guard.js";
 import { AuthService } from "./auth.service.js";
-import { APPLE_ID } from "./apple/apple-id.js";
+import { APPLE_ID, APPLE_WEB_ID } from "./apple/apple-id.js";
 import { AppleIdClient } from "./apple/apple-id.client.js";
 import { GoogleOidcClient } from "./google/google-oidc.client.js";
 import { GOOGLE_OIDC } from "./google/oidc.js";
@@ -47,6 +47,17 @@ import { SessionsController } from "./sessions.controller.js";
       useFactory: (env: Env) =>
         new AppleIdClient({
           clientId: env.APPLE_CLIENT_ID,
+          teamId: env.APPLE_TEAM_ID,
+          keyId: env.APPLE_KEY_ID,
+          privateKey: env.APPLE_PRIVATE_KEY,
+        }),
+    },
+    {
+      provide: APPLE_WEB_ID,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        new AppleIdClient({
+          clientId: env.APPLE_SERVICES_ID,
           teamId: env.APPLE_TEAM_ID,
           keyId: env.APPLE_KEY_ID,
           privateKey: env.APPLE_PRIVATE_KEY,

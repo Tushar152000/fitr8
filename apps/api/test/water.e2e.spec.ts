@@ -12,10 +12,28 @@ describe("water", () => {
     await t.http().get("/api/water").expect(401, { error: "Not signed in" });
   });
 
-  it("asks for onboarding first", async () => {
-    const { agent } = await t.signIn();
+  it("asks for onboarding first, and saves nothing before it", async () => {
+    const { userId, agent } = await t.signIn();
     const res = await agent.get("/api/water").expect(404);
     expect(res.body.error).toBe("Finish onboarding first");
+    await agent.post("/api/water").send({ ml: 250 }).expect(404);
+    await agent.put("/api/water/glass").send({ ml: 300 }).expect(404);
+    expect(await t.prisma.waterLog.count({ where: { userId } })).toBe(0);
+  });
+
+  it("keeps the glass size on the account", async () => {
+    const { agent } = await t.signIn();
+    await onboard(agent);
+    expect((await agent.get("/api/water").expect(200)).body.glassMl).toBe(250);
+
+    const day = await agent.put("/api/water/glass").send({ ml: 300 }).expect(200);
+    expect(day.body.glassMl).toBe(300);
+    expect((await agent.get("/api/water").expect(200)).body.glassMl).toBe(300);
+
+    // Only the offered sizes.
+    await agent.put("/api/water/glass").send({ ml: 275 }).expect(400);
+    await agent.put("/api/water/glass").send({ ml: "300" }).expect(400);
+    expect((await agent.get("/api/water").expect(200)).body.glassMl).toBe(300);
   });
 
   it("logs, totals and undoes glasses", async () => {
@@ -44,7 +62,17 @@ describe("water", () => {
     await agent.post("/api/water").send({ ml: 250 }).expect(201);
     const before = await agent.get("/api/water").expect(200);
     expect(Object.keys(before.body).sort()).toEqual(
-      ["caution", "consumedMl", "date", "logs", "reason", "remind", "targetMl", "tip"].sort(),
+      [
+        "caution",
+        "consumedMl",
+        "date",
+        "glassMl",
+        "logs",
+        "reason",
+        "remind",
+        "targetMl",
+        "tip",
+      ].sort(),
     );
     expect(before.body.logs).toEqual([{ id: expect.any(String), ml: 250 }]);
     // Water never creates a workout plan…

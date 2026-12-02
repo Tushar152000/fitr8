@@ -15,7 +15,7 @@ import { Text } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { choiceParams, dayFromParam, mealFromParam } from "@/lib/meal-param";
 import { compressPhoto, uploadPhoto } from "@/lib/photo";
-import { handlePremiumError } from "@/lib/premium";
+import { handlePremiumError, lockedNow, openPremium } from "@/lib/premium";
 import { useCameraAutoPermission } from "@/lib/use-camera-auto-permission";
 import { useScanLimit } from "@/lib/use-scan-limit";
 import { haptic } from "@/lib/haptics";
@@ -54,8 +54,15 @@ export default function LabelCamera() {
     }
   }
 
+  /** Label reading is Premium: checked before the photo is taken or picked, never after. */
+  async function allowed() {
+    if (!(await lockedNow("label_scan"))) return true;
+    openPremium("label_scan", choice);
+    return false;
+  }
+
   async function shoot() {
-    if (!camera.current || !ready) return;
+    if (!camera.current || !ready || !(await allowed())) return;
     try {
       haptic.press(); // the shutter
       const photo = await camera.current.takePictureAsync({ quality: 0.95 });
@@ -66,6 +73,7 @@ export default function LabelCamera() {
   }
 
   async function pick() {
+    if (!(await allowed())) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
     const asset = result.canceled ? null : result.assets[0];
     if (asset) await submit(asset);

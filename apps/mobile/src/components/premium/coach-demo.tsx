@@ -26,7 +26,7 @@ function useShowAt(t: SharedValue<number>, from: number, until = 0.95) {
 }
 
 /**
- * A short looping chat for the paywall's coach preview: the user asks, the coach "types" (three
+ * A short looping chat for the Premium screen's coach preview: the user asks, the coach "types" (three
  * dots), then answers with a meal that fits the day. Illustrative copy, not the user's data.
  * Reduce Motion: the finished chat, still.
  */

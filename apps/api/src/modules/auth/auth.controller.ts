@@ -107,6 +107,21 @@ export class AuthController {
     return this.auth.signInWithApple(body, clientMeta(req));
   }
 
+  /**
+   * Website: Sign in with Apple (Apple JS popup) → the session cookie. Same body as the app's;
+   * the identity token's audience is the website's Services ID.
+   */
+  @Post("apple/web")
+  @HttpCode(204)
+  async appleWeb(
+    @ZodBody(AppleSignInSchema) body: AppleSignInInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const session = await this.auth.signInWithAppleWeb(body, clientMeta(req));
+    this.cookies.setSession(res, session.token, session.absoluteExpiresAt);
+  }
+
   /** Ends this session (cookie or bearer). Always 204, signed in or not, and clears the cookie. */
   @Post("signout")
   @HttpCode(204)

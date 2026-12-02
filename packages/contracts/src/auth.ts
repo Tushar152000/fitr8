@@ -64,6 +64,8 @@ export interface ProvidersDto {
   google: boolean;
   /** Sign in with Apple (the iOS app shows its button only when this is true). */
   apple: boolean;
+  /** The website's Sign in with Apple client id (Services ID), or null when it is off. Public. */
+  appleWeb: string | null;
   dev: boolean;
 }
 

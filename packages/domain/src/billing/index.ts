@@ -145,3 +145,4 @@ export function accessFromEvent(
       return null;
   }
 }
+export * from "./razorpay.js";

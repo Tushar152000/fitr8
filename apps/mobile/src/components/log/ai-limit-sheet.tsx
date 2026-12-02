@@ -8,7 +8,10 @@ import { useColors } from "@/lib/theme";
 
 export type ScanUsage = UsageDto;
 
-/** Design 9c: shown on HTTP 429 from a photo scan. Typing a meal is always free. */
+/**
+ * Design 9c: shown on HTTP 429 from a photo scan. Typing a meal is always free. Free plan: what
+ * Premium includes, as information only (the app sells nothing, lib/premium.ts).
+ */
 export function AiLimitSheet({
   open,
   onClose,
@@ -66,18 +69,7 @@ export function AiLimitSheet({
           </Text>
         </Card>
       )}
-      {usage?.plan !== "PRO" && (
-        <Button
-          onPress={() => {
-            onClose();
-            router.push("/pro");
-          }}
-        >
-          See FITR8 Premium
-        </Button>
-      )}
       <Button
-        variant="secondary"
         icon={Keyboard}
         onPress={() => {
           onClose();

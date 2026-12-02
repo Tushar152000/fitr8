@@ -475,6 +475,8 @@ export class UsersService {
       select: { createdAt: true },
     });
     if (!user) throw notFound("User");
+    // Website Premium must stop charging before the account closes (2026-12-02).
+    await this.billing.stopRenewalsForDeletion(userId);
     const said = reasons.length > 0 || Boolean(feedback);
     const deleteAfter = new Date(now.getTime() + ACCOUNT_DELETE_GRACE_DAYS * 86_400_000);
     await this.prisma.$transaction([

@@ -1,7 +1,12 @@
 # FITR8 Premium
 
-Decided 2026-11-19 (replaces the 2026-10-13 plan of ₹199/month). Bought in the phone app through the
-App Store / Google Play (RevenueCat). The web only shows your plan.
+Decided 2026-11-19 (replaces the 2026-10-13 plan of ₹199/month). **Since 2026-12-02 Premium is
+bought only on the website** (fitr8.com/premium, Razorpay subscriptions: UPI AutoPay or card) and
+unlocks in the app through the user's account. The phone app sells nothing: no prices, no buy
+buttons, no links or text pointing to the website (Apple 3.1.1 / 3.1.3 and Google Play payments
+policy). Review risk on iOS: Apple's 3.1.3(b) expects web-bought items to also be offered as in-app
+purchases for non-reader apps; if App Review objects, add Apple IAP on iPhone (RevenueCat code is
+still in the API).
 
 ## Plans (what users see)
 
@@ -44,26 +49,66 @@ Cancel anytime; trial eligibility and renewal terms apply.
 | Data export                                 | by email on request (free copy of all data, a user right)                              | CSV download in the app     |
 | Health app connection                       | ✓                                                                                      | ✓ + insights                |
 
-- **Every Premium feature opens the same Premium screen** when a free user taps it (barcode,
-  photo scan, coach, workout plan, 4th reminder, insights, reports). After buying, it unlocks at once.
-- **First login:** the Premium screen shows once, right after onboarding ("Your plan is ready"), with
-  "Continue with Free". Stores require it to be closable, with Restore purchases and the terms.
-- **Profile:** "Go Premium"; Premium users see their plan, renewal date and Manage subscription.
+- **Every Premium feature opens the same Premium info screen** in the app when a free user taps it
+  (barcode, photo scan, coach, workout plan, 4th reminder, insights, reports): what Premium
+  includes, nothing to buy. Bought on the website, it unlocks in the app at once.
+- **No first-login paywall** in the app (since 2026-12-02).
+- **Profile:** the plan and its state; no upgrade or manage buttons in the app. Managing and
+  cancelling is on the website's `/premium`.
 - **Always on:** the rules above apply to every user in every environment; there is no switch. Rules
   and tests: `packages/domain/src/billing` (`dailyLimits`, `isPro`, `accessFromEvent`).
 
-## Buying
+## Buying (website, Razorpay)
 
-- **Now (testing): one-tap test purchase.** While store billing isn't connected (no
-  `REVENUECAT_SECRET_KEY` on the API), "Get Premium" calls `POST /api/billing/test-purchase`
-  `{period}` and the user is Premium at once for 30 or 365 days, no money involved. The screen says
-  "Test purchase: no money is charged". Profile shows "End test Premium" (`DELETE` the same route,
-  back to Free). `GET /api/billing` returns `testPurchases: true`. This works in production too, so
-  **anyone with the app can get Premium free** until the step below.
-- **Before a public store release:** connect store billing (Setup below: store products, RevenueCat,
-  `REVENUECAT_ENABLED=true` with its secrets, app SDK keys in a new build). Test purchases then switch
-  off by themselves (404) and the app buys through the App Store / Google Play. Apple and Google
-  require their own billing for digital subscriptions, so this must happen before the app is public.
+- **Where:** `/premium` on the website (`apps/web/src/app/(marketing)/premium/`). Every "Get
+  Premium" on the site links there. Signed out: the plans and "Log in to continue"
+  (`/login?next=/premium`; Google, or **Sign in with Apple** on the web for people who signed up on
+  iPhone with Apple). Signed in: their plan, the plan picker, Razorpay Checkout, cancel, payments.
+- **Prices:** ₹189/month, ₹1,999/year (`WEB_PRICES_PAISE`, `@fitr8/domain/billing` `razorpay.ts`),
+  always set by the API, never by the page.
+- **Free trial:** 30 days on a first subscription, once per account (`trialEligible`): the
+  subscription is created with `start_at` = now + 30 days; Checkout sets up the mandate (Razorpay's
+  small refundable auth); first charge on day 31. Cancelling during the trial keeps the free days.
+- **Team ₹1:** accounts whose **verified** sign-in email is in `BILLING_TEAM_EMAILS` (default:
+  divyam070707@gmail.com, aman123ktr@gmail.com, chuhantushar538@gmail.com, mukund102.ms@gmail.com)
+  pay ₹1 for any plan, charged at once (no trial), as real Razorpay payments (₹1 plans are created
+  automatically). Checked on the server only (`isTeamMember`).
+- **Lock when due:** Premium lasts until the paid period ends (`current_end`). A failed renewal
+  (`pending` / `halted`) locks Premium at once until a payment succeeds; no grace period. Paying
+  again on `/premium` first ends the unpaid subscription, so nobody is charged twice.
+- **Cancel:** on `/premium` → no more charges (`cancel_at_cycle_end`), Premium until the period
+  ends. **Deleting the account** cancels every live subscription first (refused with 502 if
+  Razorpay can't be reached, so a closed account is never charged).
+- **Payments ledger:** `razorpay_payments` (id, amount, date, method, subscription); kept after
+  account deletion (user id stays as a bare id) for tax records; shown on `/premium`.
+- **No test purchases in production** (`BillingService.testPurchases` is false when
+  `APP_ENV=production` or any real billing is configured), and test-purchase entitlements (store
+  TEST) stop counting once payments are live.
+
+## How it works
+
+```
+Web /premium → GET /api/billing/web (prices for this user, trial, plan, payments)
+            → POST /api/billing/web/subscribe {period} → Razorpay subscription (plan created once per price)
+            → Razorpay Checkout (UPI AutoPay / card) → POST /api/billing/web/verify {ids, signature}
+API: HMAC(payment|subscription, key secret) ok + the subscription is the caller's → re-reads it from
+     Razorpay → razorpay_subscriptions + payments → entitlements (store RAZORPAY)
+Razorpay → POST /api/billing/razorpay (webhook, X-Razorpay-Signature over the raw body, every
+     subscription.* event; deduped by X-Razorpay-Event-Id) → re-reads the subscription
+App / site open: GET /api/billing re-reads any subscription that is due (trial or period over),
+     stale (> 1 day) or an unfinished checkout; POST /api/billing/refresh re-reads all live ones
+```
+
+- Rules (pure, tested): `packages/domain/src/billing/razorpay.ts` (`accessFromSubscription`:
+  created → nothing; authenticated → the trial; active → until `current_end`; pending/halted/paused
+  → locked now; cancelled → what was paid/trial; completed/expired → last period).
+- API: `modules/billing/web-billing.service.ts` (owns `razorpay_plans`, `razorpay_subscriptions`,
+  `razorpay_payments`; writes `entitlements`), `razorpay.ts` (REST port, `RazorpayClient`), routes in
+  `billing.controller.ts`. e2e: `apps/api/test/billing-web.e2e.spec.ts` (fake Razorpay).
+- `/api/me.plan`, `/api/billing` (adds `webStatus`: trial | active | cancelling | due | ended),
+  `/api/usage`, and every quota read the same entitlement. A Premium feature on the free plan
+  returns **402** `{ reason: "pro_required", feature }`.
+- RevenueCat (store billing) code stays in the API, unused, in case Apple requires IAP on iPhone.
 
 ## Not built yet (to tackle one by one)
 
@@ -83,50 +128,40 @@ Cancel anytime; trial eligibility and renewal terms apply.
 - [ ] **Detailed weekly reports** and **monthly progress reports** (Premium): define contents first.
 - [ ] **Formatted report export** (Premium), beside the free CSV.
 
-## How it works
-
-```
-App: Purchases.configure({ appUserID: <FITR8 user id> })  ← identifyPurchaser() after sign-in
-App: Premium screen → purchasePackage → POST /api/billing/refresh  (limits lift immediately)
-RevenueCat → POST /api/billing/revenuecat  (webhook; Authorization header = REVENUECAT_WEBHOOK_AUTH)
-API: re-reads the customer from RevenueCat (REVENUECAT_SECRET_KEY) → entitlements row
-API: /api/me.plan, /api/billing, /api/usage, coach + label checks read BillingService
-```
-
-- **`billing` module** (`apps/api/src/modules/billing`) owns `entitlements` (one row per subscriber:
-  `proUntil`, `lifetime`, `willRenew`, store, product, environment, `syncedAt`) and `billing_events`
-  (webhook ids already handled; RevenueCat delivers at least once and reuses the id on retries).
-- With `REVENUECAT_SECRET_KEY` every webhook re-reads the affected customers from
-  `GET /v1/subscribers/{id}` (RevenueCat's advice); without it the event's own fields are applied,
-  never over a newer state (`event_timestamp_ms` vs `syncedAt`). TRANSFER needs the key.
-- Sandbox purchases count (App Review buys in sandbox on the production app).
-- Routes: `GET /api/billing` (plan, renewal, limits, `testPurchases`), `POST /api/billing/refresh`
-  (after purchase or restore), `POST/DELETE /api/billing/test-purchase` (testing only),
-  `POST /api/billing/revenuecat` (public, header-authenticated). A Premium feature on the free plan
-  returns **402** `{ reason: "pro_required", feature }`; a used-up Premium limit returns 429.
-
 ## App
 
-- `apps/mobile/src/lib/premium.ts`: the one gate. `usePremium().locked(feature)` reads
-  `GET /api/billing` limits; `openPremium(feature)` opens the Premium screen led by that feature;
-  `handlePremiumError(err)` does the same for any 402 `pro_required` the API returns.
-- Entry points: Today banner (free users, design 14), Profile plan card (14a), and every Premium
-  feature a free user taps: photo, barcode and label scanning and the coach open the locked sheet
-  (14b, with the free path "Type this meal instead"); a 4th reminder opens the Premium screen. A 402
-  from the API (`handlePremiumError`) opens the same sheet. Designs: docs/DESIGN.md "Premium upsell
-  and paywall".
-- `GET /api/usage` adds `typedMeals {today, thisMonth}` (meals logged by typing) for the banner and
-  the Profile usage strip; `GET /api/billing` adds `period` (year / month).
-- First login: Today (`usePremiumIntro`) opens Premium once per user (flag in secure storage) for a
-  free user whose `profile.onboardedAt` is within the last 24 hours, so it also works after web
-  onboarding.
-- Premium screen: `apps/mobile/src/app/pro.tsx` (modal), design in docs/DESIGN.md "Premium screen".
-  Prices and trial from the store (RevenueCat); without store plans it shows the launch prices and,
-  while `testPurchases` is on, buys with the one-tap test purchase. Restore purchases, Terms / Privacy and renewal terms (App Store 3.1.1 / 3.1.2).
-- `react-native-purchases` is native: it needs a new EAS build (Expo Go runs it in preview mode,
-  no real purchases). Analytics (docs/ANALYTICS.md): `premium_banner_*`, `premium_locked_*`, `paywall_viewed` (source), `paywall_plan_selected`, `paywall_feature_expanded`, `purchase_started/_succeeded/_failed/_cancelled`.
+- The app never sells: Premium features show a lock and open an informational Premium screen
+  (what Premium includes, "Check again" → `POST /api/billing/refresh`). No prices, no buy or trial
+  buttons, no store purchase, no restore, no website link. No first-login paywall.
+- Premium bought on the website shows when the app returns to the foreground (billing refetch) or
+  on Home pull-to-refresh. Profile shows the plan and its state (trial until, renews on, Premium
+  until, payment due) without saying where to manage it.
+- `react-native-purchases` stays installed but is never initialised (removing a native module needs
+  a store build).
 
 ## Setup (once, by you)
+
+1. **Razorpay account** (razorpay.com): finish KYC and activate **Subscriptions**; the website
+   must show Terms, Privacy, refund and cancellation terms (Terms §6), contact details and prices
+   (all on fitr8.com). Enable UPI AutoPay and cards for recurring payments.
+2. **API keys:** Dashboard → Account & Settings → API keys → generate **Live** keys. Store them with
+   `infra/gcp/setup.sh` (asks for `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, generates
+   `RAZORPAY_WEBHOOK_SECRET` and prints it) and it sets the GitHub variable `RAZORPAY_ENABLED=true`.
+   Plans are created by the API itself on the first checkout; nothing to set up in the dashboard.
+3. **Webhook:** Dashboard → Webhooks → Add: URL `https://api.fitr8.com/api/billing/razorpay`,
+   secret = the generated `RAZORPAY_WEBHOOK_SECRET`, events: all `subscription.*`.
+4. **Sign in with Apple on the website:** Apple Developer → Identifiers → Services IDs → new (e.g.
+   `com.fitr8.web`), enable Sign in with Apple, primary App ID `com.fitr8.app`, domain
+   `www.fitr8.com`, return URL `https://www.fitr8.com/login`. Set the GitHub variable
+   `APPLE_SERVICES_ID` to it (uses the existing Apple key secrets).
+5. **Deploy** (merge to main). Test with a team account (₹1, real), then a normal account in
+   Razorpay test mode locally (`rzp_test_…` keys in `.env`; production refuses test keys).
+6. **Optional:** `BILLING_TEAM_EMAILS` env to change the ₹1 accounts.
+
+### Store billing (not used since 2026-12-02)
+
+The RevenueCat + App Store / Google Play setup below is kept for reference, in case Apple requires
+in-app purchase on iPhone.
 
 1. **Stores** (after the app exists in each store):
    - App Store Connect → Subscriptions → group "FITR8 Premium" → `fitr8_pro_monthly` (₹189) and

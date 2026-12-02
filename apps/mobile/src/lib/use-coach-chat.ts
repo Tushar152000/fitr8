@@ -122,7 +122,7 @@ export function useCoachChat({ locked }: { locked: boolean }) {
   async function send(raw: string) {
     const message = raw.trim().slice(0, COACH_MAX_LENGTH);
     if (!message || sending) return;
-    // Free plan: the coach is Premium. Keep what they typed for after buying.
+    // Free plan: the coach is Premium. Keep what they typed in case Premium is on later.
     if (locked) {
       setDraft(message);
       return openPremium("coach");

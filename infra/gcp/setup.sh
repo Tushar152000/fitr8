@@ -18,7 +18,8 @@
 # S3_SECRET_ACCESS_KEY.
 #
 # Optional (Enter skips at the prompt; re-run later to add): APPLE_TEAM_ID, APPLE_KEY_ID,
-# APPLE_PRIVATE_KEY_FILE (path to the AuthKey_<id>.p8), REVENUECAT_SECRET_KEY (enables RevenueCat; the
+# APPLE_PRIVATE_KEY_FILE (path to the AuthKey_<id>.p8), RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET (website
+# Premium payments; the webhook secret is generated), REVENUECAT_SECRET_KEY (enables RevenueCat; the
 # webhook password is generated), SMTP_PASS (Gmail app password for the website contact form; also set
 # the repo variable SMTP_USER). Read it back with: gcloud secrets versions access latest --secret=<name>
 #
@@ -209,17 +210,31 @@ if secret_exists REVENUECAT_SECRET_KEY && ! secret_exists REVENUECAT_WEBHOOK_AUT
   echo "  gcloud secrets versions access latest --secret=REVENUECAT_WEBHOOK_AUTH --project=$PROJECT_ID"
 fi
 
+step "FITR8 Premium payments on the website: Razorpay (required to sell Premium)"
+# Razorpay Dashboard → Account & Settings → API keys (Live mode): rzp_live_… id and its secret.
+ask_optional_secret RAZORPAY_KEY_ID "Razorpay key id (rzp_live_...)"
+ask_optional_secret RAZORPAY_KEY_SECRET "Razorpay key secret"
+if secret_exists RAZORPAY_KEY_ID && ! secret_exists RAZORPAY_WEBHOOK_SECRET; then
+  # The secret Razorpay signs each webhook with: paste it into the Razorpay webhook once.
+  put_secret RAZORPAY_WEBHOOK_SECRET "$(openssl rand -hex 32)"
+  echo "  Razorpay → Account & Settings → Webhooks → Add: URL https://$API_DOMAIN/api/billing/razorpay,"
+  echo "  secret = gcloud secrets versions access latest --secret=RAZORPAY_WEBHOOK_SECRET --project=$PROJECT_ID"
+  echo "  events: every subscription.* event (authenticated, activated, charged, pending, halted, cancelled, completed, updated, paused, resumed)"
+fi
+
 step "Website contact form email (optional)"
 ask_optional_secret SMTP_PASS "Gmail app password for the contact form (set repo variable SMTP_USER too)"
 
 APPLE_ON=false
 secret_exists APPLE_TEAM_ID && secret_exists APPLE_KEY_ID && secret_exists APPLE_PRIVATE_KEY && APPLE_ON=true
+RAZORPAY_ON=false
+secret_exists RAZORPAY_KEY_ID && secret_exists RAZORPAY_KEY_SECRET && secret_exists RAZORPAY_WEBHOOK_SECRET && RAZORPAY_ON=true
 REVENUECAT_ON=false
 secret_exists REVENUECAT_SECRET_KEY && secret_exists REVENUECAT_WEBHOOK_AUTH && REVENUECAT_ON=true
 
 step "IAM"
 SECRETS=(DATABASE_URL AUTH_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET "$AI_KEY" S3_ENDPOINT S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY)
-OPTIONAL_SECRETS=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY REVENUECAT_SECRET_KEY REVENUECAT_WEBHOOK_AUTH SMTP_PASS GEMINI_API_KEY)
+OPTIONAL_SECRETS=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY REVENUECAT_SECRET_KEY REVENUECAT_WEBHOOK_AUTH SMTP_PASS GEMINI_API_KEY RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET)
 for s in "${SECRETS[@]}" "${OPTIONAL_SECRETS[@]}"; do
   secret_exists "$s" || continue
   gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$RUNTIME_SA" \
@@ -268,6 +283,7 @@ VARS=(
   "API_MIN_INSTANCES=$API_MIN_INSTANCES"
   "APPLE_CLIENT_ID=$([ "$APPLE_ON" = true ] && echo com.fitr8.app)"
   "REVENUECAT_ENABLED=$REVENUECAT_ON"
+  "RAZORPAY_ENABLED=$RAZORPAY_ON"
 )
 # Variables need admin on the repository; without it, print them for a repo admin (infra/owner-setup.sh
 # sets the web/API ones) instead of stopping halfway.

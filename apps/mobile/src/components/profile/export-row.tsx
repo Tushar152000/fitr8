@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Platform } from "react-native";
 import { MenuRow, StatusPill } from "@/components/ui";
 import { apiText, errorMessage } from "@/lib/api";
-import { handlePremiumError, openPaywall, usePremium } from "@/lib/premium";
+import { handlePremiumError, openPremiumScreen, usePremium } from "@/lib/premium";
 
 /**
  * Privacy & data → "Export my data": GET /api/export, a CSV of confirmed meal items, weigh-ins and
@@ -23,7 +23,7 @@ export function ExportRow() {
 
   async function exportCsv() {
     if (busy) return;
-    if (locked) return openPaywall("locked_export");
+    if (locked) return openPremiumScreen("locked_export");
     setBusy(true);
     setError(null);
     try {

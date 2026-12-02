@@ -86,7 +86,7 @@ export function DayHero({
   day: TrainingDayDto;
   today: string;
   restDay: RestDayCardio;
-  /** Free preview: gym sessions other than the week's sample open the plans. */
+  /** Free preview: gym sessions other than the week's sample explain Premium. */
   preview?: boolean;
   sampleDate?: string | null;
 }) {
@@ -116,10 +116,10 @@ export function DayHero({
 
   const sample = preview && day.date === sampleDate;
   const base = dayAction(day, isToday);
-  // Free preview: the sample session runs in full; other gym sessions unlock with Premium.
+  // Free preview: the sample session runs in full; other gym sessions are part of Premium.
   const action =
     preview && day.type === "gym" && !sample
-      ? { label: "Unlock this workout", onPress: () => openPremium("workouts") }
+      ? { label: "Part of Premium", onPress: () => openPremium("workouts") }
       : base && sample && day.type === "gym"
         ? { ...base, label: "Start free workout" }
         : base;

@@ -9,7 +9,6 @@ import { api, ApiError, setApiToken, setUnauthorizedHandler } from "./api";
 import { API_URL } from "./config";
 import { queryClient } from "./query";
 import { writeConversationId } from "./coach-store";
-import { forgetPurchaser, identifyPurchaser } from "./purchases";
 import { cancelCustomReminders, cancelRoutineReminders, cancelWaterReminders } from "./reminders";
 import { readToken, writeToken } from "./token-store";
 import type { Me } from "./types";
@@ -66,7 +65,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(async () => {
     setAnalyticsUser(null);
     await Promise.all([
-      forgetPurchaser(),
       cancelWaterReminders().catch(() => undefined),
       cancelCustomReminders().catch(() => undefined),
       cancelRoutineReminders().catch(() => undefined),
@@ -82,8 +80,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await api<Me>("/api/me");
       setState({ status: "signedIn", me });
       setAnalyticsUser(me.id);
-      // Ties store purchases to this account; never blocks the app if RevenueCat is unreachable.
-      identifyPurchaser(me.id).catch(() => undefined);
     } catch (err) {
       // Offline at launch: keep the token and let the user retry rather than signing them out.
       if (err instanceof ApiError && err.status === 401) await clear();

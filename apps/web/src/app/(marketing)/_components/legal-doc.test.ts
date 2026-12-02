@@ -1,4 +1,5 @@
 import {
+  inAppLegalDoc,
   LEGAL_DOC_IDS,
   LEGAL_DOCS,
   legalInline,
@@ -68,5 +69,26 @@ describe("LEGAL_DOCS", () => {
     expect(legalUrl(LEGAL_DOCS.privacy, "health-apps")).toBe(
       "https://www.fitr8.com/privacy#health-apps",
     );
+  });
+});
+
+describe("inAppLegalDoc", () => {
+  const textOf = (d: ReturnType<typeof inAppLegalDoc>) =>
+    [
+      d.intro,
+      ...d.summary,
+      ...d.sections.flatMap((s) => [s.title, ...s.blocks.flatMap(texts)]),
+    ].join("\n");
+
+  it("never tells app users where Premium is sold (store rules)", () => {
+    const terms = inAppLegalDoc(LEGAL_DOCS.terms);
+    expect(textOf(terms)).not.toMatch(/fitr8\.com\/premium|Razorpay/i);
+    expect(terms.sections.find((s) => s.id === "premium")?.blocks.length).toBeGreaterThan(0);
+    // The website keeps the full buying terms.
+    expect(allText("terms").join("\n")).toMatch(/fitr8\.com\/premium/);
+  });
+
+  it("leaves the other pages as they are", () => {
+    expect(inAppLegalDoc(LEGAL_DOCS.privacy)).toBe(LEGAL_DOCS.privacy);
   });
 });

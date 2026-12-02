@@ -139,6 +139,7 @@ model User {
   aiCalls           AiCall[]
   labelScans        LabelScan[]
   waterLogs         WaterLog[]
+  razorpaySubscriptions RazorpaySubscription[]
   coachChats        CoachConversation[]
   coachMemories     CoachMemory[]
   entitlement       Entitlement?
@@ -285,6 +286,8 @@ model Profile {
   remindDinner        Boolean       @default(false)
   /// Water reminders every 2 h, 9 am–9 pm; the app schedules them as local notifications.
   remindWater         Boolean       @default(false)
+  /// Home hydration card: one "+" tap adds this much (ml; one of GLASS_SIZES in @fitr8/contracts).
+  glassMl             Int           @default(250)
   /// Profile / Reminders "Meal reminders" (8:00, 13:00, 20:00; times in @fitr8/contracts
   /// REMINDER_SCHEDULE). Replaces remindLunch/remindDinner, which stay for older app builds.
   remindMeals         Boolean       @default(false)
@@ -933,6 +936,79 @@ model Entitlement {
 }
 
 /// RevenueCat webhook deliveries already handled (retries reuse the event id). Owned by `billing`.
+/// Razorpay plans we created (one per period and price), so each price is created once.
+model RazorpayPlan {
+  /// Razorpay's plan id (plan_…).
+  id          String   @id
+  /// month | year
+  period      String
+  amountPaise Int
+  createdAt   DateTime @default(now())
+
+  @@unique([period, amountPaise])
+  @@map("razorpay_plans")
+}
+
+/// A website Premium subscription (Razorpay). Premium comes from these through `entitlements`
+/// (store RAZORPAY); Razorpay is the source of truth, re-read on checkout, webhook and when due.
+model RazorpaySubscription {
+  /// Razorpay's subscription id (sub_…).
+  id                String    @id
+  userId            String
+  planId            String
+  /// month | year
+  period            String
+  amountPaise       Int
+  /// Razorpay status: created, authenticated, active, pending, halted, cancelled, completed, expired, paused.
+  status            String
+  /// End of the free trial, when it started with one (first charge at this time).
+  trialEndsAt       DateTime?
+  currentStart      DateTime?
+  /// End of the paid period: Premium until here while active.
+  currentEnd        DateTime?
+  /// Next charge attempt.
+  chargeAt          DateTime?
+  endedAt           DateTime?
+  /// We asked Razorpay to cancel at the end of the period (no further charges).
+  cancelAtPeriodEnd Boolean   @default(false)
+  paidCount         Int       @default(0)
+  /// Last time it was read from Razorpay.
+  syncedAt          DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments RazorpayPayment[]
+
+  @@index([userId])
+  @@index([status, currentEnd])
+  @@map("razorpay_subscriptions")
+}
+
+/// Every successful Premium payment (the ledger: who paid what, when). Kept if the user deletes
+/// their account (userId set null), for accounts and tax.
+model RazorpayPayment {
+  /// Razorpay's payment id (pay_…).
+  id             String    @id
+  subscriptionId String?
+  userId         String?
+  invoiceId      String?
+  amountPaise    Int
+  currency       String    @default("INR")
+  /// Razorpay payment status: captured, refunded…
+  status         String
+  method         String?
+  paidAt         DateTime
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  subscription RazorpaySubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([subscriptionId])
+  @@map("razorpay_payments")
+}
+
 model BillingEvent {
   /// RevenueCat's event id.
   id         String   @id

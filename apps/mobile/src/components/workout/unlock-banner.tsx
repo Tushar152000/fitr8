@@ -72,7 +72,7 @@ export function WorkoutUnlockBanner() {
     <Animated.View entering={appear}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Your AI workout coach. Unlock workouts with Premium."
+        accessibilityLabel="Your AI workout plan, part of Premium. Open the Workout tab."
         onPress={() => {
           track("workout_banner_tapped", {});
           if (state) void write(me.id, { ...state.s, firstSeen: state.s.firstSeen ?? state.today, tapped: true });
@@ -103,7 +103,7 @@ export function WorkoutUnlockBanner() {
           <WeekPreview locked />
 
           {/* Visual only: the whole card is the button. */}
-          <SmallCta label="Unlock workouts" />
+          <SmallCta label="See your week" />
         </View>
       </Pressable>
     </Animated.View>

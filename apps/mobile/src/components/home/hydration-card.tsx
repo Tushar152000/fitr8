@@ -35,8 +35,9 @@ const LIME = "#C2E04A";
  * - The card fills with water from the bottom (`WaterWave`, simulated: tilts, sloshes) rising with a spring as
  *   you drink and drift on a loop; adding water swells the surface and sends a ripple from "+".
  * - Big litres ("1.25 L of 2.5 L"), glasses under it, the glass size (pencil → change it).
- * - "+" adds one glass (never more than is left, API minimum 50 ml); a long press opens quick sizes
- *   (150 ml … a 750 ml bottle).
+ * - "+" adds one full glass, always (2026-12-02: it used to add only what was left of the target,
+ *   so the last tap logged e.g. 100 ml for a full glass drunk); a long press opens quick sizes
+ *   (150 ml … a 750 ml bottle). The glass size is saved on the account (`useGlassMl`).
  * - "−" beside "+" takes the last glass off (live once the server has the log; a long press drains
  *   it with a leak — a stream from the card's bottom-right corner down to the tab bar, `LeakOverlay`); after each add a
  *   short "Added 250 ml" confirmation shows for 4 s. The water fills from empty once, on first
@@ -147,10 +148,10 @@ export function HydrationCard({ compact }: { compact?: boolean } = {}) {
         <Animated.View style={[styles.ripple, { borderColor: dark ? "#35cefe" : "#2f97c1" }, rippleStyle]} />
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={`Add a glass, ${Math.max(50, Math.round(Math.min(glass, left || glass)))} ml`}
+          accessibilityLabel={`Add a glass, ${glass} ml`}
           accessibilityHint="Long press for other sizes"
           disabled={!d}
-          onPress={() => addWater(Math.min(glass, left || glass))}
+          onPress={() => addWater(glass)}
           onLongPress={() => setQuick(true)}
           style={[styles.add, { backgroundColor: dark ? "#35cefe" : "#2f97c1" }]}
         >

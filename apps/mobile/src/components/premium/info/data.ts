@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 
-export type PaywallFeature = {
+export type PremiumInfoFeature = {
   key: string;
   icon: LucideIcon;
   title: string;
@@ -25,7 +25,7 @@ export type TierValue = boolean | string;
 export type Tier = { label: string; free: TierValue; premium: TierValue };
 
 /** "What you get": one row open at a time, the first open by default. */
-export const FEATURES: PaywallFeature[] = [
+export const FEATURES: PremiumInfoFeature[] = [
   {
     key: "photo",
     icon: Camera,

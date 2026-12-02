@@ -259,6 +259,21 @@ export const WaterAddSchema = z.object({
   ml: z.number().int().min(50).max(2000),
 });
 
+/** The glass sizes the Home hydration card offers (ml); one "+" tap adds one glass. */
+export const GLASS_SIZES = [150, 200, 250, 300, 350, 500] as const;
+export const DEFAULT_GLASS_ML = 250;
+
+/**
+ * PUT /api/water/glass: the user's glass size. Saved on the account (2026-12-02, user: the size went
+ * back to 250 on its own), so it holds across restarts, reinstalls, phones and the web.
+ */
+export const WaterGlassSchema = z.object({
+  ml: z
+    .number()
+    .int()
+    .refine((n) => (GLASS_SIZES as readonly number[]).includes(n), "Pick one of the glass sizes"),
+});
+
 /** Longest message the website's contact form accepts. */
 export const CONTACT_MESSAGE_MAX = 2000;
 
@@ -415,6 +430,7 @@ export type DeleteReason = (typeof DELETE_REASONS)[number];
 export type PreferredNameInput = z.infer<typeof PreferredNameSchema>;
 export type PhoneCheckQuery = z.infer<typeof PhoneCheckQuerySchema>;
 export type WaterAddInput = z.infer<typeof WaterAddSchema>;
+export type WaterGlassInput = z.infer<typeof WaterGlassSchema>;
 export type ContactMessageInput = z.infer<typeof ContactMessageSchema>;
 export type QuickAddInput = z.infer<typeof QuickAddSchema>;
 export type LabelScanInput = z.infer<typeof LabelScanSchema>;
