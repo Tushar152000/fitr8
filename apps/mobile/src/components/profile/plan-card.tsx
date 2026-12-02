@@ -1,26 +1,25 @@
+import type { BillingDto } from "@fitr8/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Crown } from "lucide-react-native";
-import { useState } from "react";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { MovingGradient, PillButton, ProgressFill, StatusPill, Text } from "@/components/ui";
-import { api } from "@/lib/api";
-import { confirmAction } from "@/lib/confirm";
-import { openPaywall } from "@/lib/premium";
+import { openPremiumScreen } from "@/lib/premium";
 import { threeLetterMonths } from "@/lib/profile-summary";
-import { manageSubscriptionUrl } from "@/lib/purchases";
 import { billingQuery, usageQuery } from "@/lib/queries";
-import { queryClient } from "@/lib/query";
 import { makeStyles, radius, useColors } from "@/lib/theme";
 
 /**
- * Frame 8's plan card under the header, redesigned (user request 2026-11-28): a white card (theme
- * surface, Elevation/Card). Free: crown tile, "Check out Fitr8 Premium", a line and "Upgrade" → the
- * paywall. Premium: crown tile + "Fitr8 Premium" + an "Active" tag, then rows for the plan, renewal
- * and today's photo scans (with a bar), and "Manage subscription" (or "End test Premium" for a test
- * purchase, so the free plan can be tried again).
+ * Frame 8's plan card under the header (white card, Elevation/Card). Status only: the app sells
+ * nothing (lib/premium.ts), so there is no upgrade, trial, restore or manage-subscription action and
+ * no price. Free: crown tile, "Free plan", which features are Premium and "About Premium" (the
+ * informational screen, with "Check again"). Premium: crown tile + "Fitr8 Premium" + an "Active" tag,
+ * a neutral status line from `webStatus` / `proUntil`, the plan and today's photo scans.
+ * `pro` (from /api/me) is only the fallback until GET /api/billing has loaded.
  */
 export function PlanCard({ pro }: { pro: boolean }) {
-  return pro ? <PremiumCard /> : <UpsellCard />;
+  const billing = useQuery(billingQuery);
+  const isPro = billing.data ? billing.data.plan === "PRO" : pro;
+  return isPro ? <PremiumCard billing={billing.data} /> : <FreeCard billing={billing.data} />;
 }
 
 /** Lime crown on the always-dark tile, in both themes. */
@@ -39,60 +38,67 @@ function CrownTile() {
   );
 }
 
-function UpsellCard() {
+function FreeCard({ billing }: { billing: BillingDto | undefined }) {
   const c = useColors();
   const styles = useStyles();
+  const due = billing?.webStatus === "due";
   return (
     <View style={styles.card}>
       <View style={styles.head}>
         <CrownTile />
-        <Text variant="heading3" color={c.ink} accessibilityRole="header" style={{ flex: 1 }}>
-          Check out Fitr8 Premium
-        </Text>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="heading3" color={c.ink} accessibilityRole="header">
+            {due ? "Fitr8 Premium" : "Free plan"}
+          </Text>
+          {due && (
+            <Text variant="labelRegular" color={c.ink2}>
+              Premium is paused: a payment is due
+            </Text>
+          )}
+        </View>
       </View>
-      <Text variant="labelRegular" color={c.ink2} style={{ lineHeight: 18 }}>
-        Unlock the AI coach, photo and barcode scanning, your weekly workout plan and more…
-      </Text>
-      <PillButton label="Upgrade" onPress={() => openPaywall("profile")} style={styles.action} />
+      {!due && (
+        <Text variant="labelRegular" color={c.ink2} style={{ lineHeight: 18 }}>
+          The AI coach, photo and barcode scanning, the weekly workout plan and data export are part of Premium.
+        </Text>
+      )}
+      <PillButton
+        variant="soft"
+        label="About Premium"
+        onPress={() => openPremiumScreen("profile")}
+        style={styles.action}
+      />
     </View>
   );
 }
 
 const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-function PremiumCard() {
+/** The neutral one-line status of a Premium account (no instructions about paying). */
+function premiumStatus(b: BillingDto | undefined, formatDate: (iso: string) => string): string {
+  if (!b || b.lifetime || !b.proUntil) return "Premium";
+  const until = formatDate(b.proUntil);
+  switch (b.webStatus) {
+    case "trial":
+      return `Free trial until ${until}`;
+    case "active":
+      return `Renews on ${until}`;
+    case "cancelling":
+      return `Premium until ${until}`;
+    case "due":
+      return "Premium is paused: a payment is due";
+    default:
+      return b.willRenew ? `Renews on ${until}` : `Premium until ${until}`;
+  }
+}
+
+function PremiumCard({ billing: b }: { billing: BillingDto | undefined }) {
   const c = useColors();
   const styles = useStyles();
-  const billing = useQuery(billingQuery);
   const usage = useQuery(usageQuery);
-  const [ending, setEnding] = useState(false);
-  const b = billing.data;
   const u = usage.data;
-  const test = b?.store === "TEST";
-  const until = b?.proUntil ? threeLetterMonths(DAY.format(new Date(b.proUntil))) : null;
-
-  const plan = b?.lifetime
-    ? "Lifetime"
-    : b?.period === "year"
-      ? "Yearly"
-      : b?.period === "month"
-        ? "Monthly"
-        : test
-          ? "Test plan"
-          : "Premium";
-  const renewal = b?.lifetime ? null : until ? { label: b?.willRenew ? "Renews" : "Active until", value: until } : null;
-
-  /** A test purchase (store billing not connected yet): back to Free, to try the free plan again. */
-  async function endTest() {
-    if (!(await confirmAction("End test Premium?", "You'll go back to the free plan.", "End Premium"))) return;
-    setEnding(true);
-    try {
-      await api("/api/billing/test-purchase", { method: "DELETE" });
-      await queryClient.invalidateQueries();
-    } finally {
-      setEnding(false);
-    }
-  }
+  const status = premiumStatus(b, (iso) => threeLetterMonths(DAY.format(new Date(iso))));
+  const plan = b?.lifetime ? "Lifetime" : b?.period === "year" ? "Yearly" : b?.period === "month" ? "Monthly" : null;
 
   return (
     <View style={styles.card}>
@@ -103,38 +109,27 @@ function PremiumCard() {
             Fitr8 Premium
           </Text>
           <Text variant="labelRegular" color={c.ink2}>
-            {test ? "Test purchase · no charge" : "Everything unlocked"}
+            {status}
           </Text>
         </View>
         <StatusPill label="Active" />
       </View>
 
-      <View style={styles.rows}>
-        <Row label="Plan" value={plan} />
-        {renewal && <Row label={renewal.label} value={renewal.value} />}
-        {u && (
-          <View style={{ gap: 8 }}>
-            <Row label="Photo scans today" value={`${u.left} of ${u.limit} left`} />
-            <ProgressFill
-              fraction={u.limit ? u.left / u.limit : 0}
-              color={c.brand}
-              trackStyle={styles.track}
-              fillStyle={styles.fill}
-            />
-          </View>
-        )}
-      </View>
-
-      {test ? (
-        <PillButton variant="soft" label="End test Premium" loading={ending} onPress={endTest} style={styles.action} />
-      ) : (
-        <PillButton
-          variant="soft"
-          label="Manage subscription"
-          accessibilityLabel="Manage subscription in the store"
-          onPress={() => void Linking.openURL(manageSubscriptionUrl)}
-          style={styles.action}
-        />
+      {(plan || u) && (
+        <View style={styles.rows}>
+          {plan && <Row label="Plan" value={plan} />}
+          {u && (
+            <View style={{ gap: 8 }}>
+              <Row label="Photo scans today" value={`${u.left} of ${u.limit} left`} />
+              <ProgressFill
+                fraction={u.limit ? u.left / u.limit : 0}
+                color={c.brand}
+                trackStyle={styles.track}
+                fillStyle={styles.fill}
+              />
+            </View>
+          )}
+        </View>
       )}
     </View>
   );

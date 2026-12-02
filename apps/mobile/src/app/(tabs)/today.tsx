@@ -6,26 +6,25 @@ import { DAY_WINDOW_RADIUS, DayStrip, useDayPager } from "@/components/home/day-
 import { DaySwitcher } from "@/components/home/day-switcher";
 import { HomeHeader } from "@/components/home/home-header";
 import { Screen } from "@/components/ui";
-import { useMe } from "@/lib/auth";
+import { useAuth, useMe } from "@/lib/auth";
 import { pagerDays, viewableDay } from "@/lib/meal-param";
-import { usePremiumIntro } from "@/lib/premium";
 import { dayQueryFor } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { currentViewDay, showDay, useViewDay } from "@/lib/view-day";
 
-const refreshHome = () =>
-  Promise.all([["day"], ["progress"], ["water"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+/** Pull-to-refresh: the day, plus the plan (Premium added to the account shows up here). */
+const HOME_KEYS = [["day"], ["progress"], ["water"], ["billing"], ["usage"]];
 
 /**
- * Home (Figma "Home"): avatar, Premium and streak pills, the day switcher, then the day's calories
- * and macros, today's water and the latest weight (banners under them). Meals live on the Meals tab.
+ * Home (Figma "Home"): avatar (crown for Premium), today's line and the streak, the day switcher, then the day's calories
+ * and macros, today's water and the latest weight (the workout card under them for free users). Meals live on the Meals tab.
  * Use the arrows to look at a recent day (a week back); the calendar (middle of the day
  * switcher, same sheet as Meals) jumps to any earlier day.
  */
 export default function HomeScreen() {
   const me = useMe();
-  usePremiumIntro(me);
+  const { refresh } = useAuth();
   const [calendar, setCalendar] = useState(false);
   // null = today. Older than the week window only when picked in the calendar.
   // Never before the user's first day in the app (`/me` startedOn).
@@ -50,7 +49,12 @@ export default function HomeScreen() {
     // `days` only changes at midnight; the index is what moves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
-  const pull = usePullRefresh(refreshHome);
+  const pull = usePullRefresh(() =>
+    Promise.all([
+      ...HOME_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      refresh().catch(() => undefined),
+    ]),
+  );
 
   return (
     // A sideways swipe moves between tabs (user decision 2026-11-26); the arrows and the calendar

@@ -4,9 +4,9 @@ import { router } from "expo-router";
 import { Crown } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
-import { Avatar, MovingGradient, PressableScale, Text } from "@/components/ui";
+import { Avatar, PressableScale, Text } from "@/components/ui";
 import { PRIMARY_PILL } from "@/lib/gradients";
-import { openPaywall } from "@/lib/premium";
+import { usePremium } from "@/lib/premium";
 import { dailyQuote, quoteRuns } from "@/lib/daily-quote";
 import { isPersonalBest, streakAtRisk, streakQuery } from "@/lib/streak";
 import { makeStyles, useColors } from "@/lib/theme";
@@ -16,11 +16,11 @@ import { StreakFlame } from "./streak-flame";
 import { StreakSheet } from "./streak-sheet";
 
 /**
- * Figma "Profile header" (Home): avatar (→ Profile) with a crown badge for Premium users, "Go Premium"
- * for free users, and the streak on the right (→ streak sheet): just the flame and the count (user
+ * Figma "Profile header" (Home): avatar (→ Profile) with a crown badge for Premium users (nothing
+ * extra for free users: the app sells nothing, lib/premium.ts), and the streak on the right (→ streak sheet): just the flame and the count (user
  * request 2026-11-30: no "day streak" text, week dots or pill). Between them, today's short fitness
  * line (`lib/daily-quote.ts`), centred, upright with the one key word in italics, up to two lines; it only shows when it has at least
- * QUOTE_MIN_WIDTH, so narrow phones (and free users' "Go Premium" pill) are never squeezed. No date
+ * QUOTE_MIN_WIDTH, so narrow phones are never squeezed. No date
  * or greeting.
  */
 export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) {
@@ -28,7 +28,9 @@ export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) 
   const styles = useStyles();
   const [sheet, setSheet] = useState(false);
   const streak = useQuery(streakQuery);
-  const premium = me.plan === "PRO";
+  // GET /api/billing (refetched on foreground and pull-to-refresh); /api/me until it has loaded.
+  const { billing } = usePremium();
+  const premium = billing ? billing.plan === "PRO" : me.plan === "PRO";
   const count = streak.data?.current;
   // After 8 pm with nothing logged today, the flame dims (evening nudge).
   const atRisk = streak.data ? streakAtRisk(streak.data) : false;
@@ -58,24 +60,6 @@ export function HomeHeader({ me }: { me: Pick<Me, "name" | "image" | "plan"> }) 
             )}
           </View>
         </PressableScale>
-        {!premium && (
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel="Go Premium"
-            onPress={() => openPaywall("home_header")}
-            style={styles.premium}
-          >
-            <View style={styles.premiumFill}>
-              <MovingGradient />
-              <View>
-                <Crown size={14} color={c.highlight} fill={c.highlight} strokeWidth={2.2} />
-              </View>
-              <Text variant="labelStrong" color={c.white}>
-                Go Premium
-              </Text>
-            </View>
-          </PressableScale>
-        )}
       </View>
       <View style={styles.quote} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {room >= QUOTE_MIN_WIDTH && (
@@ -145,17 +129,6 @@ const useStyles = makeStyles((c, shadows) => ({
     alignItems: "center",
     justifyContent: "center",
     transform: [{ rotate: "18deg" }],
-  },
-  premium: { borderRadius: 100, overflow: "hidden" },
-  // 40 px tall: sits balanced next to the 52 px avatar ring.
-  premiumFill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 40,
-    paddingLeft: 12,
-    paddingRight: 16,
-    borderRadius: 100,
   },
   // Flame + count, no pill (2026-11-30); at least 44 tall for the tap.
   streak: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingHorizontal: 4 },

@@ -24,7 +24,7 @@ import {
   pkceMatches,
   safeReturnPath,
 } from "./auth.policy.js";
-import { InjectAppleId, type AppleSignIn } from "./apple/apple-id.js";
+import { InjectAppleId, InjectAppleWebId, type AppleSignIn } from "./apple/apple-id.js";
 import { InjectGoogleOidc, OidcError, type OidcProvider } from "./google/oidc.js";
 import { IdentityRejected, IdentityService } from "./identity.service.js";
 import {
@@ -102,6 +102,7 @@ export class AuthService {
   constructor(
     @InjectGoogleOidc() private readonly google: OidcProvider,
     @InjectAppleId() private readonly apple: AppleSignIn,
+    @InjectAppleWebId() private readonly appleWeb: AppleSignIn,
     private readonly identities: IdentityService,
     private readonly sessions: SessionService,
     private readonly events: AuthEventsService,
@@ -124,7 +125,12 @@ export class AuthService {
   }
 
   providers(): ProvidersDto {
-    return { google: this.google.enabled, apple: this.apple.enabled, dev: this.devLoginEnabled };
+    return {
+      google: this.google.enabled,
+      apple: this.apple.enabled,
+      appleWeb: this.appleWeb.enabled ? (this.env.APPLE_SERVICES_ID ?? null) : null,
+      dev: this.devLoginEnabled,
+    };
   }
 
   // ── Start ──────────────────────────────────────────────────────────────
@@ -318,10 +324,30 @@ export class AuthService {
    * same way as Google, and keeps a sealed refresh token so account deletion can revoke it.
    */
   async signInWithApple(input: AppleSignInInput, meta: ClientMeta): Promise<AuthTokenDto> {
-    if (!this.apple.enabled) throw new AppError(503, "Sign in with Apple is not configured");
+    const session = await this.appleSession(this.apple, "app", input, meta);
+    return { token: session.token, expiresAt: session.expiresAt.toISOString() };
+  }
+
+  /**
+   * The website's "Sign in with Apple" (Apple JS popup, 2026-12-02) → a web session (the controller
+   * sets the cookie). Same checks as the app; the token's audience is the Services ID. Lets people
+   * who signed up on iPhone with Apple log in on the website (Premium is bought there).
+   */
+  async signInWithAppleWeb(input: AppleSignInInput, meta: ClientMeta) {
+    return this.appleSession(this.appleWeb, "web", input, meta);
+  }
+
+  private async appleSession(
+    apple: AppleSignIn,
+    client: "app" | "web",
+    input: AppleSignInInput,
+    meta: ClientMeta,
+  ) {
+    if (!apple.enabled) throw new AppError(503, "Sign in with Apple is not configured");
+    const sessionClient = client === "web" ? "WEB" : "MOBILE";
     let userId: string | undefined;
     try {
-      const identity = await this.apple.verifyIdentityToken(input.identityToken);
+      const identity = await apple.verifyIdentityToken(input.identityToken);
       if (!identity.nonce || !safeEqual(identity.nonce, sha256Hex(input.nonce))) {
         throw new SignInFailure("nonce_mismatch", COPY.apple);
       }
@@ -333,22 +359,39 @@ export class AuthService {
         picture: null,
       });
       if (input.authorizationCode)
-        await this.storeAppleToken(identity.subject, input.authorizationCode);
+        await this.storeAppleToken(apple, client, identity.subject, input.authorizationCode);
     } catch (err) {
       const failure = this.toAppleFailure(err);
-      await this.failMobile(failure.reason, meta, userId);
+      await this.events.record({
+        type: "SIGN_IN_FAILED",
+        userId,
+        client: sessionClient,
+        reason: failure.reason,
+        meta,
+      });
       throw new AppError(failure.reason === "internal_error" ? 500 : 401, failure.copy);
     }
-    const session = await this.sessions.create(userId, "MOBILE", meta);
-    await this.events.record({ type: "SIGN_IN", userId, client: "MOBILE", reason: "apple", meta });
-    return { token: session.token, expiresAt: session.expiresAt.toISOString() };
+    const session = await this.sessions.create(userId, sessionClient, meta);
+    await this.events.record({
+      type: "SIGN_IN",
+      userId,
+      client: sessionClient,
+      reason: "apple",
+      meta,
+    });
+    return session;
   }
 
   /** Best effort: a missing refresh token only means deletion can't revoke at Apple. */
-  private async storeAppleToken(subject: string, authorizationCode: string) {
-    if (!this.apple.canRevoke) return;
+  private async storeAppleToken(
+    apple: AppleSignIn,
+    client: "app" | "web",
+    subject: string,
+    authorizationCode: string,
+  ) {
+    if (!apple.canRevoke) return;
     try {
-      const refreshToken = await this.apple.refreshTokenFor(authorizationCode);
+      const refreshToken = await apple.refreshTokenFor(authorizationCode);
       if (!refreshToken) return;
       await this.prisma.authIdentity.update({
         where: { provider_subject: { provider: "APPLE", subject } },
@@ -356,7 +399,8 @@ export class AuthService {
           refreshTokenSealed: seal(
             this.env.AUTH_SECRET,
             APPLE_TOKEN_PURPOSE,
-            { t: refreshToken },
+            // `c`: which client the token belongs to (revoking needs the same client id).
+            { t: refreshToken, c: client },
             APPLE_TOKEN_TTL_MS,
           ),
         },
@@ -373,19 +417,21 @@ export class AuthService {
    * guideline 5.1.1(v)). Best effort; never blocks the deletion.
    */
   async revokeAppleSignIn(userId: string): Promise<void> {
-    if (!this.apple.canRevoke) return;
+    if (!this.apple.canRevoke && !this.appleWeb.canRevoke) return;
     const rows = await this.prisma.authIdentity.findMany({
       where: { userId, provider: "APPLE", refreshTokenSealed: { not: null } },
       select: { refreshTokenSealed: true },
     });
     for (const row of rows) {
-      const opened = unseal<{ t: string }>(
+      const opened = unseal<{ t: string; c?: "app" | "web" }>(
         this.env.AUTH_SECRET,
         APPLE_TOKEN_PURPOSE,
         row.refreshTokenSealed!,
       );
       if (!opened.ok) continue;
-      await this.apple
+      const apple = opened.payload.c === "web" ? this.appleWeb : this.apple;
+      if (!apple.canRevoke) continue;
+      await apple
         .revoke(opened.payload.t)
         .catch((err) =>
           this.logger.warn(`Apple revoke failed: ${err instanceof Error ? err.message : err}`),

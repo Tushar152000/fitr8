@@ -5,45 +5,44 @@ import { View } from "react-native";
 import { Sheet } from "@/components/sheet";
 import { Button, Text } from "@/components/ui";
 import { track } from "@/lib/analytics";
-import { FEATURE_LABEL, LIST_PRICE, openPaywall, useLockedSheet, type PremiumFeature } from "@/lib/premium";
+import { FEATURE_LABEL, openPremiumScreen, useLockedSheet, type PremiumFeature } from "@/lib/premium";
 import { makeStyles, useColors } from "@/lib/theme";
 import { ExampleCard } from "./examples";
 
 type Copy = { title: string; body: string; checks: string[]; free: string | null };
-
-const FROM = `From ${LIST_PRICE.perMonth} a month, cancel anytime`;
 
 /** Per-feature copy (docs/PREMIUM.md, design 14b). `free` = the free alternative's button. */
 const COPY: Partial<Record<PremiumFeature, Copy>> = {
   photo_scan: {
     title: "Photo scanning is part of Premium",
     body: "Snap your plate and fitr8 finds each dish, estimates the portion and fills in calories and macros. Fix anything with one tap.",
-    checks: ["Up to 10 photo scans a day", "Barcode and label scanning included", FROM],
+    checks: ["Up to 10 photo scans a day", "Barcode and label scanning included"],
     free: "Type this meal instead (free)",
   },
   barcode: {
     title: "Barcode scanning is part of Premium",
     body: "Point at the barcode on any pack and fitr8 fills in the exact label nutrition. Change the serving to half a pack or 3 biscuits.",
-    checks: ["Exact nutrition for packed food", "Photo and label scanning included", FROM],
+    checks: ["Exact nutrition for packed food", "Photo and label scanning included"],
     free: "Type this meal instead (free)",
   },
   label_scan: {
     title: "Label reading is part of Premium",
     body: "No barcode? Photograph the nutrition table on the pack and fitr8 reads it into exact values for you to check.",
-    checks: ["Exact values from the label", "Barcode and photo scanning included", FROM],
+    checks: ["Exact values from the label", "Barcode and photo scanning included"],
     free: "Type this meal instead (free)",
   },
   coach: {
     title: "The AI Coach is part of Premium",
     body: "Ask what to eat for dinner or how to adjust today's workout. Answers use your log and your goal.",
-    checks: ["Nutrition and training advice made for you", "Photo and barcode scanning included", FROM],
+    checks: ["Nutrition and training advice made for you", "Photo and barcode scanning included"],
     free: null,
   },
 };
 
 /**
  * Design 14b: a free user tapped a Premium feature. One sheet for photo, barcode, label and coach:
- * an example of the result, what Premium includes, the plans, and always the free way forward.
+ * an example of the result, what Premium includes, and always the free way forward. Informational
+ * only: no prices or buying (lib/premium.ts); "About Premium" opens the informational screen.
  * Rendered once in the root layout; screens open it with `openPremium(feature, context)`.
  */
 export function PremiumLockedSheet() {
@@ -80,25 +79,39 @@ export function PremiumLockedSheet() {
         ))}
       </View>
       <View style={{ gap: 10 }}>
+        {/* The free way forward comes first where there is one. */}
+        {copy.free && (
+          <Button
+            onPress={() => {
+              close();
+              track("premium_locked_free_path", { feature: label });
+              const params = Object.fromEntries(Object.entries(state.context).filter(([, v]) => v));
+              router.push({ pathname: "/log/type", params });
+            }}
+          >
+            {copy.free}
+          </Button>
+        )}
         <Button
+          variant={copy.free ? "secondary" : "primary"}
           onPress={() => {
             close();
-            openPaywall(`locked_${label}`);
+            openPremiumScreen(`locked_${label}`);
           }}
         >
-          See Premium plans
+          About Premium
         </Button>
-        <Button
-          variant="secondary"
-          onPress={() => {
-            close();
-            track("premium_locked_free_path", { feature: label });
-            const params = Object.fromEntries(Object.entries(state.context).filter(([, v]) => v));
-            if (copy.free) router.push({ pathname: "/log/type", params });
-          }}
-        >
-          {copy.free ?? "Not now"}
-        </Button>
+        {!copy.free && (
+          <Button
+            variant="secondary"
+            onPress={() => {
+              close();
+              track("premium_locked_free_path", { feature: label });
+            }}
+          >
+            Not now
+          </Button>
+        )}
       </View>
     </Sheet>
   );

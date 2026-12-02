@@ -125,7 +125,12 @@ export class MealsService {
   ) {}
 
   /** Step 1 of photo logging: a signed URL the client PUTs the (compressed) image to. */
+  /**
+   * Meal and label photos are Premium (2026-12-02, user: "snap is only for Premium users"): a free
+   * user gets 402 before anything is uploaded, and a Premium user with no scans left gets 429.
+   */
   async uploadUrl(userId: string, { contentType }: UploadUrlInput) {
+    await this.quota.assertCanScanPhoto(userId);
     const key = this.storage.mealPhotoKey(userId, contentType);
     const uploadUrl = await this.storage.presignUpload(key, contentType);
     return { key, uploadUrl, expiresIn: 300 };

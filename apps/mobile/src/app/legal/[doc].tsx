@@ -1,39 +1,27 @@
-import { isLegalDocId, LEGAL_DOCS, legalUrl } from "@fitr8/contracts";
+import { inAppLegalDoc, isLegalDocId, LEGAL_DOCS, legalUrl } from "@fitr8/contracts";
 import { Redirect, useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
-import { Share2 } from "lucide-react-native";
-import { Linking, Share, View } from "react-native";
+import { Linking, View } from "react-native";
 import { LegalBlockView } from "@/components/legal/legal-text";
-import { Button, Card, IconButton, PageHeader, Screen, Text } from "@/components/ui";
+import { Button, Card, PageHeader, Screen, Text } from "@/components/ui";
 import { radius, useColors } from "@/lib/theme";
 
 /**
  * /legal/privacy, /legal/terms, /legal/community-guidelines: the same text as the website's pages
- * (@fitr8/contracts `legal.ts`), native, so it reads well offline-first and in dark mode. Share
- * (top right) sends the public link (https://www.fitr8.com/<page>). Open signed in or out
- * (Settings → Privacy & data, the sign-in sheet, the paywall).
+ * (@fitr8/contracts `legal.ts`), native, so it reads well offline-first and in dark mode. No share
+ * button (2026-12-02, user: "remove the share button in the app", as on the website). Open signed
+ * in or out (Settings → Privacy & data, the sign-in sheet).
  */
 export default function LegalScreen() {
   const c = useColors();
   const { doc: id } = useLocalSearchParams<{ doc: string }>();
   if (!isLegalDocId(id)) return <Redirect href="/" />;
-  const doc = LEGAL_DOCS[id];
-
-  const share = () => {
-    const url = legalUrl(doc);
-    // The link goes in `message` only: a separate `url` made WhatsApp on iOS show it twice.
-    void Share.share({ title: `${doc.title} · FITR8`, message: `${doc.title} · FITR8\n${url}` }).catch(() => {});
-  };
+  // In the app the Terms don't say where Premium is sold (store rules; `inAppLegalDoc`).
+  const doc = inAppLegalDoc(LEGAL_DOCS[id]);
 
   return (
     <Screen>
       <View style={{ gap: 12 }}>
-        <PageHeader
-          title={doc.title}
-          eyebrow="Legal"
-          trailing={
-            <IconButton label="Share" onPress={share} icon={<Share2 size={20} color={c.ink} strokeWidth={2} />} />
-          }
-        />
+        <PageHeader title={doc.title} eyebrow="Legal" />
         <Text variant="labelMedium" color={c.ink3}>
           Last updated {doc.updated}
         </Text>

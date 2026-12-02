@@ -39,8 +39,15 @@ export const measurementsQuery = {
 /** GET /api/plan: profile, goal, targets and the plan summary (Profile, onboarding, welcome back). */
 export const planQuery = { queryKey: ["plan"], queryFn: () => api<PlanResponse>("/api/plan") };
 
-/** GET /api/billing: plan, renewal and today's limits (FITR8 Pro). */
-export const billingQuery = { queryKey: ["billing"], queryFn: () => api<BillingDto>("/api/billing") };
+/**
+ * GET /api/billing: plan, renewal and today's limits (FITR8 Premium). Premium is added to the account
+ * outside the app, so it's re-read every time the app returns to the foreground (not only when stale).
+ */
+export const billingQuery = {
+  queryKey: ["billing"],
+  queryFn: () => api<BillingDto>("/api/billing"),
+  refetchOnWindowFocus: "always" as const,
+};
 
 /** GET /api/saved-meals: the user's own repeat meals (builder, one-tap log). */
 export const savedMealsQuery = {

@@ -16,7 +16,7 @@ const SAMPLE_WEEK = [
 
 /**
  * A week of workout tiles (Gym · Run · Rest · Yoga) as a preview of the AI plan. `locked` fades it
- * under a "Built for you with Premium" pill (Home's workout card); the paywall shows it clear.
+ * under a "Built for you with Premium" pill (Home's workout card); the Premium screen shows it clear.
  */
 export function WeekPreview({ locked = false }: { locked?: boolean }) {
   const c = useColors();

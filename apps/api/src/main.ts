@@ -12,7 +12,11 @@ loadDotenv();
 
 /** HTTP entrypoint (APP_ROLE=api|all). The same image runs `dist/worker.js` for APP_ROLE=worker. */
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // rawBody: the Razorpay webhook's signature is over the exact bytes sent (req.rawBody).
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
   const env = app.get<Env>(ENV);
 
   app.useLogger(app.get(Logger));

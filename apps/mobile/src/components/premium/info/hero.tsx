@@ -1,12 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { Camera, Dumbbell, Sparkles, type LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import { Text } from "@/components/ui";
 import { appear } from "@/lib/motion";
-import type { PaywallSource } from "@/lib/premium";
-import { GOAL_LABEL, monthYear } from "@/lib/profile-summary";
-import { planQuery } from "@/lib/queries";
+import type { PremiumSource } from "@/lib/premium";
 import { makeStyles, radius, useColors } from "@/lib/theme";
 import { CoachDemo } from "../coach-demo";
 import { PhotoDemo } from "../photo-demo";
@@ -14,8 +11,8 @@ import { WeekPreview } from "../week-preview";
 
 type Focus = "photo" | "coach" | "workouts";
 
-/** Which feature the person came for, from where the paywall was opened. */
-function focusOf(source: PaywallSource): Focus {
+/** Which feature the person came for, from where the Premium screen was opened. */
+function focusOf(source: PremiumSource): Focus {
   if (source === "locked_coach") return "coach";
   if (source === "locked_workouts" || source === "workout_tab") return "workouts";
   return "photo";
@@ -34,31 +31,25 @@ const PREVIEW_TITLE: Record<Focus, string> = {
 };
 
 /**
- * The paywall's first screen (redesign 2026-11-28, user request): a personal headline from the
- * goal ("Reach 70 kg by Feb 2027"), a living preview of the feature the person came for (photo scan,
- * coach chat or the workout week, from `source`), then three outcome lines with that feature first.
- * Plain theme surface (no dark gradient), so it reads calm in light and dark.
+ * The Premium screen's first block: what Premium adds, a living preview of the feature the person
+ * came for (photo scan, coach chat or the workout week, from `source`), then three lines with that
+ * feature first. Informational only (lib/premium.ts: the app sells nothing). Plain theme surface, so
+ * it reads calm in light and dark.
  */
-export function PaywallHero({ source }: { source: PaywallSource }) {
+export function PremiumHero({ source }: { source: PremiumSource }) {
   const c = useColors();
   const styles = useStyles();
-  const goal = useQuery(planQuery).data?.goal;
   const focus = focusOf(source);
-  const headline = goal?.targetWeightKg
-    ? `Reach ${goal.targetWeightKg.toFixed(0)} kg by ${monthYear(goal.targetDate)}`
-    : goal
-      ? `${GOAL_LABEL[goal.type]}, faster`
-      : "Reach your goal, faster";
   const order: Focus[] = [focus, ...(["photo", "coach", "workouts"] as Focus[]).filter((f) => f !== focus)];
 
   return (
     <Animated.View entering={appear} style={{ gap: 16 }}>
       <View style={{ gap: 6 }}>
         <Text variant="title" accessibilityRole="header">
-          {headline}
+          What Premium adds
         </Text>
         <Text variant="labelMedium" color={c.ink2}>
-          with FITR8 Premium
+          On top of everything in the free plan
         </Text>
       </View>
 

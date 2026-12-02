@@ -1,18 +1,23 @@
-import type { AnalyticsEvents, BillingDto, MeDto, PremiumFeature, ProRequiredDetails } from "@fitr8/contracts";
+import type { AnalyticsEvents, BillingDto, PremiumFeature, ProRequiredDetails } from "@fitr8/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import * as SecureStore from "expo-secure-store";
-import { useEffect, useSyncExternalStore } from "react";
-import { Platform } from "react-native";
+import { useSyncExternalStore } from "react";
 import { ApiError } from "./api";
 import { billingQuery } from "./queries";
+import { queryClient } from "./query";
 
 export type { PremiumFeature };
 
 /**
  * FITR8 Premium gating in the app (docs/PREMIUM.md). The server decides (GET /api/billing limits);
- * the app only uses them to open the Premium screen *before* a call that would fail, so a free user
- * taps a Premium feature and sees what it unlocks instead of an error.
+ * the app only uses them to explain a Premium feature *before* a call that would fail, so a free user
+ * taps it and sees what it does instead of an error.
+ *
+ * The app sells nothing (owner decision 2026-12-02, App Store 3.1.1 / 3.1.3 and Google Play payments
+ * policy): Premium is bought outside the app and reaches it only through the server entitlement. So
+ * no prices, no buy / trial / restore / manage-subscription actions and no text pointing to where
+ * Premium is sold, anywhere in the app. The Premium screen (`app/pro.tsx`) is informational with a
+ * neutral "Check again" (POST /api/billing/refresh).
  */
 
 /** Is this feature outside the user's plan? `count` = how many they already have (reminders). */
@@ -37,6 +42,21 @@ export function isLocked(billing: BillingDto | undefined, feature: PremiumFeatur
   }
 }
 
+/**
+ * Fail-closed check right before a Premium action (a photo, a label, a barcode): uses the plan
+ * already loaded, else fetches it; if the plan can't be read it counts as locked, so a free user
+ * never gets a shot or an upload through while billing is still loading or offline (user
+ * 2026-12-02: "snap is only allowed for Premium users"). The server refuses it anyway (402).
+ */
+export async function lockedNow(feature: PremiumFeature, count = 0): Promise<boolean> {
+  try {
+    const billing = await queryClient.ensureQueryData(billingQuery);
+    return billing.plan !== "PRO" && isLocked(billing, feature, count);
+  } catch {
+    return true;
+  }
+}
+
 /** The plan and a `locked(feature)` check for the signed-in user. */
 export function usePremium() {
   const billing = useQuery(billingQuery);
@@ -47,20 +67,8 @@ export function usePremium() {
   };
 }
 
-/**
- * Launch prices (docs/PREMIUM.md; ₹189/month, ₹1,999/year since 2026-12-01), shown wherever the store's prices aren't loaded (banner, sheet,
- * Profile). The Premium screen uses the store's localised prices when it has them.
- */
-export const LIST_PRICE = {
-  month: "₹189",
-  year: "₹1,999",
-  perMonth: "₹167",
-  perDayUnder: "₹6",
-  yearSaving: "₹269",
-};
-
-/** Where the Premium screen was opened from (analytics `source`). */
-export type PaywallSource = AnalyticsEvents["paywall_viewed"]["source"];
+/** Where the Premium screen was opened from (analytics `source` of `paywall_viewed`). */
+export type PremiumSource = AnalyticsEvents["paywall_viewed"]["source"];
 export type FeatureLabel = AnalyticsEvents["premium_locked_sheet_shown"]["feature"];
 
 /** Premium feature → its short analytics label. */
@@ -74,8 +82,8 @@ export const FEATURE_LABEL: Record<PremiumFeature, FeatureLabel> = {
   data_export: "export",
 };
 
-/** Opens the Premium screen (14c). Never call it for a Premium user: they get Manage subscription. */
-export function openPaywall(source: PaywallSource) {
+/** Opens the informational Premium screen. A Premium user who lands there is sent straight back. */
+export function openPremiumScreen(source: PremiumSource) {
   router.push({ pathname: "/pro", params: { source } });
 }
 
@@ -105,14 +113,13 @@ export function useLockedSheet() {
 
 /**
  * A free user tapped a Premium feature. Food logging and the coach open the locked sheet (14b): an
- * example of what the feature does, the plans, and the free alternative. Reminders go straight to
- * the Premium screen (the reminders screen already explains the free 3).
+ * example of what the feature does, that it's part of Premium, and the free alternative. Reminders,
+ * workouts and data export open the informational Premium screen.
  */
 export function openPremium(feature: PremiumFeature, context: LogContext = {}) {
-  if (feature === "reminders") return openPaywall("locked_reminders");
-  // The Workout tab explains Premium itself (16a); a 402 elsewhere goes straight to the plans.
-  if (feature === "workouts") return openPaywall("workout_tab");
-  if (feature === "data_export") return openPaywall("locked_export");
+  if (feature === "reminders") return openPremiumScreen("locked_reminders");
+  if (feature === "workouts") return openPremiumScreen("workout_tab");
+  if (feature === "data_export") return openPremiumScreen("locked_export");
   setLocked({ feature, context });
 }
 
@@ -124,7 +131,7 @@ export function premiumFeatureOf(err: unknown): PremiumFeature | null {
 }
 
 /**
- * For catch blocks: a 402 from the API opens the Premium screen and returns true (show no error);
+ * For catch blocks: a 402 from the API explains the Premium feature and returns true (show no error);
  * anything else returns false.
  */
 export function handlePremiumError(err: unknown, context?: LogContext): boolean {
@@ -132,53 +139,4 @@ export function handlePremiumError(err: unknown, context?: LogContext): boolean 
   if (!feature) return false;
   openPremium(feature, context);
   return true;
-}
-
-// ── First login ───────────────────────────────────────────────────────────
-
-/** How long after onboarding the first-login Premium screen may still show (app opened later). */
-const INTRO_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-const introKey = (userId: string) => `fitr8.premium.intro.${userId}`;
-
-async function introShown(userId: string): Promise<boolean> {
-  try {
-    if (Platform.OS === "web") return globalThis.localStorage?.getItem(introKey(userId)) === "1";
-    return (await SecureStore.getItemAsync(introKey(userId))) === "1";
-  } catch {
-    return false;
-  }
-}
-
-async function markIntroShown(userId: string) {
-  try {
-    if (Platform.OS === "web") globalThis.localStorage?.setItem(introKey(userId), "1");
-    else await SecureStore.setItemAsync(introKey(userId), "1");
-  } catch {
-    // Worst case the intro shows once more on this phone.
-  }
-}
-
-/**
- * On Today: the first-login Premium screen ("Your plan is ready"), once per user, for a free user
- * who finished onboarding in the last 24 hours (in the app or on the web). Based on the server's
- * onboarding time, so it can't miss the moment the app switches from onboarding to Today.
- */
-export function usePremiumIntro(me: Pick<MeDto, "id" | "profile">) {
-  const billing = useQuery(billingQuery);
-  const plan = billing.data?.plan;
-  const onboardedAt = me.profile?.onboardedAt;
-  useEffect(() => {
-    if (plan !== "FREE" || !onboardedAt) return;
-    if (Date.now() - new Date(onboardedAt).getTime() > INTRO_WINDOW_MS) return;
-    let cancelled = false;
-    void (async () => {
-      if (cancelled || (await introShown(me.id))) return;
-      await markIntroShown(me.id);
-      if (!cancelled) openPaywall("onboarding");
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [plan, onboardedAt, me.id]);
 }

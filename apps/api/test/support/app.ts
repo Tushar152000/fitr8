@@ -7,14 +7,16 @@ import { applyTestEnv } from "./env.js";
 import { FakeApple } from "./fake-apple.js";
 import { FakeGoogle } from "./fake-google.js";
 import { FakeMailer } from "./fake-mailer.js";
+import { FakeRazorpay } from "./fake-razorpay.js";
 import { FakeRevenueCat } from "./fake-revenuecat.js";
 
 applyTestEnv();
 const { AppModule } = await import("../../src/app.module.js");
 const { PrismaService } = await import("../../src/infra/prisma/prisma.service.js");
 const { GOOGLE_OIDC } = await import("../../src/modules/auth/google/oidc.js");
-const { APPLE_ID } = await import("../../src/modules/auth/apple/apple-id.js");
+const { APPLE_ID, APPLE_WEB_ID } = await import("../../src/modules/auth/apple/apple-id.js");
 const { REVENUECAT } = await import("../../src/modules/billing/revenuecat.js");
+const { RAZORPAY } = await import("../../src/modules/billing/razorpay.js");
 const { MAILER } = await import("../../src/infra/mail/mailer.js");
 
 export interface TestApp {
@@ -27,8 +29,12 @@ export interface TestApp {
   google: FakeGoogle;
   /** Sign in with Apple, as far as the API can tell. */
   apple: FakeApple;
+  /** The website's Sign in with Apple (Services ID client). */
+  appleWeb: FakeApple;
   /** RevenueCat's REST API, as far as the API can tell. */
   revenueCat: FakeRevenueCat;
+  /** Razorpay's REST API (website Premium), as far as the API can tell. Off unless `enabled`. */
+  razorpay: FakeRazorpay;
   /** Outgoing email (the contact form), as far as the API can tell. */
   mail: FakeMailer;
   /** A fresh signed-in user. Requests made through the returned agent carry the session cookie. */
@@ -51,7 +57,9 @@ export interface TestAppOptions {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const google = new FakeGoogle();
   const apple = new FakeApple();
+  const appleWeb = new FakeApple();
   const revenueCat = new FakeRevenueCat();
+  const razorpay = new FakeRazorpay();
   const mail = new FakeMailer();
   const saved = { ...process.env };
   Object.assign(process.env, options.env);
@@ -62,15 +70,19 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       .useValue(google)
       .overrideProvider(APPLE_ID)
       .useValue(apple)
+      .overrideProvider(APPLE_WEB_ID)
+      .useValue(appleWeb)
       .overrideProvider(REVENUECAT)
       .useValue(revenueCat)
+      .overrideProvider(RAZORPAY)
+      .useValue(razorpay)
       .overrideProvider(MAILER)
       .useValue(mail)
       .compile();
   } finally {
     process.env = saved;
   }
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication({ logger: false, rawBody: true });
   app.setGlobalPrefix("api");
   app.use(cookieParser());
   await app.init();
@@ -93,7 +105,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     browser: () => request.agent(server),
     google,
     apple,
+    appleWeb,
     revenueCat,
+    razorpay,
     mail,
     async signIn(name = "Test User") {
       const agent = request.agent(server);

@@ -5,7 +5,7 @@ import { IconTile, PressableScale, StatusPill, Text } from "@/components/ui";
 import { reveal } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
 import { FEATURES } from "./data";
-import { PaywallGroup } from "./group";
+import { InfoGroup } from "./group";
 import { useListStyles } from "./list-styles";
 
 /**
@@ -16,7 +16,7 @@ export function FeatureList({ open, onExpand }: { open: string; onExpand: (key: 
   const c = useColors();
   const list = useListStyles();
   return (
-    <PaywallGroup label="What you get">
+    <InfoGroup label="What's included">
       <View style={list.list}>
         {FEATURES.map((f, i) => {
           const expanded = open === f.key;
@@ -60,6 +60,6 @@ export function FeatureList({ open, onExpand }: { open: string; onExpand: (key: 
           );
         })}
       </View>
-    </PaywallGroup>
+    </InfoGroup>
   );
 }

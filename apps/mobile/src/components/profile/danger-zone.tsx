@@ -4,7 +4,6 @@ import { View } from "react-native";
 import { Sheet } from "@/components/sheet";
 import { Button, Chip, FieldError, MenuGroup, MenuRow, Text, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { PLATFORM_STORE } from "@/components/health/status";
 import { queryClient } from "@/lib/query";
 import { fonts, makeStyles, radius, useColors } from "@/lib/theme";
 import { ACCOUNT_DELETE_GRACE_DAYS, type DeleteReason } from "@fitr8/contracts";
@@ -29,7 +28,7 @@ const eraseDate = () =>
   });
 
 /**
- * Delete account, deliberately slow: 1) what goes, a billing warning, an optional "why" (reasons and a
+ * Delete account, deliberately slow: 1) what goes (Premium ends with the account), an optional "why" (reasons and a
  * note, stored without the user) and "Sign out instead"; 2) type DELETE, then the red button deletes.
  * No extra confirm dialog: it is a second Modal over this sheet's Modal, which iOS refuses to present
  * (the button then did nothing). Typing DELETE is the deliberate step.
@@ -97,9 +96,8 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
               briefly unavailable). Copies in encrypted backups expire on their own. Food data you added from nutrition
               labels stays, with nothing linking it to you.
             </Text>
-            <Text size={13} color={c.cautionText}>
-              Paying for FITR8 Premium through {PLATFORM_STORE}? Cancel it there too: deleting your account doesn&apos;t
-              stop the store billing you.
+            <Text size={13} color={c.ink3}>
+              Deleting your account also ends Premium on it, so nothing more is charged.
             </Text>
             <View style={{ gap: 8 }}>
               <Text weight={600}>Why are you leaving? (optional)</Text>

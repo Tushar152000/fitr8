@@ -18,6 +18,7 @@ import { AppError } from "../../common/errors.js";
 import { InjectEnv, type Env } from "../../config/config.module.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { InjectRevenueCat, type RevenueCatApi } from "./revenuecat.js";
+import { WebBillingService } from "./web-billing.service.js";
 
 type Meta = {
   productId?: string | null;
@@ -53,21 +54,28 @@ export class BillingService {
     private readonly prisma: PrismaService,
     @InjectRevenueCat() private readonly revenueCat: RevenueCatApi,
     @InjectEnv() private readonly env: Env,
+    private readonly web: WebBillingService,
   ) {}
 
   /**
-   * One-click test purchases (docs/PREMIUM.md "Buying"): on until store billing is connected
-   * (REVENUECAT_SECRET_KEY set), then real App Store / Google Play purchases take over.
+   * One-click test purchases (docs/PREMIUM.md "Buying"): only outside production, and only until
+   * real payments are connected (Razorpay keys, or RevenueCat). Never in production (2026-12-02,
+   * user: "no test Premium, nobody can bypass the payment").
    */
   get testPurchases(): boolean {
-    return !this.revenueCat.enabled;
+    return this.env.APP_ENV !== "production" && !this.revenueCat.enabled && !this.web.enabled;
   }
 
+  /**
+   * The stored entitlement. Test-purchase rows (store TEST) count only while test purchases are on:
+   * once real payments are live, free Premium handed out while testing ends at once.
+   */
   private async entitlement(userId: string) {
-    return this.prisma.entitlement.findUnique({
+    const row = await this.prisma.entitlement.findUnique({
       where: { userId },
       select: { proUntil: true, lifetime: true, willRenew: true, store: true, productId: true },
     });
+    return row?.store === "TEST" && !this.testPurchases ? null : row;
   }
 
   async plan(userId: string): Promise<PlanName> {
@@ -89,8 +97,12 @@ export class BillingService {
     };
   }
 
-  /** GET /billing: one entitlement read gives the plan, renewal and limits. */
-  async billing(userId: string): Promise<BillingDto> {
+  /**
+   * GET /billing: the plan, renewal and limits. Website Premium that is due (a renewal or a failed
+   * charge) is re-read from Razorpay first, so it shows the moment the app or site opens.
+   */
+  async billing(userId: string, { syncWeb = true, forceWeb = false } = {}): Promise<BillingDto> {
+    if (syncWeb) await this.web.syncIfDue(userId, new Date(), forceWeb);
     const row = await this.entitlement(userId);
     const { plan, scans, coach, labelScans, barcode, reminders, workouts, dataExport } =
       this.limitsFor(planOf(row));
@@ -101,6 +113,7 @@ export class BillingService {
       lifetime: row?.lifetime ?? false,
       willRenew: plan === "PRO" && (row?.willRenew ?? false),
       store: row?.store ?? null,
+      webStatus: row?.store === "RAZORPAY" ? await this.web.webStatus(userId) : null,
       period: plan === "PRO" ? periodOf(row?.productId) : null,
       limits: { scans, coach, labelScans, barcode, reminders, workouts, dataExport },
     };
@@ -140,10 +153,16 @@ export class BillingService {
     return this.billing(userId);
   }
 
+  /** Account deletion: no website subscription may charge again (throws 502 if Razorpay is down). */
+  stopRenewalsForDeletion(userId: string) {
+    return this.web.stopAllForAccount(userId);
+  }
+
   /** After a purchase or "Restore purchases" in the app: read RevenueCat now, don't wait for the webhook. */
   async refresh(userId: string): Promise<BillingDto> {
     if (this.revenueCat.enabled) await this.syncFromRevenueCat(userId);
-    return this.billing(userId);
+    // Back from the website's Premium page: read every live website subscription now.
+    return this.billing(userId, { forceWeb: true });
   }
 
   // ── Webhook ────────────────────────────────────────────────────────────

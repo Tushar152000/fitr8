@@ -1,7 +1,7 @@
 import { makeStyles, radius } from "@/lib/theme";
 
 /**
- * The white card the paywall lists share (features, the comparison, billing notes, questions): the
+ * The white card the Premium screen lists share (features, the comparison): the
  * v2 Group surface (radius 20, 16 px sides, 4 px top and bottom) with 1 px dividers between rows.
  */
 export const useListStyles = makeStyles((c) => ({

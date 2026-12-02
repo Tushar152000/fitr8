@@ -100,15 +100,15 @@ export function TrainingWeekView({
         />
       )}
 
-      {/* Other weeks are Premium: the arrows open the plans on the free preview. */}
+      {/* Other weeks are Premium: on the free preview the arrows explain Premium. */}
       <WeekSummary week={week} onWeek={week.preview ? () => openPremium("workouts") : onWeek} />
     </>
   );
 }
 
 /**
- * Free preview note under the day card: which day is this week's free full session, and one tap to
- * unlock the whole plan.
+ * Free preview note under the day card: which day is this week's free full session, and that the
+ * whole plan is part of Premium (tap: what Premium includes).
  */
 function PreviewNote({ week }: { week: TrainingWeekDto }) {
   const c = useColors();
@@ -116,7 +116,7 @@ function PreviewNote({ week }: { week: TrainingWeekDto }) {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel="You're previewing your plan. Unlock the full plan with Premium"
+      accessibilityLabel="You're previewing your plan. The full plan is part of Premium"
       onPress={() => openPremium("workouts")}
       style={{
         flexDirection: "row",
@@ -136,7 +136,7 @@ function PreviewNote({ week }: { week: TrainingWeekDto }) {
           {sample
             ? `${sample.weekday}'s ${sample.title.toLowerCase()} is free in full this week.`
             : "Log any workout for free."}{" "}
-          Unlock every session with Premium.
+          Every session is part of Premium.
         </Text>
       </View>
     </PressableScale>

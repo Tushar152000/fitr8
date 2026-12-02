@@ -21,7 +21,7 @@ import { api, errorMessage } from "@/lib/api";
 import { BARCODE_TYPES, barcodeInPhoto } from "@/lib/barcode-photo";
 import { useMealChoice } from "@/lib/meal-param";
 import { compressPhoto, uploadPhoto } from "@/lib/photo";
-import { handlePremiumError, openPremium, usePremium } from "@/lib/premium";
+import { handlePremiumError, lockedNow, openPremium, usePremium } from "@/lib/premium";
 import { usageQuery } from "@/lib/queries";
 import { useCameraAutoPermission } from "@/lib/use-camera-auto-permission";
 import { useLiveBarcode } from "@/lib/use-live-barcode";
@@ -63,9 +63,9 @@ export default function CameraScreen() {
   const scans = useQuery({ ...usageQuery, enabled: premium.isPremium });
 
   /** The barcode path: the product screen asks for the meal and the portion. */
-  function openProduct(code: string) {
+  async function openProduct(code: string) {
     setPhase("idle");
-    if (barcodeLocked) return openPremium("barcode", logContext);
+    if (barcodeLocked || (await lockedNow("barcode"))) return openPremium("barcode", logContext);
     router.push({ pathname: "/log/barcode/[code]", params: { code, ...params } });
   }
 
@@ -82,7 +82,7 @@ export default function CameraScreen() {
     setPhase("checking");
     const code = await barcodeInPhoto(photo.uri);
     if (code) return openProduct(code);
-    if (photoLocked) {
+    if (photoLocked || (await lockedNow("photo_scan"))) {
       setPhase("idle");
       return openPremium("photo_scan", logContext);
     }
@@ -102,7 +102,7 @@ export default function CameraScreen() {
   async function shoot() {
     // A barcode in view wins: no photo, no upload, no scan used.
     if (seen) return openProduct(seen);
-    if (photoLocked) return openPremium("photo_scan", logContext);
+    if (photoLocked || (await lockedNow("photo_scan"))) return openPremium("photo_scan", logContext);
     if (!camera.current || !ready) return;
     try {
       haptic.press(); // the shutter
@@ -115,6 +115,8 @@ export default function CameraScreen() {
 
   async function pickFromGallery() {
     if (photoLocked && barcodeLocked) return openPremium("photo_scan", logContext);
+    // Plan not loaded yet: a gallery photo is only useful with photo or barcode scanning.
+    if ((await lockedNow("photo_scan")) && (await lockedNow("barcode"))) return openPremium("photo_scan", logContext);
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
     const asset = result.canceled ? null : result.assets[0];
     if (asset) await route(asset);

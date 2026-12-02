@@ -88,6 +88,12 @@ export const EnvSchema = z
     AUTH_GOOGLE_SECRET: optional,
     /** Sign in with Apple: the iOS bundle id (e.g. com.fitr8.app), the identity token's audience. */
     APPLE_CLIENT_ID: optional,
+    /**
+     * Sign in with Apple on the website (2026-12-02, so iPhone users who signed up with Apple can
+     * log in at fitr8.com/premium): the Services ID (e.g. com.fitr8.web), grouped with the app's
+     * App ID so the same Apple user is the same FITR8 account. Uses the same team id and key.
+     */
+    APPLE_SERVICES_ID: optional,
     /** Apple Developer team id, and a "Sign in with Apple" key (id + .p8 contents): used to sign the
      *  client secret for exchanging and revoking tokens. Required when deployed with Apple on. */
     APPLE_TEAM_ID: optional,
@@ -139,6 +145,31 @@ export const EnvSchema = z
     REVENUECAT_SECRET_KEY: optional,
     /** RevenueCat entitlement identifier that means FITR8 Pro. */
     REVENUECAT_ENTITLEMENT: z.string().default("pro"),
+
+    /**
+     * Website Premium (Razorpay subscriptions, docs/PREMIUM.md). Key id + secret (Dashboard →
+     * Account & Settings → API keys; rzp_live_… in production) turn it on; the key id is public
+     * (Checkout needs it), the secret never leaves the API. Plans are created by the API itself.
+     */
+    RAZORPAY_KEY_ID: optional,
+    RAZORPAY_KEY_SECRET: optional,
+    /** The secret typed when adding the webhook (Dashboard → Webhooks); unset = webhook off (503). */
+    RAZORPAY_WEBHOOK_SECRET: optional,
+    /**
+     * Accounts that pay ₹1 for any plan (the team, testing real payments). Matched against the
+     * account's verified sign-in email only. Commas, semicolons or spaces.
+     */
+    BILLING_TEAM_EMAILS: z
+      .string()
+      .default(
+        "divyam070707@gmail.com;aman123ktr@gmail.com;chuhantushar538@gmail.com;mukund102.ms@gmail.com",
+      )
+      .transform((v) =>
+        v
+          .split(/[,;\s]+/)
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean),
+      ),
 
     /**
      * FITR8 admin (/admin): Google accounts (comma, semicolon or space separated) that are always
@@ -229,6 +260,20 @@ export const EnvSchema = z
         message: "required when AI_PROVIDER=openai",
       });
     }
+    if (Boolean(env.RAZORPAY_KEY_ID) !== Boolean(env.RAZORPAY_KEY_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RAZORPAY_KEY_SECRET"],
+        message: "set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET together (or none)",
+      });
+    }
+    if (env.APP_ENV === "production" && env.RAZORPAY_KEY_ID?.startsWith("rzp_test_")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RAZORPAY_KEY_ID"],
+        message: "production takes live Razorpay keys (rzp_live_…), not test keys",
+      });
+    }
     const smtp = [env.SMTP_HOST, env.SMTP_USER, env.SMTP_PASS];
     if (smtp.some(Boolean) && !smtp.every(Boolean)) {
       ctx.addIssue({
@@ -250,7 +295,7 @@ export const EnvSchema = z
         });
       }
       if (
-        env.APPLE_CLIENT_ID &&
+        (env.APPLE_CLIENT_ID || env.APPLE_SERVICES_ID) &&
         !(env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY)
       ) {
         ctx.addIssue({

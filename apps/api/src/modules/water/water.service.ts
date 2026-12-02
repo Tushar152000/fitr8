@@ -20,7 +20,7 @@ export class WaterService {
     const [profile, metric, goal, logs, trainingDay] = await Promise.all([
       this.prisma.profile.findUnique({
         where: { userId },
-        select: { activityLevel: true, medicalFlag: true, remindWater: true },
+        select: { activityLevel: true, medicalFlag: true, remindWater: true, glassMl: true },
       }),
       this.prisma.bodyMetric
         .findFirst({
@@ -60,11 +60,32 @@ export class WaterService {
       consumedMl: logs.reduce((t, l) => t + l.ml, 0),
       logs,
       remind: profile.remindWater,
+      glassMl: profile.glassMl,
     };
   }
 
+  /** Log water. Before onboarding there is no day to add to: 404, and nothing is saved. */
   async add(userId: string, date: Date, ml: number) {
+    await this.requireProfile(userId);
     await this.prisma.waterLog.create({ data: { userId, date, ml }, select: { id: true } });
+  }
+
+  /** The glass size one "+" tap adds (validated against GLASS_SIZES by the contract). */
+  async setGlass(userId: string, ml: number) {
+    await this.requireProfile(userId);
+    await this.prisma.profile.update({
+      where: { userId },
+      data: { glassMl: ml },
+      select: { userId: true },
+    });
+  }
+
+  private async requireProfile(userId: string) {
+    const profile = await this.prisma.profile.findUnique({
+      where: { userId },
+      select: { userId: true },
+    });
+    if (!profile) throw new AppError(404, "Finish onboarding first");
   }
 
   /** Undo one tap. Only the owner's rows. */

@@ -1,4 +1,5 @@
-import { Check, Crown } from "lucide-react";
+import { ArrowRight, Check, Crown } from "lucide-react";
+import Link from "next/link";
 import { Rise } from "./rise";
 
 const LIME = "#d4f54a";
@@ -11,6 +12,8 @@ const LIME = "#d4f54a";
  * (user request 2026-12-01): ₹199 on Monthly (the earlier planned price, decisions.md 2026-10-13) and
  * ₹2,400 on Yearly (user's reference); no "save ₹…" wording on the site; the app shows the store price for your country. No buy button: Premium is bought in
  * the phone app.
+ * 2026-12-02: Premium is bought on the website (Razorpay): Monthly and Yearly link to /premium,
+ * Free to /login; the app sells nothing.
  */
 const FREE = [
   "Type meals, calories and macros",
@@ -43,6 +46,8 @@ type PlanProps = {
   items: string[];
   tag?: string;
   tone?: "plain" | "premium" | "best";
+  /** The card's button. */
+  cta: { href: string; label: string };
 };
 
 export function Premium() {
@@ -75,6 +80,7 @@ export function Premium() {
               note="Forever"
               lead="Everything you need to start"
               items={FREE}
+              cta={{ href: "/login", label: "Start free" }}
             />
           </Rise>
           <Rise distance={100}>
@@ -87,6 +93,7 @@ export function Premium() {
               note="Billed monthly, cancel anytime"
               lead="Everything in Free, plus"
               items={PREMIUM}
+              cta={{ href: "/premium", label: "Get Premium" }}
               tag="30 days free"
             />
           </Rise>
@@ -100,6 +107,7 @@ export function Premium() {
               note="About ₹167 a month, billed once a year"
               lead="All of Premium, billed yearly"
               items={YEARLY}
+              cta={{ href: "/premium", label: "Get Premium" }}
               tag="Best value"
             />
           </Rise>
@@ -107,7 +115,7 @@ export function Premium() {
 
         <Rise distance={60}>
           <p className="mt-8 text-center text-[14px] text-white/45">
-            30-day free trial on Premium. Upgrade in the app, cancel anytime.
+            30-day free trial on Premium, then autopay. Cancel anytime.
           </p>
         </Rise>
       </div>
@@ -115,7 +123,7 @@ export function Premium() {
   );
 }
 
-function Plan({ name, price, was, per, note, lead, items, tag, tone = "plain" }: PlanProps) {
+function Plan({ name, price, was, per, note, lead, items, tag, tone = "plain", cta }: PlanProps) {
   const lit = tone !== "plain";
   return (
     <div
@@ -191,6 +199,19 @@ function Plan({ name, price, was, per, note, lead, items, tag, tone = "plain" }:
           </li>
         ))}
       </ul>
+      <div className="relative mt-auto pt-8">
+        <Link
+          href={cta.href}
+          className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold transition-[filter,transform,border-color] active:scale-[0.98] ${
+            lit
+              ? "bg-[#d4f54a] text-black hover:brightness-95"
+              : "border border-white/15 text-white hover:border-white/40"
+          }`}
+        >
+          {cta.label}
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </div>
     </div>
   );
 }

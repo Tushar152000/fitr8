@@ -22,7 +22,7 @@ export function NewReminderCard({
   error,
   max,
   full,
-  upgradeForMore,
+  atFreeLimit,
   parsing,
   onCreate,
 }: {
@@ -32,7 +32,7 @@ export function NewReminderCard({
   error: string | null;
   max: number;
   full: boolean;
-  upgradeForMore: boolean;
+  atFreeLimit: boolean;
   parsing: boolean;
   onCreate: () => void;
 }) {
@@ -47,13 +47,13 @@ export function NewReminderCard({
         onChangeText={onChangeText}
         multiline
         maxLength={300}
-        editable={!full && !upgradeForMore}
+        editable={!full && !atFreeLimit}
         placeholder="e.g. Remind me to take creatine every day at 9 am"
         placeholderTextColor={c.ink3}
         style={[styles.textarea, error ? { borderColor: c.caution } : null]}
         textAlignVertical="top"
       />
-      {!text.trim() && !full && !upgradeForMore && (
+      {!text.trim() && !full && !atFreeLimit && (
         <View style={styles.examples} accessibilityLabel="Examples">
           {EXAMPLES.map((e) => (
             <Chip key={e} onPress={() => onPickExample(e)}>
@@ -63,13 +63,12 @@ export function NewReminderCard({
         </View>
       )}
       {error && <FieldError>{error}</FieldError>}
-      {upgradeForMore ? (
+      {atFreeLimit ? (
         <>
           <Text variant="labelRegular" color={c.ink2} style={{ lineHeight: 18 }}>
-            Free includes {max} reminders of your own. Get unlimited reminders with FITR8 Premium, or delete one to add
-            another.
+            The free plan includes {max} reminders of your own; Premium has no limit. Delete one to add another.
           </Text>
-          <PillButton label="Get unlimited reminders" icon={Crown} onPress={() => openPremium("reminders")} />
+          <PillButton variant="soft" label="About Premium" icon={Crown} onPress={() => openPremium("reminders")} />
         </>
       ) : full ? (
         <Text variant="labelRegular" color={c.ink2} style={{ lineHeight: 18 }}>

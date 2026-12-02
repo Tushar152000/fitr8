@@ -2,7 +2,6 @@
  * (UI-only.) When the workout unlock banner (design 16) shows on Today for a free user: every day
  * for its first 7 days, then every other day unless it was tapped. Dates are local "YYYY-MM-DD".
  */
-import { addDaysYmd } from "./premium-banner";
 
 export interface WorkoutBannerState {
   /** First day it was shown on this phone. */
@@ -22,5 +21,3 @@ export function workoutBannerVisible(s: WorkoutBannerState, today: string): bool
   if (days < WORKOUT_BANNER_DAILY_DAYS) return true;
   return (days - WORKOUT_BANNER_DAILY_DAYS) % 2 === 0;
 }
-
-export { addDaysYmd };

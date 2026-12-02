@@ -81,3 +81,57 @@ describe("Sign in with Apple", () => {
     await t.http().get("/api/me").set(bearer(res.body.token)).expect(401);
   });
 });
+
+describe("Sign in with Apple on the website", () => {
+  /** What the website does: Apple JS popup (hashed nonce) → POST /api/auth/apple/web → cookie. */
+  async function webSignIn(identity: Partial<Omit<AppleIdentity, "nonce">> = {}) {
+    const nonce = rawNonce();
+    const issued = t.appleWeb.issue({ ...identity, nonce: hashed(nonce) });
+    const browser = t.browser();
+    const res = await browser.post("/api/auth/apple/web").send({ ...issued, nonce });
+    return { res, browser, issued };
+  }
+
+  it("signs in with a session cookie", async () => {
+    const { res, browser } = await webSignIn();
+    expect(res.status).toBe(204);
+    expect(String(res.headers["set-cookie"])).toMatch(/HttpOnly/i);
+    await browser.get("/api/me").expect(200);
+  });
+
+  it("is the same account as the app's Apple sign-in (same Apple user id)", async () => {
+    const subject = `000${randomBytes(4).toString("hex")}.apple`;
+    const app = await signInWithApple({ subject });
+    const { browser } = await webSignIn({ subject, email: null });
+    const fromApp = await t.http().get("/api/me").set(bearer(app.res.body.token)).expect(200);
+    const fromWeb = await browser.get("/api/me").expect(200);
+    expect(fromWeb.body.id).toBe(fromApp.body.id);
+  });
+
+  it("refuses the app's token (other audience) and a wrong nonce", async () => {
+    const nonce = rawNonce();
+    const appToken = t.apple.issue({ nonce: hashed(nonce) });
+    await t
+      .http()
+      .post("/api/auth/apple/web")
+      .send({ ...appToken, nonce })
+      .expect(401);
+    const webToken = t.appleWeb.issue({ nonce: hashed(nonce) });
+    await t
+      .http()
+      .post("/api/auth/apple/web")
+      .send({ ...webToken, nonce: rawNonce() })
+      .expect(401);
+    await t.http().post("/api/auth/apple/web").send({}).expect(400);
+  });
+
+  it("revokes a website Apple sign-in with the website client when the account is deleted", async () => {
+    const { browser, issued } = await webSignIn();
+    await browser
+      .delete("/api/account")
+      .send({ reasons: [] })
+      .expect((r) => expect(r.status).toBeLessThan(300));
+    expect(t.appleWeb.revoked).toContain(t.appleWeb.refreshFor(issued.authorizationCode));
+    expect(t.apple.revoked).not.toContain(t.appleWeb.refreshFor(issued.authorizationCode));
+  });
+});

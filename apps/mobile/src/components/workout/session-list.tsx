@@ -82,11 +82,11 @@ export function SessionList({
               )}
             </View>
           ))}
-          {/* Free preview: the rest of the session, one tap to unlock. */}
+          {/* Free preview: the rest of the session is part of Premium (tap: what Premium includes). */}
           {day.lockedExercises > 0 && (
             <PressableScale
               accessibilityRole="button"
-              accessibilityLabel={`${day.lockedExercises} more exercises. Unlock with Premium`}
+              accessibilityLabel={`${day.lockedExercises} more exercises, part of Premium`}
               onPress={() => openPremium("workouts")}
               style={styles.row}
             >
@@ -97,7 +97,7 @@ export function SessionList({
                 +{day.lockedExercises} more {day.lockedExercises === 1 ? "exercise" : "exercises"}
               </Text>
               <Text variant="labelStrong" color={c.brandText}>
-                Unlock
+                Premium
               </Text>
             </PressableScale>
           )}

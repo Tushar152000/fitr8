@@ -1,6 +1,7 @@
 import { Sparkles, UserRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { AppleButton } from "./apple-button";
 import { DevLogin } from "@/components/dev-login";
 import { BareMark, LogoMark } from "@/components/logo";
 import { GoogleMark } from "@/components/google-mark";
@@ -113,6 +114,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               <GoogleMark />
               Continue with Google
             </a>
+          )}
+          {available.appleWeb && (
+            <AppleButton
+              clientId={available.appleWeb}
+              next={next}
+              className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-full bg-black text-[15px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            />
           )}
           {available.dev && <DevLogin next={next} />}
           <p className="mt-2 text-center text-[10px] text-ink-3">

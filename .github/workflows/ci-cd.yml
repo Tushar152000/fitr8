@@ -296,6 +296,10 @@ jobs:
           AI_PROVIDER: ${{ vars.AI_PROVIDER || 'openai' }}
           APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
           REVENUECAT: ${{ vars.REVENUECAT_ENABLED }}
+          # Website Premium (Razorpay): its three secrets must exist in Secret Manager.
+          RAZORPAY: ${{ vars.RAZORPAY_ENABLED }}
+          # Sign in with Apple on the website (Services ID, e.g. com.fitr8.web); needs the Apple key.
+          APPLE_SERVICES_ID: ${{ vars.APPLE_SERVICES_ID }}
           GEMINI_PHOTOS: ${{ vars.GEMINI_PHOTOS_ENABLED }}
           SMTP_USER: ${{ vars.SMTP_USER }}
           SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
@@ -321,6 +325,17 @@ jobs:
             envs+=",APPLE_CLIENT_ID=$APPLE_CLIENT_ID"
             secrets+=",APPLE_TEAM_ID=APPLE_TEAM_ID:latest,APPLE_KEY_ID=APPLE_KEY_ID:latest"
             secrets+=",APPLE_PRIVATE_KEY=APPLE_PRIVATE_KEY:latest"
+          fi
+          if [ -n "$APPLE_SERVICES_ID" ]; then
+            envs+=",APPLE_SERVICES_ID=$APPLE_SERVICES_ID"
+            if [ -z "$APPLE_CLIENT_ID" ]; then
+              secrets+=",APPLE_TEAM_ID=APPLE_TEAM_ID:latest,APPLE_KEY_ID=APPLE_KEY_ID:latest"
+              secrets+=",APPLE_PRIVATE_KEY=APPLE_PRIVATE_KEY:latest"
+            fi
+          fi
+          if [ "$RAZORPAY" = true ]; then
+            secrets+=",RAZORPAY_KEY_ID=RAZORPAY_KEY_ID:latest,RAZORPAY_KEY_SECRET=RAZORPAY_KEY_SECRET:latest"
+            secrets+=",RAZORPAY_WEBHOOK_SECRET=RAZORPAY_WEBHOOK_SECRET:latest"
           fi
           if [ "$REVENUECAT" = true ]; then
             secrets+=",REVENUECAT_WEBHOOK_AUTH=REVENUECAT_WEBHOOK_AUTH:latest"

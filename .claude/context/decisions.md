@@ -4,6 +4,8 @@ Record decisions as `YYYY-MM-DD — decision — why`. Move a question to Decide
 
 ## Decided
 
+- 2026-12-02 (owner): **Premium is sold only on the website with Razorpay** (UPI AutoPay / card subscriptions, 30-day trial once, ₹1 real payments for the 4 team accounts by verified email). The phone apps sell nothing and never mention where to buy (no prices, buttons, links). Lock Premium the moment a payment is due until it's paid (no grace). Webhook + API-key re-reads. Website gets Sign in with Apple. Accepted risk: Apple 3.1.3(b) may require IAP on iPhone; fallback = re-enable RevenueCat/IAP on iOS.
+
 - 2026-11-25 — Food log: older days are view-only, meals can be added for the last 7 (owner chose view-only). Shipped by Tushar as a calendar that jumps to any earlier day (`lib/meal-param.ts` `viewableDay`/`pagerDays`/`canLogOn`). App UI is ~8% more compact (owner asked); colours follow Tushar’s v2 olive/lime system.
 - 2026-11-22 — Blog is built in-house (NestJS `blog` module + Tiptap editor), not Ghost/Payload/Strapi: reuses Google sign-in, sessions, storage and deploys, no second backend or user system.
 - 2026-11-22 — `/admin` is one universal staff admin (owner asked): `admin` module owns `staff_members` (ADMIN/EDITOR/AUTHOR, app-wide), first admins from `ADMIN_EMAILS`; the blog is its first section (`/admin/blog`, API `/api/admin/blog`) and keeps only blog data (`blog_authors` keyed by staff id). New sections follow docs/ADMIN.md.

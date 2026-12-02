@@ -7,7 +7,7 @@ import { Linking, Platform } from "react-native";
 export const showLegal = (id: LegalDocId) => router.push(`/legal/${id}`);
 
 /**
- * A legal page in the browser, for places that are themselves a sheet or modal (sign-in, paywall),
+ * A legal page in the browser, for places that are themselves a sheet or modal (e.g. sign-in),
  * where a pushed screen would open underneath. Same text as `showLegal`. Android: the in-app
  * browser; iOS: Safari (see below).
  */

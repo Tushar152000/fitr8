@@ -16,7 +16,7 @@ export const INVITE_MESSAGE = [
   "💧 Water tracking and custom reminders, so you never miss a habit",
   "❤️ Connects with Apple Health and Health Connect for steps and sleep",
   "",
-  `Try it free 👉 ${INVITE_URL}`,
+  `Try it 👉 ${INVITE_URL}`,
 ].join("\n");
 
 /**

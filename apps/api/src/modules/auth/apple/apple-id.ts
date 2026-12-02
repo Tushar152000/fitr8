@@ -32,3 +32,6 @@ export interface AppleIdentity {
 
 export const APPLE_ID = Symbol("APPLE_ID");
 export const InjectAppleId = () => Inject(APPLE_ID);
+/** The website's Sign in with Apple (Services ID as the audience and client id). */
+export const APPLE_WEB_ID = Symbol("APPLE_WEB_ID");
+export const InjectAppleWebId = () => Inject(APPLE_WEB_ID);

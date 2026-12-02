@@ -51,7 +51,7 @@ export interface LegalDoc {
 }
 
 const EMAIL = `[${LEGAL_CONTACT_EMAIL}](mailto:${LEGAL_CONTACT_EMAIL})`;
-const UPDATED = "1 December 2026";
+const UPDATED = "2 December 2026";
 
 // ── Privacy Policy ─────────────────────────────────────────────────────────
 
@@ -138,7 +138,7 @@ const privacy: LegalDoc = {
             "Sign-in sessions (which devices are signed in), app or browser version, and security events such as sign-ins and sign-outs, with the IP address, to protect your account and stop abuse.",
             "Essential sign-in cookies on the website. No advertising cookies or advertising SDKs, and the app does not use your device’s advertising ID.",
             "**Usage analytics (Google Analytics and Firebase Analytics):** which screens and pages are used and simple events such as “signed in”, “finished onboarding”, “logged a meal” (and how: photo, barcode or typed), “messaged the coach” or “started Premium”, with device type, app version and approximate region. Events carry a random FITR8 account ID, never your name or email, and never health values: no weight, calories, measurements, meal contents, photos, health app data or coach messages. On the website, analytics runs only if you allow it in the cookie banner.",
-            "Subscription status and purchase identifiers from the App Store or Google Play if you buy FITR8 Premium. We never see your card or UPI details.",
+            "If you buy FITR8 Premium: your plan, subscription status and Razorpay subscription, invoice and payment identifiers, amounts and dates, and the payment method type (for example UPI or card). Razorpay handles the payment itself; we never see or store your card number, UPI PIN or bank details.",
           ],
         },
         { h: "App permissions" },
@@ -215,10 +215,10 @@ const privacy: LegalDoc = {
             "**Google Cloud:** our servers and database.",
             "**Cloudflare R2:** private storage for meal, label and profile photos.",
             "**Vercel:** website hosting.",
-            "**Google and Apple:** sign-in, and the App Store and Google Play for purchases.",
+            "**Google and Apple:** sign-in.",
+            "**Razorpay:** takes FITR8 Premium payments on our website (UPI AutoPay, cards) as a regulated payment aggregator, and keeps the payment records the law requires.",
             "**OpenAI:** the AI features described above.",
             "**Google Analytics and Firebase Analytics:** usage analytics, as described above.",
-            "**RevenueCat:** manages Premium subscriptions bought through the App Store or Google Play.",
             "**Open Food Facts and other product databases:** we send the barcode number only, never who scanned it.",
             "**Expo:** delivers app updates.",
             "**Our email provider:** sends the welcome email and carries contact-form messages.",
@@ -237,6 +237,7 @@ const privacy: LegalDoc = {
           list: [
             "Your account and logs: for as long as your account exists.",
             "When you delete your account: it is closed straight away (you are signed out everywhere and can't sign in), and 30 days later your account and everything in it (profile, goal, logs, measurements, photos, coach chats and memory, health app data, reminders and subscription status) are erased for good. Photos are removed from storage at the same time; if storage is briefly unavailable, FITR8 keeps retrying automatically until they are gone. Within the 30 days you can ask us to restore the account by emailing us from its email address. Nutrition values you added by scanning a label stay in the shared food list with nothing linking them to you.",
+            "Payment records (amount, date, plan and Razorpay payment ID): kept for 8 years after the payment, as Indian tax and accounting law requires, even after you delete your account; only the payment details are kept, not your logs or profile.",
             "Security events (sign-ins and sign-outs): up to 90 days. Expired sessions and one-time sign-in codes are cleared automatically.",
             "Deletion reasons and help-chat questions: kept without any link to you.",
             "Backups: deleted data may stay in encrypted backups for a short time until they are overwritten.",
@@ -306,7 +307,7 @@ const terms: LegalDoc = {
   summary: [
     "FITR8 gives general fitness and nutrition guidance. It is not medical advice.",
     "Calories, portions and AI answers are estimates. Check them, and listen to your body.",
-    "Premium is bought and cancelled through the App Store or Google Play.",
+    "Premium is bought and cancelled on fitr8.com/premium, paid through Razorpay.",
     "You own what you log. Use FITR8 fairly and follow the Community Guidelines.",
   ],
   sections: [
@@ -378,14 +379,14 @@ const terms: LegalDoc = {
         "FITR8 is free to use for tracking food you type, water, workouts, weight and progress, health app connections and up to 3 custom reminders. FITR8 Premium adds AI photo and nutrition-label scanning, barcode scanning, the AI coach, a personalised weekly training plan, detailed reports and unlimited reminders.",
         {
           list: [
-            "**Buying:** Premium is sold as a monthly or yearly subscription inside the app, through the Apple App Store or Google Play. The price, billing period and any free trial are shown on the purchase screen before you confirm. Prices include applicable taxes where the store requires it.",
-            "**Free trial:** if a trial is offered, you are charged when it ends unless you cancel at least 24 hours before. Trial eligibility is decided by the store and is usually once per person.",
-            "**Renewal:** subscriptions renew automatically at the end of each period unless you cancel at least 24 hours before it ends. The store charges your account for the renewal.",
-            "**Cancelling:** manage or cancel in your App Store or Google Play subscription settings (FITR8 → Profile → Manage subscription takes you there). After you cancel, Premium stays on until the end of the period you paid for.",
-            "**Refunds:** payments are handled by Apple or Google, so refunds follow their policies. Request one from the store you bought through. Nothing here limits refunds the law gives you.",
-            "**Deleting your account does not cancel your subscription.** Cancel it in the store too, or the store will keep billing you.",
-            "**Restoring:** on a new phone, use Restore purchases on the Premium screen with the same store account.",
-            "**Price changes:** if the price of your subscription changes, the store tells you in advance and, where required, asks for your agreement.",
+            "**Buying:** Premium is sold as a monthly or yearly subscription on our website, fitr8.com/premium, signed in with your FITR8 account, and paid through Razorpay (UPI AutoPay or card). The price, billing period and any free trial are shown before you confirm, and prices include applicable taxes. It unlocks Premium in the app on every phone you sign in to. The app itself does not sell Premium.",
+            "**Free trial:** a first subscription starts with a free trial (30 days unless shown otherwise), once per account. You set up UPI AutoPay or your card at the start (Razorpay may make a small, refunded check). You are charged when the trial ends unless you cancel before then; if you cancel during the trial, Premium stays until the trial ends and you pay nothing.",
+            "**Renewal:** subscriptions renew automatically at the end of each period and are charged through the mandate you set up, with the advance notice your bank or UPI app gives under RBI rules, until you cancel. If a renewal payment fails, Premium pauses until it is paid; Razorpay may retry the payment.",
+            "**Cancelling:** cancel any time on fitr8.com/premium while signed in. Nothing more is charged after you cancel, and Premium stays on until the end of the period you paid for. You can also revoke the AutoPay mandate in your UPI app or bank; that stops renewals too.",
+            "**Refunds:** payments are for the period that starts with them, so we don’t refund part-used periods. If you were charged twice, charged after cancelling, or charged in error, email askfitr8@gmail.com within 30 days and we will refund it to the original payment method (banks usually take 5–7 working days). Nothing here limits refunds the law gives you.",
+            "**Deleting your account cancels your subscription:** no further payments are taken. Time already paid for is not refunded.",
+            "**New phone:** sign in with the same FITR8 account and Premium is there; nothing to restore.",
+            "**Price changes:** if the price of your subscription changes, we tell you in advance and, where required, ask for your agreement before charging the new price.",
           ],
         },
       ],
@@ -435,7 +436,7 @@ const terms: LegalDoc = {
       id: "third-parties",
       title: "11. Other services",
       blocks: [
-        "FITR8 works with services run by others, such as Google and Apple sign-in, Apple Health, Health Connect, the App Store, Google Play and product databases. Their terms apply to your use of them, and we are not responsible for how they work or for content on outside websites FITR8 links to.",
+        "FITR8 works with services run by others, such as Google and Apple sign-in, Apple Health, Health Connect, the App Store, Google Play, Razorpay and product databases. Their terms apply to your use of them, and we are not responsible for how they work or for content on outside websites FITR8 links to.",
       ],
     },
     {
@@ -651,3 +652,38 @@ export function legalInline(text: string): LegalInline[] {
 /** The page's public link, for sharing (`https://www.fitr8.com/privacy`). */
 export const legalUrl = (doc: LegalDoc, section?: string) =>
   `${LEGAL_SITE_URL}${doc.path}${section ? `#${section}` : ""}`;
+
+/**
+ * A legal page as the phone app shows it (2026-12-02). Premium is sold only on the website, and
+ * Apple and Google forbid apps from telling users where else to pay, so the in-app Terms leave out
+ * where and how Premium is bought: section 6 keeps what Premium is and the rules that protect the
+ * user, and sends the buying details to the full Terms on the website. Other pages are unchanged.
+ */
+/** "…, Google Play, Razorpay and product databases" → without the payment provider's name. */
+const withoutProcessor = (block: LegalBlock): LegalBlock => {
+  const strip = (t: string) => t.replace(/,? Razorpay(?= and|,)/g, "");
+  if (typeof block === "string") return strip(block);
+  if ("list" in block) return { list: block.list.map(strip) };
+  if ("note" in block) return { note: strip(block.note) };
+  return block;
+};
+
+export function inAppLegalDoc(doc: LegalDoc): LegalDoc {
+  if (doc.id !== "terms") return doc;
+  const mentionsBuying = (text: string) => /fitr8\.com\/premium|Razorpay/i.test(text);
+  return {
+    ...doc,
+    summary: doc.summary.filter((line) => !mentionsBuying(line)),
+    sections: doc.sections.map((section) =>
+      section.id !== "premium"
+        ? { ...section, blocks: section.blocks.map(withoutProcessor) }
+        : {
+            ...section,
+            blocks: [
+              ...section.blocks.filter((b) => typeof b === "string" && !mentionsBuying(b)),
+              "Prices, billing, the free trial, renewal, cancelling and refunds for FITR8 Premium are set out in section 6 of the full Terms on our website. Deleting your account ends Premium on it, so nothing more is charged.",
+            ],
+          },
+    ),
+  };
+}
