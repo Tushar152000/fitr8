@@ -188,8 +188,10 @@ sessionStorage. The flow prefills those fields, marks them "From the home page" 
 
 - The mobile app's onboarding (`apps/mobile`) keeps its current look; the questions and rules
   already match.
-- `/login` is restyled to match (purple panel on desktop, "Log in or start for free", two lines
-  explaining where members and new people go).
+- Login (2026-12-02): the nav has "Log in" (a popup) or, signed in, the person's name with My plan,
+  Premium and Log out. The popup and `/login` show the app's three login slides (same photos,
+  screenshots and headlines) beside the sign-in choices on desktop, above them on a phone
+  (`components/login/`).
 
 ## 4. Signed-in web home (`/home`)
 

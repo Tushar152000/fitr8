@@ -5,6 +5,7 @@ import { WEB_PRICES_PAISE, WEB_TRIAL_DAYS } from "@fitr8/domain/billing";
 import { Check, Crown, Loader2, Lock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { openLogin } from "@/components/login/login-dialog";
 import { api, ApiError } from "@/lib/client/api";
 
 const LIME = "#d4f54a";
@@ -241,12 +242,14 @@ export function PremiumCheckout({ signedIn, name }: { signedIn: boolean; name: s
           onSelect={setPeriod}
         />
         <div className="mt-8 flex flex-col items-center gap-3">
-          <Link
-            href="/login?next=/premium"
+          {/* The login popup; after Google/Apple it comes back here, signed in. */}
+          <button
+            type="button"
+            onClick={() => openLogin("/premium")}
             className="inline-flex h-13 items-center gap-2 rounded-full bg-[#d4f54a] px-8 text-[16px] font-semibold text-black transition-[filter,transform] hover:brightness-95 active:scale-[0.98]"
           >
             Log in to continue
-          </Link>
+          </button>
           <p className="text-[13px] text-white/45">Use the same account as in the FITR8 app.</p>
         </div>
         <Fine />
