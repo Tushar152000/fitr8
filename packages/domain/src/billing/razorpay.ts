@@ -16,10 +16,17 @@ export const TEAM_PRICE_PAISE = 100;
 export const WEB_TRIAL_DAYS = 30;
 
 /**
- * Billing cycles a subscription is created with (Razorpay needs a number): ten years either way.
+ * Billing cycles a subscription is created with (Razorpay needs a number): five years either way.
  * After the last one it completes and the user subscribes again.
+ *
+ * Razorpay only offers card, UPI AutoPay and e-mandate when the whole subscription ends within the
+ * mandate's lifetime (measured on live 2026-12-02: 9 years worked, 10 showed "no payment method"), so
+ * keep this well under that, trial included (`MAX_SUBSCRIPTION_MONTHS`).
  */
-export const SUBSCRIPTION_CYCLES: Record<WebPeriod, number> = { month: 120, year: 10 };
+export const SUBSCRIPTION_CYCLES: Record<WebPeriod, number> = { month: 60, year: 5 };
+
+/** The longest a subscription may run, trial included, and still be payable by autopay. */
+export const MAX_SUBSCRIPTION_MONTHS = 8 * 12;
 
 /** What one subscription costs this user. */
 export const webPrice = (period: WebPeriod, team: boolean): number =>

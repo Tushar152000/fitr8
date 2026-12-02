@@ -3,8 +3,11 @@ import {
   accessFromSubscription,
   accessFromSubscriptions,
   isTeamMember,
+  MAX_SUBSCRIPTION_MONTHS,
+  SUBSCRIPTION_CYCLES,
   TEAM_PRICE_PAISE,
   trialEligible,
+  WEB_TRIAL_DAYS,
   webPrice,
   type SubscriptionState,
 } from "./razorpay.js";
@@ -141,5 +144,20 @@ describe("accessFromSubscriptions", () => {
         now,
       ),
     ).toEqual({ proUntil: at(10), willRenew: true });
+  });
+});
+
+describe("SUBSCRIPTION_CYCLES", () => {
+  it("ends well within an autopay mandate's lifetime, trial included", () => {
+    const trialMonths = Math.ceil(WEB_TRIAL_DAYS / 28);
+    expect(SUBSCRIPTION_CYCLES.month + trialMonths).toBeLessThanOrEqual(MAX_SUBSCRIPTION_MONTHS);
+    expect(SUBSCRIPTION_CYCLES.year * 12 + trialMonths).toBeLessThanOrEqual(
+      MAX_SUBSCRIPTION_MONTHS,
+    );
+  });
+
+  it("still renews for years before the user has to subscribe again", () => {
+    expect(SUBSCRIPTION_CYCLES.month).toBeGreaterThanOrEqual(36);
+    expect(SUBSCRIPTION_CYCLES.year).toBeGreaterThanOrEqual(3);
   });
 });
