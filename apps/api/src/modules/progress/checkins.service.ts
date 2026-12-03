@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { CheckinInput } from "@fitr8/contracts";
-import { notFound } from "../../common/errors.js";
+import { AppError, notFound } from "../../common/errors.js";
 import { localDate, parseDateOnly } from "@fitr8/domain/dates";
 import { mergeBodyMetrics, withoutWeight, type BodyMetricValues } from "@fitr8/domain/measurements";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -43,7 +43,14 @@ export class CheckinsService {
       where: { userId },
       select: { sex: true, heightCm: true, timezone: true },
     });
-    const date = ymd ? parseDateOnly(ymd) : localDate(profile?.timezone);
+    const today = localDate(profile?.timezone);
+    const date = ymd ? parseDateOnly(ymd) : today;
+    // A future weigh-in would stay the "latest" weight forever and drive the plan and water target.
+    if (Number.isNaN(date.getTime())) throw new AppError(400, "Not a calendar date.");
+    // One day of slack: the phone's "today" can be ahead of the profile's time zone (travel).
+    if (date.getTime() > today.getTime() + 86_400_000) {
+      throw new AppError(400, "You can't log a weigh-in for a future day.");
+    }
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.bodyMetric.findUnique({
         where: { userId_date: { userId, date } },

@@ -201,4 +201,23 @@ describe("reminders", () => {
       .expect(409);
     expect(res.body.error).toMatch(/up to 50/);
   });
+
+  it("parallel creates never pass the cap", async () => {
+    const { agent, userId } = await t.signIn();
+    await t.prisma.reminder.createMany({
+      data: Array.from({ length: 47 }, (_, i) => ({
+        userId,
+        title: `R${i}`,
+        crons: ["0 9 * * *"],
+      })),
+    });
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, i) =>
+        agent.post("/api/reminders").send({ title: `New ${i}`, crons: ["0 9 * * *"] }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 201)).toHaveLength(3);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(5);
+    expect(await t.prisma.reminder.count({ where: { userId } })).toBe(50);
+  });
 });

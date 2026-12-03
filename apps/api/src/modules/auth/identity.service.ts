@@ -45,10 +45,8 @@ export class IdentityService {
   async resolveUser(provider: AuthProvider, identity: OidcIdentity): Promise<string> {
     for (let attempt = 1; ; attempt++) {
       try {
-        const userId = await this.resolveOnce(provider, identity);
-        if (await this.users.pendingDeletion(userId))
-          throw new IdentityRejected("account_deleting");
-        return userId;
+        // Refuses an account pending deletion before linking or updating anything.
+        return await this.resolveOnce(provider, identity);
       } catch (err) {
         if (attempt < 3 && isUniqueViolation(err)) continue;
         throw err;
@@ -63,6 +61,9 @@ export class IdentityService {
       select: { id: true, userId: true },
     });
     if (known) {
+      // A closing account is refused before anything about it changes.
+      if (await this.users.pendingDeletion(known.userId))
+        throw new IdentityRejected("account_deleting");
       await this.prisma.authIdentity.update({
         where: { id: known.id },
         data: { lastSignInAt: now, email: identity.email },
@@ -76,6 +77,9 @@ export class IdentityService {
 
     const existingUserId = await this.users.findIdByEmail(identity.email);
     if (existingUserId) {
+      // Never link a new sign-in method to an account pending deletion.
+      if (await this.users.pendingDeletion(existingUserId))
+        throw new IdentityRejected("account_deleting");
       const other = await this.prisma.authIdentity.findFirst({
         where: { userId: existingUserId, provider },
         select: { id: true },

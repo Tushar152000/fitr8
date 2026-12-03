@@ -26,7 +26,8 @@ export class UsualsService {
    */
   async getUsuals(userId: string, limit = 6) {
     const meals = await this.prisma.mealLog.findMany({
-      where: { userId, status: "CONFIRMED", createdAt: { gte: new Date(Date.now() - 60 * DAY) } },
+      // Filtered on the meal's day (the (userId, date) index) rather than createdAt (no index).
+      where: { userId, status: "CONFIRMED", date: { gte: new Date(Date.now() - 60 * DAY) } },
       select: {
         id: true,
         mealType: true,

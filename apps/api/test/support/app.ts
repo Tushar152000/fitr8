@@ -12,6 +12,7 @@ import { FakeRevenueCat } from "./fake-revenuecat.js";
 
 applyTestEnv();
 const { AppModule } = await import("../../src/app.module.js");
+const { responseCompression } = await import("../../src/common/http/compression.js");
 const { PrismaService } = await import("../../src/infra/prisma/prisma.service.js");
 const { GOOGLE_OIDC } = await import("../../src/modules/auth/google/oidc.js");
 const { APPLE_ID, APPLE_WEB_ID } = await import("../../src/modules/auth/apple/apple-id.js");
@@ -84,6 +85,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   }
   const app = moduleRef.createNestApplication({ logger: false, rawBody: true });
   app.setGlobalPrefix("api");
+  app.use(responseCompression());
   app.use(cookieParser());
   await app.init();
   const server = app.getHttpServer();

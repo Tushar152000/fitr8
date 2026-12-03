@@ -492,8 +492,12 @@ describe("auth", () => {
         data: { lastSeenAt: twoDaysAgo, expiresAt: new Date(Date.now() + 86_400_000) },
       });
       await t.http().get("/api/me").set(bearer(token)).expect(200);
-      const after = await t.prisma.session.findUniqueOrThrow({ where });
-      expect(after.lastSeenAt.getTime()).toBeGreaterThan(twoDaysAgo.getTime());
+      // The slide is written in the background (the request doesn't wait for it).
+      const after = await vi.waitFor(async () => {
+        const row = await t.prisma.session.findUniqueOrThrow({ where });
+        expect(row.lastSeenAt.getTime()).toBeGreaterThan(twoDaysAgo.getTime());
+        return row;
+      });
       expect(after.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
       expect(after.userId).toBe(userId);
     });

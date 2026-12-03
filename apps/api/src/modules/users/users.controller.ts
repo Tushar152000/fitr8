@@ -21,6 +21,7 @@ import {
 import { UserId } from "../../common/auth/decorators.js";
 import { ZodBody, ZodQuery } from "../../common/http/zod.js";
 import { wire } from "../../common/http/wire.js";
+import { AuthCookies } from "../auth/auth.cookies.js";
 import { AuthService } from "../auth/auth.service.js";
 import { UsersService } from "./users.service.js";
 
@@ -29,6 +30,7 @@ export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly auth: AuthService,
+    private readonly cookies: AuthCookies,
   ) {}
 
   /** Who is signed in, and whether onboarding is done. The app's first call after sign-in. */
@@ -116,9 +118,15 @@ export class UsersController {
   async deleteAccount(
     @UserId() userId: string,
     @ZodBody(DeleteAccountSchema) input: DeleteAccountInput,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    // Apple requires revoking Sign in with Apple when the account goes (guideline 5.1.1(v)).
-    await this.auth.revokeAppleSignIn(userId);
     await this.users.deleteAccount(userId, input);
+    // Only once the account is really closing (deleteAccount can still fail, e.g. 502 from
+    // billing): Apple requires revoking Sign in with Apple when the account goes (guideline
+    // 5.1.1(v)). Never fails the request; support can still restore the account, and the user
+    // signs in with Apple again as before.
+    await this.auth.revokeAppleSignIn(userId);
+    // The sessions are gone; a browser's cookie goes with them.
+    this.cookies.clearSession(res);
   }
 }

@@ -13,6 +13,13 @@ export function parseDateOnly(ymd: string): Date {
   return new Date(`${ymd}T00:00:00.000Z`);
 }
 
+/** A real calendar date written as YYYY-MM-DD, as a UTC-midnight Date; null for anything else. */
+export function realDateOnly(ymd: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  const date = parseDateOnly(ymd);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== ymd ? null : date;
+}
+
 /** Monday of the week containing `date` (UTC date-only). */
 export function weekStart(date: Date): Date {
   const d = new Date(date);
@@ -48,6 +55,15 @@ export function startOfLocalDay(timezone = "Asia/Kolkata", at = new Date()): Dat
     +parts.second,
   );
   return new Date(guess - (shown - guess));
+}
+
+/**
+ * The UTC instant of the next local midnight after `at` in `timezone`: when a daily allowance that
+ * opens at `at` resets. DST-safe (26 h after today's midnight is always inside the next local day).
+ */
+export function nextLocalMidnight(timezone = "Asia/Kolkata", at = new Date()): Date {
+  const today = startOfLocalDay(timezone, at);
+  return startOfLocalDay(timezone, new Date(today.getTime() + 26 * 60 * 60 * 1000));
 }
 
 /** Minutes `timezone` is ahead of UTC at instant `at` (IST → 330). */

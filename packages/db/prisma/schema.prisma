@@ -153,6 +153,7 @@ model User {
   healthSamples     HealthSample[]
   healthDaily       HealthDaily[]
   feedback          Feedback[]
+  usageWindows      UsageWindow[]
 
   @@index([deleteAfter])
   @@map("users")
@@ -472,7 +473,10 @@ model LabelScan {
   barcode   String?
   name      String?
   extracted Json
+  /// The Food made from this scan ("Save and add"); a second save reuses it.
   foodId    String?
+  /// The meal its first save logged; saving the same scan again returns it instead of a duplicate.
+  mealLogId String?
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -508,6 +512,9 @@ model MealLog {
   aiNotes      String?
   note         String? // the user's own details ("small cup, 2 sachets sugar"), also sent to the AI on re-check
   error        String?
+  /// A photo scan is reserved for this meal's analysis (usage_windows). Cleared when it is given
+  /// back (not food, or our failure), so a retried job can never refund twice.
+  scanHeld     Boolean       @default(false)
   totalKcal    Float         @default(0)
   totalProtein Float         @default(0)
   totalCarbs   Float         @default(0)
@@ -520,6 +527,9 @@ model MealLog {
   items MealItem[]
 
   @@index([userId, date])
+  /// GET /meals (newest first) and recent-meal suggestions. A partial (userId, date) index on
+  /// CONFIRMED meals (streaks, history, totals) is created in raw SQL (migration launch_audit_fixes).
+  @@index([userId, createdAt])
   @@map("meal_logs")
 }
 
@@ -602,6 +612,8 @@ model WorkoutLog {
   user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
+  /// One row per exercise per plan and day: logging again replaces the sets (upsert).
+  @@unique([userId, planId, date, exerciseSlug])
   @@index([userId, date])
   @@index([planId])
   @@map("workout_logs")
@@ -714,6 +726,23 @@ model AiCall {
 
   @@index([userId, createdAt])
   @@map("ai_calls")
+}
+
+/// Daily AI allowances (photo/label scans, coach messages, typed meals …) per user and kind. A window
+/// opens on first use and resets at the user's next local midnight *as it was when the window opened*,
+/// so changing timezone or deleting chats never resets it. Reserved atomically (one upsert), so
+/// parallel requests can't pass the limit. Owned by the usage module (`UsageWindowsService`).
+model UsageWindow {
+  userId   String
+  /// "scan" | "coach" | "meal_text" | "reminder_parse"
+  kind     String
+  count    Int      @default(0)
+  resetsAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind])
+  @@map("usage_windows")
 }
 
 /// Water drunk, one row per tap ("+ Glass 250 ml"). The daily target is computed, not stored.

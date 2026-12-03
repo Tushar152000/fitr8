@@ -33,6 +33,8 @@ const addDays = (ymd: string, n: number) =>
 
 /** How far back the summary may look (and the oldest record a sync may send). */
 const MAX_DAYS_BACK = 400;
+/** GET /health-data counts stored records up to this many (the app shows the number). */
+const STATUS_COUNT_CAP = 100_000;
 
 type Row = {
   type: string;
@@ -54,13 +56,19 @@ export class HealthDataService {
     private readonly targets: TargetsService,
   ) {}
 
-  /** GET /health-data: connected platforms and how many records are stored. */
+  /**
+   * GET /health-data: connected platforms and how many records are stored. The app shows the
+   * number, so it stays a count, but a bounded one (an index-only scan that stops at
+   * STATUS_COUNT_CAP) instead of counting a heavy user's whole history on every open.
+   */
   async status(userId: string): Promise<HealthStatusDto> {
-    const [connections, samples] = await Promise.all([
+    const [connections, [{ samples }]] = await Promise.all([
       this.prisma.healthConnection.findMany({ where: { userId }, orderBy: { connectedAt: "asc" } }),
-      this.prisma.healthSample.count({ where: { userId } }),
+      this.prisma.$queryRaw<{ samples: number }[]>`
+        SELECT count(*)::int AS "samples"
+        FROM (SELECT 1 FROM "health_samples" WHERE "userId" = ${userId} LIMIT ${STATUS_COUNT_CAP}) s`,
     ]);
-    return { connections: connections.map(connectionDto), samples };
+    return { connections: connections.map(connectionDto), samples: Number(samples) };
   }
 
   /** POST /health-data/connect: the user allowed access on the phone (repeat-safe). */
@@ -111,13 +119,18 @@ export class HealthDataService {
     );
     if (tooOld) throw new AppError(400, `Records must be from the last ${MAX_DAYS_BACK} days`);
 
-    const samples = await this.upsertSamples(userId, input.platform, input.samples);
-    const daily = await this.upsertDaily(userId, input.platform, input.daily);
+    // Daily totals have the same window as records (checked before anything is written).
+    const dailyRows = dailyInWindow(input.daily, oldest, future);
     const lastSyncAt = now;
-    await this.prisma.healthConnection.update({
-      where: { userId_platform: { userId, platform: input.platform } },
-      data: { lastSyncAt },
-    });
+    // Independent writes (each one statement, each idempotent): run them together.
+    const [samples, daily] = await Promise.all([
+      this.upsertSamples(userId, input.platform, input.samples),
+      this.upsertDaily(userId, input.platform, dailyRows),
+      this.prisma.healthConnection.update({
+        where: { userId_platform: { userId, platform: input.platform } },
+        data: { lastSyncAt },
+      }),
+    ]);
     return { samples, daily, lastSyncAt: lastSyncAt.toISOString() };
   }
 
@@ -163,17 +176,8 @@ export class HealthDataService {
              EXCLUDED."origin", EXCLUDED."device", EXCLUDED."data")`;
   }
 
-  private async upsertDaily(userId: string, platform: HealthPlatform, input: HealthDailyInput[]) {
-    if (!input.length) return 0;
-    const byKey = new Map<string, HealthDailyInput>();
-    for (const d of input) {
-      const parsed = parseDateOnly(d.date);
-      // "2026-02-31" parses (as 3 March) in JavaScript; the round trip catches it.
-      if (Number.isNaN(parsed.getTime()) || ymdOf(parsed) !== d.date)
-        throw new AppError(400, "Use a real date (YYYY-MM-DD)");
-      byKey.set(`${d.date}|${d.metric}`, d);
-    }
-    const rows = [...byKey.values()];
+  private async upsertDaily(userId: string, platform: HealthPlatform, rows: HealthDailyInput[]) {
+    if (!rows.length) return 0;
     return this.prisma.$executeRaw`
       INSERT INTO "health_daily" ("userId", "platform", "date", "metric", "value", "updatedAt")
       SELECT ${userId}, ${platform}::"HealthPlatform", x."date", x."metric", x."value", now()
@@ -188,7 +192,28 @@ export class HealthDataService {
    * day (default today). Each is null when there's no data for it.
    */
   async summary(userId: string, ymd?: string): Promise<HealthSummaryDto> {
-    const tz = await this.users.timezone(userId);
+    return this.compute(userId, ymd, await this.users.timezone(userId), false);
+  }
+
+  /**
+   * Today's recovery score only (the Workout week shows it), or null. Skips the readings recovery
+   * doesn't use (steps, weight, height), and every query when no health app is connected.
+   */
+  async recoveryToday(userId: string, timezone: string): Promise<HealthSummaryDto["recovery"]> {
+    const connected = await this.prisma.healthConnection.findFirst({
+      where: { userId },
+      select: { userId: true },
+    });
+    if (!connected) return null;
+    return (await this.compute(userId, undefined, timezone, true)).recovery;
+  }
+
+  private async compute(
+    userId: string,
+    ymd: string | undefined,
+    tz: string,
+    recoveryOnly: boolean,
+  ): Promise<HealthSummaryDto> {
     const today = localYmd(tz, new Date());
     const date = ymd ?? today;
     const parsed = parseDateOnly(date);
@@ -206,14 +231,16 @@ export class HealthDataService {
     const [connections, steps, rows, history, body, healthWeight, healthHeight] = await Promise.all(
       [
         this.prisma.healthConnection.findMany({ where: { userId }, select: { lastSyncAt: true } }),
-        this.prisma.healthDaily.findMany({
-          where: {
-            userId,
-            metric: "steps",
-            date: { gte: parseDateOnly(addDays(date, -6)), lte: parsed },
-          },
-          select: { date: true, value: true },
-        }),
+        recoveryOnly
+          ? []
+          : this.prisma.healthDaily.findMany({
+              where: {
+                userId,
+                metric: "steps",
+                date: { gte: parseDateOnly(addDays(date, -6)), lte: parsed },
+              },
+              select: { date: true, value: true },
+            }),
         // Today's readings, and last night's sleep.
         this.prisma.healthSample.findMany({
           where: {
@@ -234,6 +261,9 @@ export class HealthDataService {
               {
                 type: { in: ["sleep_session", "sleep_stage"] },
                 endAt: { gt: night.from, lte: night.to },
+                // A lower bound on startAt lets the (userId, type, startAt) index do the work instead
+                // of reading every sleep sample ever synced. No sleep sample is longer than a day.
+                startAt: { gte: new Date(night.from.getTime() - 86_400_000) },
               },
             ],
           },
@@ -250,17 +280,23 @@ export class HealthDataService {
           select: { type: true, startAt: true, value: true },
           orderBy: { startAt: "desc" },
         }),
-        this.targets.bodyBasics(userId, parsed),
-        this.prisma.healthSample.findFirst({
-          where: { userId, type: "weight", startAt: { lt: dayEnd } },
-          orderBy: { startAt: "desc" },
-          select: { value: true, startAt: true },
-        }),
-        this.prisma.healthSample.findFirst({
-          where: { userId, type: "height", startAt: { lt: dayEnd } },
-          orderBy: { startAt: "desc" },
-          select: { value: true },
-        }),
+        recoveryOnly
+          ? { weightKg: null, weightDate: null, heightCm: null }
+          : this.targets.bodyBasics(userId, parsed),
+        recoveryOnly
+          ? null
+          : this.prisma.healthSample.findFirst({
+              where: { userId, type: "weight", startAt: { lt: dayEnd } },
+              orderBy: { startAt: "desc" },
+              select: { value: true, startAt: true },
+            }),
+        recoveryOnly
+          ? null
+          : this.prisma.healthSample.findFirst({
+              where: { userId, type: "height", startAt: { lt: dayEnd } },
+              orderBy: { startAt: "desc" },
+              select: { value: true },
+            }),
       ],
     );
 
@@ -428,4 +464,23 @@ function stageOf(data: Prisma.JsonValue): string {
       ? (data as Record<string, unknown>).stage
       : null;
   return typeof stage === "string" ? stage : "asleep";
+}
+
+/**
+ * Daily totals checked and de-duplicated before any write: real dates, inside the same window as
+ * records (MAX_DAYS_BACK back, one day ahead for zones ahead of the server). 400 otherwise.
+ */
+function dailyInWindow(input: HealthDailyInput[], oldest: number, future: number) {
+  const byKey = new Map<string, HealthDailyInput>();
+  for (const d of input) {
+    const parsed = parseDateOnly(d.date);
+    // "2026-02-31" parses (as 3 March) in JavaScript; the round trip catches it.
+    if (Number.isNaN(parsed.getTime()) || ymdOf(parsed) !== d.date)
+      throw new AppError(400, "Use a real date (YYYY-MM-DD)");
+    // A local day starts up to a day before its UTC midnight's instant: allow that much slack.
+    if (parsed.getTime() < oldest - DAY_MS || parsed.getTime() > future)
+      throw new AppError(400, `Daily totals must be from the last ${MAX_DAYS_BACK} days`);
+    byKey.set(`${d.date}|${d.metric}`, d);
+  }
+  return [...byKey.values()];
 }

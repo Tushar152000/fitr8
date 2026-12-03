@@ -191,6 +191,14 @@ describe("progress", () => {
     ).toBe(true);
   });
 
+  it("validates ?date on the dashboard", async () => {
+    const { agent } = await t.signIn();
+    await onboard(agent);
+    await agent.get("/api/dashboard?date=2026-02-31").expect(400);
+    await agent.get("/api/dashboard?date=tomorrow").expect(400);
+    await agent.get("/api/dashboard").expect(200);
+  });
+
   it("has no target at all before any plan exists", async () => {
     const { agent } = await t.signIn();
     const res = await agent.get("/api/dashboard").expect(200);

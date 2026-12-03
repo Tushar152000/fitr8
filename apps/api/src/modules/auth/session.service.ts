@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import type { Request } from "express";
 import type { SessionClient, SessionDto } from "@fitr8/contracts";
 import { randomToken, sha256Hex } from "../../common/crypto.js";
@@ -43,6 +43,8 @@ export interface IssuedSession {
  */
 @Injectable()
 export class SessionService {
+  private readonly logger = new Logger(SessionService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @InjectEnv() private readonly env: Env,
@@ -101,8 +103,12 @@ export class SessionService {
     if (!session || !isSessionLive(session, now)) return null;
     const touch = slideExpiry(session, now, this.idleDays(session.client));
     if (touch) {
-      // updateMany: a concurrent sign-out may have deleted the row; that's fine, not an error.
-      await this.prisma.session.updateMany({ where: { id: session.id }, data: touch });
+      // Not awaited: the request needn't wait for a once-a-day bookkeeping write (a failure only
+      // means it slides on the next request). updateMany: a concurrent sign-out may have deleted
+      // the row; that's fine, not an error.
+      void this.prisma.session
+        .updateMany({ where: { id: session.id }, data: touch })
+        .catch((err: Error) => this.logger.warn(`Session expiry not extended: ${err.message}`));
     }
     return { userId: session.userId, sessionId: session.id };
   }

@@ -13,7 +13,12 @@ import { Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common"
 import { randomUUID } from "node:crypto";
 import { InjectEnv, isDeployed, type Env } from "../../config/config.module.js";
 
-export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"] as const;
+/**
+ * Photo types the AI can read (Claude, OpenAI and Gemini all take these; HEIC is not accepted by
+ * Claude or OpenAI, so it is refused at upload — the apps send JPEG).
+ */
+export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const READABLE_IMAGE_TYPES = new Set<string>(ALLOWED_IMAGE_TYPES);
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 /** Private object storage (S3, R2 or MinIO). Clients upload/download with short-lived signed URLs. */
@@ -141,10 +146,18 @@ export class StorageService implements OnApplicationBootstrap {
     );
   }
 
-  /** Short-lived read URL for the UI. */
+  /**
+   * Read URL for the UI, valid for at least `expiresIn` seconds. Signed as of the start of the
+   * current hour (and valid one hour longer), so the same photo keeps the same URL for an hour:
+   * the app's and browser's image caches hit and API responses keep the same ETag (304), instead
+   * of every /dashboard or /me re-downloading every photo.
+   */
   presignRead(key: string, expiresIn = 600) {
+    const hour = 3_600_000;
+    const signingDate = new Date(Math.floor(Date.now() / hour) * hour);
     return getSignedUrl(this.s3, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
-      expiresIn,
+      expiresIn: expiresIn + 3600,
+      signingDate,
     });
   }
 
@@ -163,11 +176,23 @@ export class StorageService implements OnApplicationBootstrap {
    */
   async getImage(key: string): Promise<{ data: Buffer; mediaType: string }> {
     const res = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    const body = res.Body as (NodeJS.ReadableStream & { destroy?: () => void }) | undefined;
+    const fail = (message: string): never => {
+      body?.destroy?.();
+      throw new Error(message);
+    };
     const mediaType = res.ContentType?.split(";")[0] || "image/jpeg";
-    if (!mediaType.startsWith("image/"))
-      throw new Error(`Stored photo has unexpected type ${mediaType}`);
-    const bytes = Buffer.from(await res.Body!.transformToByteArray());
-    if (bytes.length > MAX_IMAGE_BYTES) throw new Error("Photo is larger than 10 MB");
-    return { data: bytes, mediaType };
+    if (!READABLE_IMAGE_TYPES.has(mediaType)) fail(`Stored photo has unexpected type ${mediaType}`);
+    // The upload URL can't cap the size, so check before reading: never buffer a huge object.
+    if ((res.ContentLength ?? 0) > MAX_IMAGE_BYTES) fail("Photo is larger than 10 MB");
+    if (!body) return fail("Stored photo is empty");
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of body as AsyncIterable<Uint8Array>) {
+      size += chunk.length;
+      if (size > MAX_IMAGE_BYTES) fail("Photo is larger than 10 MB");
+      chunks.push(Buffer.from(chunk));
+    }
+    return { data: Buffer.concat(chunks), mediaType };
   }
 }

@@ -1,7 +1,8 @@
-import { Controller, Get, HttpCode, Post } from "@nestjs/common";
+import { Controller, Get, HttpCode, Patch, Post } from "@nestjs/common";
 import {
   GoalOptionSchema,
   OnboardingSchema,
+  TimezoneSchema,
   WelcomeBackSchema,
   type GoalOptionDto,
   type GoalOptionInput,
@@ -9,6 +10,7 @@ import {
   type PlanDto,
   type PlanSummaryDto,
   type TargetsDto,
+  type TimezoneInput,
   type WelcomeBackDto,
   type WelcomeBackInput,
 } from "@fitr8/contracts";
@@ -39,6 +41,18 @@ export class PlanController {
     @ZodBody(WelcomeBackSchema) input: WelcomeBackInput,
   ): Promise<WelcomeBackDto> {
     return wire(this.plans.welcomeBack(userId, input));
+  }
+
+  /**
+   * The phone's time zone (sent when the app comes to the foreground). Only the profile's zone
+   * changes: no plan or target is recomputed, and daily limits keep their reset time.
+   */
+  @Patch("profile/timezone")
+  setTimezone(
+    @UserId() userId: string,
+    @ZodBody(TimezoneSchema) { timezone }: TimezoneInput,
+  ): Promise<TimezoneInput> {
+    return this.plans.setTimezone(userId, timezone);
   }
 
   @Get("targets")

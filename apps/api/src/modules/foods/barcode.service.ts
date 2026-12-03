@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import type { FoodSource } from "@fitr8/db";
+import { Prisma, type FoodSource } from "@fitr8/db";
 import { normalizeBarcode } from "@fitr8/domain/barcode";
 import { labelAddsUp } from "@fitr8/domain/label";
 import { AppError } from "../../common/errors.js";
@@ -154,7 +154,17 @@ export class BarcodeService {
         full.answer.draft,
         code,
         FOOD_SOURCE[full.source as keyof typeof FOOD_SOURCE],
-      );
+      ).catch(async (err: unknown) => {
+        // Two lookups of the same new barcode at once (a double tap): the other one saved it.
+        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"))
+          throw err;
+        const saved = await this.prisma.food.findFirst({
+          where: { barcode: code },
+          select: { id: true },
+        });
+        if (!saved) throw err;
+        return saved;
+      });
       await this.prisma.barcodeMiss.deleteMany({ where: { code } });
       return { status: "found", code, foodId: food.id };
     }

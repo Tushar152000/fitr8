@@ -216,7 +216,7 @@ const privacy: LegalDoc = {
             "**Cloudflare R2:** private storage for meal, label and profile photos.",
             "**Vercel:** website hosting.",
             "**Google and Apple:** sign-in.",
-            "**Razorpay:** takes FITR8 Premium payments on our website (UPI AutoPay, cards) as a regulated payment aggregator, and keeps the payment records the law requires.",
+            "**Razorpay:** processes FITR8 Premium payments (UPI AutoPay, cards) as a regulated payment aggregator, and keeps the payment records the law requires.",
             "**OpenAI:** the AI features described above.",
             "**Google Analytics and Firebase Analytics:** usage analytics, as described above.",
             "**Open Food Facts and other product databases:** we send the barcode number only, never who scanned it.",
@@ -253,7 +253,7 @@ const privacy: LegalDoc = {
           list: [
             "**See and correct:** view and edit your profile, goal, measurements and logs in the app.",
             "**Download:** with FITR8 Premium, Settings → Privacy & data → Export my data downloads a CSV file of your confirmed meals (each food with its portion, calories and macros), weigh-ins and body measurements. It does not yet include your profile, workouts, water, coach chats, health app data or photos. On any plan, free or Premium, you can get a copy of all your data at no charge: use Privacy request (below) and we will send it.",
-            "**Delete:** Settings → Account → Delete account closes your account at once and erases it with all your data for good after 30 days. To change your mind within those 30 days, email us from your account's email and we will restore it. Deleting the account does not cancel a store subscription: cancel it in the App Store or Google Play too.",
+            "**Delete:** Settings → Account → Delete account closes your account at once and erases it with all your data for good after 30 days. To change your mind within those 30 days, email us from your account's email and we will restore it. Deleting the account also stops FITR8 Premium on it, so nothing more is charged.",
             "**Withdraw consent:** turn off any permission in your phone’s settings, stop health sharing as described above, or delete your account.",
             "**Ask, correct or complain:** in the app, Settings → Privacy & data → Privacy request opens an email to us; or write to us directly. You may also nominate someone to exercise your rights if you can’t, and, if you are not satisfied with our answer, complain to the Data Protection Board of India.",
           ],
@@ -657,7 +657,9 @@ export const legalUrl = (doc: LegalDoc, section?: string) =>
  * A legal page as the phone app shows it (2026-12-02). Premium is sold only on the website, and
  * Apple and Google forbid apps from telling users where else to pay, so the in-app Terms leave out
  * where and how Premium is bought: section 6 keeps what Premium is and the rules that protect the
- * user, and sends the buying details to the full Terms on the website. Other pages are unchanged.
+ * user, and refers to section 6 of the full Terms for the buying details (without saying where they
+ * are). The Privacy Policy keeps every disclosure but doesn't name the payment provider or methods
+ * (`IN_APP_PRIVACY`). Other pages are unchanged.
  */
 /** "…, Google Play, Razorpay and product databases" → without the payment provider's name. */
 const withoutProcessor = (block: LegalBlock): LegalBlock => {
@@ -668,7 +670,40 @@ const withoutProcessor = (block: LegalBlock): LegalBlock => {
   return block;
 };
 
+/**
+ * In-app Privacy Policy: the same disclosures, without naming the payment provider or how it is
+ * paid (those point to buying outside the app). The website's policy keeps the full wording.
+ */
+const IN_APP_PRIVACY: Record<string, string> = {
+  "If you buy FITR8 Premium:":
+    "If you have FITR8 Premium: your plan, subscription status, payment identifiers, amounts and dates, and the payment method type. Our payment provider handles the payment itself; we never see or store your card number, UPI PIN or bank details.",
+  "**Razorpay:**":
+    "**Payment provider:** a regulated payment aggregator that processes FITR8 Premium payments and keeps the payment records the law requires.",
+  "Payment records (amount, date, plan and Razorpay payment ID)":
+    "Payment records (amount, date, plan and payment ID): kept for 8 years after the payment, as Indian tax and accounting law requires, even after you delete your account; only the payment details are kept, not your logs or profile.",
+};
+const neutralPayments = (text: string) => {
+  const key = Object.keys(IN_APP_PRIVACY).find((k) => text.startsWith(k));
+  return key ? IN_APP_PRIVACY[key]! : text;
+};
+const privacyBlock = (block: LegalBlock): LegalBlock => {
+  if (typeof block === "string") return neutralPayments(block);
+  if ("list" in block) return { list: block.list.map(neutralPayments) };
+  if ("note" in block) return { note: neutralPayments(block.note) };
+  return block;
+};
+
 export function inAppLegalDoc(doc: LegalDoc): LegalDoc {
+  if (doc.id === "privacy") {
+    return {
+      ...doc,
+      summary: doc.summary.map(neutralPayments),
+      sections: doc.sections.map((section) => ({
+        ...section,
+        blocks: section.blocks.map(privacyBlock),
+      })),
+    };
+  }
   if (doc.id !== "terms") return doc;
   const mentionsBuying = (text: string) => /fitr8\.com\/premium|Razorpay/i.test(text);
   return {
@@ -681,7 +716,7 @@ export function inAppLegalDoc(doc: LegalDoc): LegalDoc {
             ...section,
             blocks: [
               ...section.blocks.filter((b) => typeof b === "string" && !mentionsBuying(b)),
-              "Prices, billing, the free trial, renewal, cancelling and refunds for FITR8 Premium are set out in section 6 of the full Terms on our website. Deleting your account ends Premium on it, so nothing more is charged.",
+              "Billing, renewal, cancelling and refunds for FITR8 Premium are covered in section 6 of the full FITR8 Terms. Deleting your account ends Premium on it, so nothing more is charged.",
             ],
           },
     ),

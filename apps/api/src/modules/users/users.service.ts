@@ -62,10 +62,15 @@ export interface NewUser {
   emailVerified: Date | null;
 }
 
-/** One CSV cell, quoted when it holds a quote, comma or newline. */
+/**
+ * One CSV cell, quoted when it holds a quote, comma or newline. Text that a spreadsheet would run as
+ * a formula (starting with = + - @, tab or CR: a meal named "=HYPERLINK(…)") gets a leading ' so it
+ * stays text. Numbers are written as they are (a negative number is not a formula).
+ */
 export const csvCell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v == null ? "" : String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 /** Identity and per-user settings every other module needs (timezone → the user's "today"). */
@@ -102,7 +107,12 @@ export class UsersService {
    * else today. 400 for a future day or one too far back.
    */
   async mealDate(userId: string, ymd?: string): Promise<Date> {
-    const today = await this.today(userId);
+    return this.mealDateIn(await this.timezone(userId), ymd);
+  }
+
+  /** `mealDate` for a caller that already read the user's timezone. */
+  mealDateIn(timezone: string, ymd?: string): Date {
+    const today = localDate(timezone);
     if (!ymd) return today;
     const date = parseDateOnly(ymd);
     const problem = mealDateProblem(date, today);
@@ -175,7 +185,8 @@ export class UsersService {
    * "welcome back" is pending, so that prompt survives restarts until it is answered or dismissed.
    */
   async me(userId: string, now = new Date()) {
-    const user = await this.prisma.user.findUniqueOrThrow({
+    // The user row, the plan and the first meal don't depend on each other: read them together.
+    const userP = this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
         id: true,
@@ -190,16 +201,19 @@ export class UsersService {
         profile: { select: ME_PROFILE_SELECT },
       },
     });
-    const { profile, lastActiveAt, imageKey, image, createdAt, ...rest } = user;
-    const activity = { onboardedAt: profile?.onboardedAt ?? null, lastActiveAt };
-    const [plan, photo, firstMeal] = await Promise.all([
+    const [user, plan, firstMeal] = await Promise.all([
+      userP,
       this.billing.plan(userId),
-      this.storage.presignReadOrNull(imageKey, PHOTO_URL_SECONDS),
       this.prisma.mealLog.findFirst({
         where: { userId },
         orderBy: { date: "asc" },
         select: { date: true },
       }),
+    ]);
+    const { profile, lastActiveAt, imageKey, image, createdAt, ...rest } = user;
+    const activity = { onboardedAt: profile?.onboardedAt ?? null, lastActiveAt };
+    const [photo] = await Promise.all([
+      this.storage.presignReadOrNull(imageKey, PHOTO_URL_SECONDS),
       shouldTouchActivity(activity, now) ? this.markActive(userId, now) : null,
     ]);
     return {
@@ -271,6 +285,15 @@ export class UsersService {
     });
   }
 
+  /** When the user last used the app (null for accounts that predate tracking). */
+  async lastActiveAt(userId: string): Promise<Date | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { lastActiveAt: true },
+    });
+    return user?.lastActiveAt ?? null;
+  }
+
   /** The user is here now: ends a pending "welcome back" (answered, or "Not now"). */
   async markActive(userId: string, now = new Date()) {
     await this.prisma.user.update({ where: { id: userId }, data: { lastActiveAt: now } });
@@ -310,11 +333,21 @@ export class UsersService {
   async setPhoto(userId: string, key: string | null) {
     if (key && !key.startsWith(`avatars/${userId}/`))
       throw new AppError(403, "Photo does not belong to you");
-    const { imageKey: previous } = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { imageKey: true },
-    });
-    await this.prisma.user.update({ where: { id: userId }, data: { imageKey: key } });
+    // Compare-and-set on the key we read, so two changes racing each other can't both "replace" the
+    // same old photo and leave the loser's upload orphaned: the loser re-reads and replaces the winner's.
+    let previous: string | null = null;
+    for (let attempt = 0; ; attempt++) {
+      ({ imageKey: previous } = await this.prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { imageKey: true },
+      }));
+      const { count } = await this.prisma.user.updateMany({
+        where: { id: userId, imageKey: previous },
+        data: { imageKey: key },
+      });
+      if (count) break;
+      if (attempt >= 4) throw new AppError(409, "Your photo changed meanwhile. Try again.");
+    }
     // Best effort and not awaited: a storage hiccup must not fail the change.
     if (previous && previous !== key)
       void this.storage

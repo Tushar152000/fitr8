@@ -9,11 +9,12 @@ import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { AuthEventsService } from "./auth-events.service.js";
 import { AUTH_EVENT_RETENTION_MS } from "./auth.policy.js";
 import { SessionService } from "./session.service.js";
+import { runsHousekeeping } from "../../common/housekeeping.js";
 
 const INTERVAL_MS = 60 * 60_000;
 
 /**
- * Hourly housekeeping on worker processes (APP_ROLE=worker|all): expired sessions and app codes,
+ * Hourly housekeeping on worker processes (APP_ROLE=worker|all, or the API when there is no worker: common/housekeeping.ts): expired sessions and app codes,
  * and sign-in history past its retention. Every step is an idempotent delete, so several workers
  * running it at once is harmless.
  */
@@ -30,7 +31,7 @@ export class AuthCleanupService implements OnApplicationBootstrap, OnApplication
   ) {}
 
   onApplicationBootstrap() {
-    if (this.env.APP_ROLE === "api" || this.env.APP_ENV === "test") return;
+    if (!runsHousekeeping(this.env)) return;
     this.timer = setInterval(() => void this.run(), INTERVAL_MS);
     this.timer.unref();
     void this.run();

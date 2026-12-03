@@ -403,6 +403,14 @@ describe("training (Workout tab)", () => {
         exercises: [{ name: "Squat", sets: 3, reps: 8, kg: 60 }],
       })
       .expect(201);
+    // Logging it again without exercises replaces the list (it doesn't keep the old one).
+    const relogged = await owner.agent
+      .post("/api/training/logs")
+      .send({ date: back, type: "gym", minutes: 40 })
+      .expect(201);
+    expect(
+      (await t.prisma.trainingLog.findUniqueOrThrow({ where: { id: relogged.body.id } })).exercises,
+    ).toBeNull();
 
     await stranger.agent
       .delete(`/api/training/logs/${second.body.id}`)

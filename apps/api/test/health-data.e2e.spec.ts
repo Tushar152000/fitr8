@@ -318,6 +318,12 @@ describe("health data (Apple Health / Health Connect)", () => {
         daily: [{ date: "2026-11-01", metric: "heart", value: 1 }],
       })
       .expect(400);
+    // Daily totals have the records' window: not years back, not days ahead; nothing is stored.
+    for (const date of ["2020-01-01", "2999-01-01"])
+      await agent
+        .post("/api/health-data/sync")
+        .send({ platform: "APPLE_HEALTH", daily: [{ date, metric: "steps", value: 1 }] })
+        .expect(400, { error: "Daily totals must be from the last 400 days" });
 
     await agent.get("/api/health-data/summary?date=2026-13-01").expect(400);
     await agent

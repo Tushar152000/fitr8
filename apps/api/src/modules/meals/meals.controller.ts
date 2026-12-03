@@ -1,8 +1,9 @@
-import { Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { Controller, Delete, Get, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import {
   ConfirmMealSchema,
   CreateMealSchema,
+  DateQuerySchema,
   LogItemsSchema,
   MealSuggestionQuerySchema,
   ParseItemsSchema,
@@ -15,6 +16,7 @@ import {
   type CreatedDto,
   type CreateMealDto,
   type CreateMealInput,
+  type DateQuery,
   type LogItemsInput,
   type MealDetailDto,
   type MealListDto,
@@ -74,11 +76,15 @@ export class MealsController {
   ): Promise<CreateMealDto> {
     const { status, body } = await this.meals.create(userId, input);
     res.status(status);
-    return body;
+    return wire(body);
   }
 
+  /** `?date=YYYY-MM-DD` (a real day; 400 otherwise) for one day's meals. */
   @Get("meals")
-  list(@UserId() userId: string, @Query("date") date?: string): Promise<MealListDto> {
+  list(
+    @UserId() userId: string,
+    @ZodQuery(DateQuerySchema) { date }: DateQuery,
+  ): Promise<MealListDto> {
     return wire(this.meals.list(userId, date));
   }
 

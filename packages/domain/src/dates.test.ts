@@ -3,7 +3,9 @@ import {
   localDate,
   MEAL_BACKFILL_DAYS,
   mealDateProblem,
+  nextLocalMidnight,
   parseDateOnly,
+  realDateOnly,
   localYmd,
   startOfLocalDay,
   tzOffsetMinutes,
@@ -25,6 +27,62 @@ describe("dates", () => {
   it("handles zones behind UTC", () => {
     const at = new Date("2026-01-15T03:00:00Z"); // 22:00 on the 14th in New York (EST)
     expect(startOfLocalDay("America/New_York", at).toISOString()).toBe("2026-01-14T05:00:00.000Z");
+  });
+});
+
+describe("realDateOnly", () => {
+  it("accepts real YYYY-MM-DD dates", () => {
+    expect(realDateOnly("2026-02-28")?.toISOString()).toBe("2026-02-28T00:00:00.000Z");
+    expect(realDateOnly("2028-02-29")?.toISOString()).toBe("2028-02-29T00:00:00.000Z");
+  });
+  it("rejects impossible dates and other shapes", () => {
+    for (const bad of [
+      "2026-02-30",
+      "2026-13-01",
+      "26-01-01",
+      "2026-1-1",
+      "today",
+      "",
+      "2026-01-01T00:00",
+    ])
+      expect(realDateOnly(bad)).toBeNull();
+  });
+});
+
+describe("nextLocalMidnight", () => {
+  it("is the start of tomorrow in the user's zone", () => {
+    const at = new Date("2026-09-24T07:30:00Z"); // 13:00 IST on the 24th
+    expect(nextLocalMidnight("Asia/Kolkata", at).toISOString()).toBe("2026-09-24T18:30:00.000Z");
+  });
+
+  it("just before midnight resets a minute later; at midnight a full day later", () => {
+    const lateNight = new Date("2026-09-24T18:29:00Z"); // 23:59 IST
+    expect(nextLocalMidnight("Asia/Kolkata", lateNight).toISOString()).toBe(
+      "2026-09-24T18:30:00.000Z",
+    );
+    const midnight = new Date("2026-09-24T18:30:00Z"); // 00:00 IST on the 25th
+    expect(nextLocalMidnight("Asia/Kolkata", midnight).toISOString()).toBe(
+      "2026-09-25T18:30:00.000Z",
+    );
+  });
+
+  it("handles zones behind UTC", () => {
+    const at = new Date("2026-01-15T03:00:00Z"); // 22:00 on the 14th in New York (EST)
+    expect(nextLocalMidnight("America/New_York", at).toISOString()).toBe(
+      "2026-01-15T05:00:00.000Z",
+    );
+  });
+
+  it("is a 23-hour day across the spring DST change and 25 h in the autumn", () => {
+    // New York springs forward on 2026-03-08 and falls back on 2026-11-01.
+    const spring = new Date("2026-03-08T12:00:00Z");
+    expect(nextLocalMidnight("America/New_York", spring).toISOString()).toBe(
+      "2026-03-09T04:00:00.000Z",
+    );
+    const autumn = new Date("2026-11-01T12:00:00Z");
+    expect(nextLocalMidnight("America/New_York", autumn).toISOString()).toBe(
+      "2026-11-02T05:00:00.000Z",
+    );
   });
 });
 

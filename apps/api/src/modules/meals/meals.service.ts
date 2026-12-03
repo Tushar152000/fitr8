@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import type {
   ConfirmMealInput,
   CreateMealInput,
@@ -9,9 +9,9 @@ import type {
   RecheckInput,
   UploadUrlInput,
 } from "@fitr8/contracts";
-import { parseDateOnly } from "@fitr8/domain/dates";
+import { realDateOnly } from "@fitr8/domain/dates";
 import { sumMacros } from "@fitr8/domain/nutrition";
-import type { MealLogStatus } from "@fitr8/db";
+import type { MealLogStatus, Prisma } from "@fitr8/db";
 import { AppError, notFound } from "../../common/errors.js";
 import { visibleFoodTo } from "../foods/food-visibility.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -19,7 +19,12 @@ import { JobQueue, type EnqueueResult } from "../../infra/queue/job-queue.servic
 import { StorageService } from "../../infra/storage/storage.service.js";
 import { FOOD_EXTRACTOR, type FoodExtractor } from "../ai/index.js";
 import { UsersService } from "../users/users.service.js";
-import { MEAL_ANALYSIS_QUEUE, type MealAnalysisData } from "./meal-analysis.job.js";
+import {
+  MEAL_ANALYSIS_QUEUE,
+  MealAnalysisJob,
+  type MealAnalysisData,
+  type PrefetchedImage,
+} from "./meal-analysis.job.js";
 import { MealItemsService, PRICING_SELECT, type BuiltItem } from "./meal-items.service.js";
 import { ScanQuotaService } from "./scan-quota.service.js";
 import { UsualsService } from "./usuals.service.js";
@@ -30,7 +35,9 @@ export interface StatusResult<T> {
   body: T;
 }
 
-type CreatedMeal = { id: string; status: MealLogStatus };
+type CreatedMeal = { id: string; status: MealLogStatus } & Partial<
+  Awaited<ReturnType<MealsService["get"]>>
+>;
 
 /** A meal as the coach sees a draft: what was found, the amounts and the numbers. */
 /** A meal's state as the coach's chat card shows it. */
@@ -113,6 +120,8 @@ function aiHints(raw: unknown): { hiddenFatLikely?: boolean } | null {
 /** Meal logging: photo/text/manual meals, AI analysis hand-off, confirmation, and no-AI quick logs. */
 @Injectable()
 export class MealsService {
+  private readonly logger = new Logger(MealsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jobs: JobQueue,
@@ -121,6 +130,7 @@ export class MealsService {
     private readonly items: MealItemsService,
     private readonly quota: ScanQuotaService,
     private readonly usuals: UsualsService,
+    private readonly analysis: MealAnalysisJob,
     @Inject(FOOD_EXTRACTOR) private readonly extractor: FoodExtractor,
   ) {}
 
@@ -139,19 +149,26 @@ export class MealsService {
   /**
    * Step 2: create a meal log from a photo key or text, then analyse it (queued, or inline without Redis).
    * MANUAL creates an empty READY log with no AI call, for the user to fill in.
-   * Queued → 202 `{ id, status: "PENDING" }` (poll GET /meals/:id); inline → 201 `{ id, status }`.
+   * Queued → 202 `{ id, status: "PENDING" }` (poll GET /meals/:id); inline → 201 with the whole meal
+   * as GET /meals/:id returns it (so the app needn't fetch it again).
+   *
+   * A photo reserves one of today's scans before anything else (atomic, so parallel requests can't
+   * pass the limit); the analysis gives it back if the photo isn't food or reading it fails.
    */
   async create(userId: string, input: CreateMealInput): Promise<StatusResult<CreatedMeal>> {
     const select = { id: true, status: true } as const;
     if (input.source === "PHOTO" && !input.photoKey.startsWith(`meals/${userId}/`)) {
       throw new AppError(403, "Photo does not belong to you");
     }
-    // Photos use a daily scan; typed meals are free (design 9c). Checked alongside the date lookup.
-    const [date] = await Promise.all([
-      this.users.mealDate(userId, input.date),
-      input.source === "PHOTO" ? this.quota.assertCanScanPhoto(userId) : null,
-      input.source === "TEXT" ? this.quota.assertWithinTextCap(userId) : null,
-    ]);
+    const timezone = await this.users.timezone(userId);
+    // Without a queue the analysis runs here: start reading the photo now, alongside the checks.
+    const image =
+      input.source === "PHOTO" && !this.jobs.isAsync
+        ? prefetch(this.storage.getImage(input.photoKey))
+        : undefined;
+    const date = this.users.mealDateIn(timezone, input.date); // 400 before any reservation
+    if (input.source === "PHOTO") await this.quota.reserveScan(userId, timezone);
+    if (input.source === "TEXT") await this.quota.reserveTypedMeal(userId, timezone);
 
     if (input.source === "MANUAL") {
       const log = await this.prisma.mealLog.create({
@@ -161,28 +178,34 @@ export class MealsService {
       return { status: 201, body: log };
     }
 
-    const log = await this.prisma.mealLog.create({
-      data: {
-        userId,
-        date,
-        mealType: input.mealType,
-        source: input.source,
-        photoKey: input.source === "PHOTO" ? input.photoKey : null,
-        inputText: input.source === "TEXT" ? input.text : null,
-      },
-      select: { id: true },
-    });
+    let log: { id: string };
+    try {
+      log = await this.prisma.mealLog.create({
+        data: {
+          userId,
+          date,
+          mealType: input.mealType,
+          source: input.source,
+          photoKey: input.source === "PHOTO" ? input.photoKey : null,
+          inputText: input.source === "TEXT" ? input.text : null,
+          scanHeld: input.source === "PHOTO",
+        },
+        select: { id: true },
+      });
+    } catch (err) {
+      if (input.source === "PHOTO") await this.quota.refundScan(userId);
+      throw err;
+    }
 
-    if ((await this.analyze(log.id, log.id)) === "queued") {
+    if ((await this.analyze(log.id, log.id, image)) === "queued") {
       return { status: 202, body: { id: log.id, status: "PENDING" as const } };
     }
-    const result = await this.prisma.mealLog.findUnique({ where: { id: log.id }, select });
-    return { status: 201, body: result! }; // just created; never null
+    return { status: 201, body: await this.get(userId, log.id) };
   }
 
-  /** The user's meals, newest first (optionally one date). */
+  /** The user's meals, newest first (optionally one date, YYYY-MM-DD: 400 otherwise). */
   async list(userId: string, date?: string) {
-    const where = date ? { userId, date: parseDateOnly(date) } : { userId };
+    const where = date ? { userId, date: realDate(date) } : { userId };
     const meals = await this.prisma.mealLog.findMany({
       where,
       include: { items: true },
@@ -248,7 +271,8 @@ export class MealsService {
 
     const byId = new Map(log.items.map((e) => [e.id, e]));
     // Keep the user's amount; estimated items keep their own nutrition (no food row to price from).
-    const builtItems = await this.items.buildItems(input, { trustGrams: true });
+    // A food id must be one this user may see; another's unreviewed label prices as an estimate.
+    const builtItems = await this.items.buildItems(input, { trustGrams: true, userId });
     const items = input.map((i, index) => {
       const prev = i.id ? byId.get(i.id) : undefined;
       const built = builtItems[index]!;
@@ -288,10 +312,34 @@ export class MealsService {
     return confirmed;
   }
 
-  /** Only the owner's meal; its items go with it (cascade). */
+  /**
+   * Only the owner's meal; its items go with it (cascade). Its photo is deleted from storage too
+   * (best effort, logged), unless a label scan or another meal still uses it.
+   */
   async remove(userId: string, id: string) {
+    const log = await this.prisma.mealLog.findFirst({
+      where: { id, userId },
+      select: { photoKey: true },
+    });
     const { count } = await this.prisma.mealLog.deleteMany({ where: { id, userId } });
     if (!count) throw notFound("Meal");
+    if (log?.photoKey) void this.deletePhotoIfUnused(userId, log.photoKey);
+  }
+
+  private async deletePhotoIfUnused(userId: string, key: string) {
+    try {
+      // Label scans live in the foods module; this read only keeps their photo (no write).
+      const [meals, scans] = await Promise.all([
+        this.prisma.mealLog.count({ where: { userId, photoKey: key } }),
+        this.prisma.labelScan.count({ where: { userId, photoKey: key } }),
+      ]);
+      if (meals || scans) return;
+      await this.storage.deleteObject(key);
+    } catch (err) {
+      this.logger.warn(
+        `Meal photo ${key} not removed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   /**
@@ -306,13 +354,34 @@ export class MealsService {
     const log = await this.prisma.mealLog.findFirst({ where: { id, userId } });
     if (!log) throw notFound("Meal");
     this.assertNotAnalysing(log.status);
-    if (log.source === "PHOTO" && log.photoKey) await this.quota.assertCanScanPhoto(userId);
-    else await this.quota.assertWithinTextCap(userId);
+    const photo = log.source === "PHOTO" && log.photoKey ? log.photoKey : null;
+    // A meal saved from a nutrition label shares the label's photo: reading it as food would replace
+    // the label's exact numbers with a guess. (Label scans are the foods module's; read only.)
+    if (photo && (await this.prisma.labelScan.count({ where: { userId, photoKey: photo } })) > 0) {
+      throw new AppError(
+        409,
+        "This meal came from a nutrition label, so there's nothing to re-check. Edit the amount instead.",
+      );
+    }
+    const timezone = await this.users.timezone(userId);
+    if (photo) await this.quota.reserveScan(userId, timezone);
+    else await this.quota.reserveTypedMeal(userId, timezone);
 
-    await this.prisma.mealLog.update({
-      where: { id },
-      data: { ...(note ? { note } : {}), status: "PENDING", error: null, confirmedAt: null },
-    });
+    try {
+      await this.prisma.mealLog.update({
+        where: { id },
+        data: {
+          ...(note ? { note } : {}),
+          status: "PENDING",
+          error: null,
+          confirmedAt: null,
+          ...(photo ? { scanHeld: true } : {}),
+        },
+      });
+    } catch (err) {
+      if (photo) await this.quota.refundScan(userId);
+      throw err;
+    }
 
     // A fresh job id: BullMQ ignores a job whose id it has already seen.
     if ((await this.analyze(id, `${id}-${Date.now()}`)) === "queued") {
@@ -326,7 +395,7 @@ export class MealsService {
    * creating a meal log. Counts toward the daily text cap like any other typed meal.
    */
   async parseItems(userId: string, { text, mealType }: ParseItemsInput) {
-    await this.quota.assertWithinTextCap(userId);
+    await this.quota.reserveTypedMeal(userId);
     const items = await this.parseExtraItems(userId, text, mealType).catch(() => {
       throw new AppError(502, "Couldn't work that out. Try wording it differently.");
     });
@@ -406,9 +475,11 @@ export class MealsService {
       photoKey?: string;
       items: BuiltItem[];
     },
+    /** The caller's transaction, when the meal must commit with its other writes (label save). */
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     const totals = sumMacros(input.items);
-    return this.prisma.mealLog.create({
+    return db.mealLog.create({
       data: {
         userId,
         date:
@@ -439,18 +510,21 @@ export class MealsService {
         text,
         context: { mealType, dietType: profile?.dietType ?? "VEG" },
       });
-      await this.prisma.aiCall.create({
-        data: {
-          userId,
-          type: "MEAL_TEXT",
-          provider: result.usage.provider,
-          model: result.usage.model,
-          tokensIn: result.usage.tokensIn,
-          tokensOut: result.usage.tokensOut,
-          latencyMs: result.usage.latencyMs,
-          success: true,
-        },
-      });
+      // Usage accounting doesn't hold up the answer (logged if it fails).
+      void this.prisma.aiCall
+        .create({
+          data: {
+            userId,
+            type: "MEAL_TEXT",
+            provider: result.usage.provider,
+            model: result.usage.model,
+            tokensIn: result.usage.tokensIn,
+            tokensOut: result.usage.tokensOut,
+            latencyMs: result.usage.latencyMs,
+            success: true,
+          },
+        })
+        .catch((err: Error) => this.logger.warn(`AiCall not recorded: ${err.message}`));
       if (!result.data.isFood) return [];
       const items = result.data.items;
       const built = await this.items.buildItems(items.map((d) => ({ ...d, isLiquid: d.isDrink })));
@@ -471,18 +545,20 @@ export class MealsService {
     }
   }
 
-  /** Queue the analysis, or run it inline without Redis. An inline failure is recorded on the log. */
-  private async analyze(mealLogId: string, jobId: string): Promise<EnqueueResult> {
-    try {
-      return await this.jobs.enqueue<MealAnalysisData>(
-        MEAL_ANALYSIS_QUEUE,
-        { mealLogId },
-        { jobId },
-      );
-    } catch (err) {
-      if (this.jobs.isAsync) throw err;
+  /**
+   * Queue the analysis, or run it inline without Redis (with the photo already being read, when the
+   * caller started that). An inline failure is recorded on the log.
+   */
+  private async analyze(
+    mealLogId: string,
+    jobId: string,
+    image?: PrefetchedImage,
+  ): Promise<EnqueueResult> {
+    if (!this.jobs.isAsync) {
+      await this.analysis.handle({ mealLogId }, image).catch(() => undefined);
       return "done";
     }
+    return this.jobs.enqueue<MealAnalysisData>(MEAL_ANALYSIS_QUEUE, { mealLogId }, { jobId });
   }
 
   private async ownedLog(userId: string, id: string) {
@@ -499,4 +575,17 @@ export class MealsService {
       throw new AppError(409, "Still analysing — try again in a moment");
     }
   }
+}
+
+/** Starts reading a photo now; a failure surfaces only where it's awaited (never unhandled). */
+function prefetch(image: PrefetchedImage): PrefetchedImage {
+  image.catch(() => undefined);
+  return image;
+}
+
+/** A real YYYY-MM-DD date for a query, else 400 (never a 500 from an invalid Date). */
+function realDate(ymd: string): Date {
+  const date = realDateOnly(ymd);
+  if (!date) throw new AppError(400, "Use a real date (YYYY-MM-DD)");
+  return date;
 }

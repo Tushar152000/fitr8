@@ -38,12 +38,18 @@ export class CoachMemoryService {
     text: string,
   ): Promise<{ saved: CoachMemoryView | null; duplicate?: true; full?: true }> {
     const clean = text.replace(/\s+/g, " ").trim();
-    const existing = await this.list(userId);
-    const same = existing.find((m) => m.text.toLowerCase() === clean.toLowerCase());
-    if (same) return { saved: same, duplicate: true };
-    if (existing.length >= MEMORY_LIMIT) return { saved: null, full: true };
-    const row = await this.prisma.coachMemory.create({ data: { userId, text: clean } });
-    return { saved: view(row) };
+    // One add at a time per user (parallel tool calls), so the limit and the duplicate check hold.
+    return this.prisma.serialized(`coach-memories:${userId}`, async (tx) => {
+      const existing = await tx.coachMemory.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      const same = existing.find((m) => m.text.toLowerCase() === clean.toLowerCase());
+      if (same) return { saved: view(same), duplicate: true as const };
+      if (existing.length >= MEMORY_LIMIT) return { saved: null, full: true as const };
+      const row = await tx.coachMemory.create({ data: { userId, text: clean } });
+      return { saved: view(row) };
+    });
   }
 
   async remove(userId: string, id: string) {

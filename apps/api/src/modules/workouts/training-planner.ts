@@ -44,6 +44,8 @@ export type ComputedPlan = Awaited<ReturnType<TargetsService["computePlan"]>>;
 export interface PlanningContext {
   today: () => Promise<Date>;
   plan: () => Promise<ComputedPlan>;
+  /** The day's calorie target (`TargetsService.targetForDay`), read once per day per request. */
+  target: (day: Date) => ReturnType<TargetsService["targetForDay"]>;
 }
 
 export function planningContext(
@@ -53,9 +55,15 @@ export function planningContext(
 ): PlanningContext {
   let todayP: Promise<Date> | undefined = today ? Promise.resolve(today) : undefined;
   let planP: Promise<ComputedPlan> | undefined;
+  const targets = new Map<number, ReturnType<TargetsService["targetForDay"]>>();
   return {
     today: () => (todayP ??= deps.users.today(userId)),
     plan: () => (planP ??= deps.targets.computePlan(userId)),
+    target: (day) => {
+      let p = targets.get(day.getTime());
+      if (!p) targets.set(day.getTime(), (p = deps.targets.targetForDay(userId, day)));
+      return p;
+    },
   };
 }
 
@@ -129,7 +137,7 @@ export class TrainingPlanner {
   ): Promise<TrainingWeekInput> {
     const [{ plan, profile: body, metric, goal }, target, runs] = await Promise.all([
       ctx.plan(),
-      this.targets.targetForDay(userId, today),
+      ctx.target(today),
       this.prisma.trainingLog.findMany({
         where: { userId, type: "RUN", distanceKm: { not: null } },
         orderBy: [{ date: "desc" }, { createdAt: "desc" }],

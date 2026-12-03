@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { DetectedItem } from "@fitr8/contracts";
 import { scaleNutrition } from "@fitr8/domain/nutrition";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
+import { visibleFoodTo } from "../foods/food-visibility.js";
 
 const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -9,12 +10,15 @@ const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 const FIXED_UNITS = new Set(["piece", "sachet", "tsp", "tbsp", "cube", "scoop", "shot", "can"]);
 
 /**
- * Foods the AI's item names may match: generic foods only. Never someone's unreviewed label scan, and
- * no branded barcode products (those are reached by scanning or search, not by a name like "biscuit").
+ * Foods the AI's item names may match: generic foods only. Never a label scan, even a "verified"
+ * one: its name is whatever the user typed and "verified" only means the typed numbers add up, so
+ * one person could otherwise name a 0 kcal label "dal makhani" and price everyone's dal at 0. No
+ * branded barcode products either (those are reached by scanning or search, not by a name like
+ * "biscuit").
  */
 const AI_MATCHABLE = {
   barcode: null,
-  OR: [{ verified: true }, { source: { not: "LABEL_SCAN" as const } }],
+  source: { not: "LABEL_SCAN" as const },
 };
 
 interface Candidate {
@@ -92,55 +96,76 @@ export interface PricedFood {
   units: { unit: string; grams: number }[];
 }
 
-type BuildOptions = { trustGrams?: boolean | "containers" };
+type BuildOptions = {
+  trustGrams?: boolean | "containers";
+  /**
+   * Whose meal this is: a food id must be one they may see (`visibleFoodTo`), so another user's
+   * unreviewed label scan prices as an unknown food (the item's own estimate), never by its numbers.
+   */
+  userId?: string;
+};
+
+/** Name candidates read for one batch of items (several items share one query). */
+const MATCH_ROWS = 500;
 
 /** Prices meal items from the food database (read-only), falling back to the model's estimate. */
 @Injectable()
 export class MealItemsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** One query for every plausible candidate, then a deterministic pick (see `pickFood`). */
+  /** The food a detected name matches (see `pickFood`), or null. One query. */
   async matchFood(name: string) {
     const n = normalize(name);
     if (!n) return null;
-    const candidates = await this.prisma.food.findMany({
+    return pickFood(n, await this.candidates([n]));
+  }
+
+  /** Every plausible food for these normalised names, in one query. */
+  private async candidates(names: string[]) {
+    const unique = [...new Set(names.filter(Boolean))];
+    if (!unique.length) return [];
+    return this.prisma.food.findMany({
       where: {
         AND: [AI_MATCHABLE],
         OR: [
-          { name: { in: wordSuffixes(n), mode: "insensitive" } },
-          { aliases: { has: n } },
-          { name: { endsWith: ` ${n}`, mode: "insensitive" } },
+          { name: { in: [...new Set(unique.flatMap(wordSuffixes))], mode: "insensitive" } },
+          { aliases: { hasSome: unique } },
+          ...unique.map((n) => ({ name: { endsWith: ` ${n}`, mode: "insensitive" as const } })),
         ],
       },
       select: { ...PRICING_SELECT, aliases: true },
-      take: 25,
+      take: MATCH_ROWS,
     });
-    return pickFood(n, candidates);
   }
 
   /**
-   * Price several items with one query for every food id (no query per item). `known` are foods
-   * the caller already loaded (with their units); items without a food id are matched by name.
+   * Price several items with at most two queries in parallel: one for every food id, one for every
+   * name to match. `known` are foods the caller already loaded (with their units).
    */
   async buildItems(inputs: ItemInput[], options: BuildOptions = {}, known: PricedFood[] = []) {
     const byId = new Map(known.map((f) => [f.id, f]));
     const missing = [
       ...new Set(inputs.flatMap((i) => (i.foodId && !byId.has(i.foodId) ? [i.foodId] : []))),
     ];
-    if (missing.length) {
-      const foods = await this.prisma.food.findMany({
-        where: { id: { in: missing } },
-        select: PRICING_SELECT,
-      });
-      for (const f of foods) byId.set(f.id, f);
-    }
-    return Promise.all(
-      inputs.map(async (i) =>
-        this.price(
-          i,
-          i.foodId ? (byId.get(i.foodId) ?? null) : await this.matchFood(i.name),
-          options,
-        ),
+    const names = inputs.flatMap((i) => (i.foodId ? [] : [normalize(i.name)]));
+    const [foods, candidates] = await Promise.all([
+      missing.length
+        ? this.prisma.food.findMany({
+            where: {
+              id: { in: missing },
+              ...(options.userId ? visibleFoodTo(options.userId) : {}),
+            },
+            select: PRICING_SELECT,
+          })
+        : [],
+      this.candidates(names),
+    ]);
+    for (const f of foods) byId.set(f.id, f);
+    return inputs.map((i) =>
+      this.price(
+        i,
+        i.foodId ? (byId.get(i.foodId) ?? null) : pickFood(normalize(i.name), candidates),
+        options,
       ),
     );
   }

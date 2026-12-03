@@ -101,7 +101,7 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
         },
       );
     } catch (error) {
-      await input.onModelCall?.({ latencyMs: Date.now() - started, error });
+      recordModelCall(input, { latencyMs: Date.now() - started, error });
       if (signal.aborted) return { status: "aborted" };
       // With eager input streaming, unparseable tool JSON rejects the stream. Re-issue the same turn;
       // API errors (auth, rate limit after SDK retries, 5xx) are real failures and propagate.
@@ -114,7 +114,8 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
     }
     jsonRetries = 0;
     const latencyMs = Date.now() - started;
-    await input.onModelCall?.({ response, latencyMs });
+    // Usage accounting never delays the next step (its row is independent of the transcript).
+    recordModelCall(input, { response, latencyMs });
 
     const assistant: BetaMessageParam = { role: "assistant", content: response.content };
     const toolUses = response.content.filter(
@@ -142,7 +143,6 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
         const results = await Promise.all(
           toolUses.map((use) => runTool(toolsByName, use, onEvent, signal)),
         );
-        if (signal.aborted) return { status: "aborted" };
         const toolMessage: BetaMessageParam = {
           role: "user",
           content: results.map((r) => r.block),
@@ -156,6 +156,9 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
           response,
           latencyMs,
         });
+        // Persisted even when the client went away meanwhile: the tools may have logged water or a
+        // weigh-in, and the stored conversation must say so.
+        if (signal.aborted) return { status: "aborted" };
         continue;
       }
     }
@@ -165,6 +168,17 @@ export async function runAgent(input: AgentRunInput): Promise<AgentOutcome> {
     return { status: "completed" };
   }
   return { status: "completed" };
+}
+
+/** Fire-and-forget usage accounting: a slow or failing write never holds up or breaks the turn. */
+function recordModelCall(
+  input: AgentRunInput,
+  call: { response?: BetaMessage; latencyMs: number; error?: unknown },
+) {
+  if (!input.onModelCall) return;
+  void Promise.resolve()
+    .then(() => input.onModelCall!(call))
+    .catch(() => undefined);
 }
 
 const isRequestError = (error: unknown) =>

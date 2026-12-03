@@ -166,8 +166,18 @@ describe("welcome back", () => {
     expect(res.body.goalPassed).toBe(true);
   });
 
+  it("is refused unless a welcome back is pending (and only answered once)", async () => {
+    const recent = await awayFor(10);
+    expect(
+      (await recent.agent.post("/api/welcome-back").send(refresh()).expect(409)).body.error,
+    ).toMatch(/caught up/);
+    const away = await awayFor(120);
+    await away.agent.post("/api/welcome-back").send(refresh()).expect(200);
+    await away.agent.post("/api/welcome-back").send(refresh()).expect(409);
+  });
+
   it("needs waist and neck for a body-fat goal", async () => {
-    const { agent } = await t.signIn();
+    const { agent, userId } = await t.signIn();
     await agent
       .post("/api/onboarding")
       .send(
@@ -182,6 +192,7 @@ describe("welcome back", () => {
         }),
       )
       .expect(201);
+    await t.prisma.user.update({ where: { id: userId }, data: { lastActiveAt: daysAgo(100) } });
     await agent.post("/api/welcome-back").send(refresh()).expect(400);
     const res = await agent
       .post("/api/welcome-back")

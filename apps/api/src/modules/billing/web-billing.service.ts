@@ -78,7 +78,7 @@ export class WebBillingService {
     return user ? isTeamMember(user, this.env.BILLING_TEAM_EMAILS) : false;
   }
 
-  private subscriptions(userId: string) {
+  subscriptions(userId: string) {
     return this.prisma.razorpaySubscription.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
@@ -294,9 +294,13 @@ export class WebBillingService {
       this.logger.warn(`Razorpay subscription ${subscriptionId} isn't one of ours; ignored`);
       return;
     }
-    const sub = await this.razorpay.fetchSubscription(subscriptionId).catch((err) => {
-      throw unavailable(err);
-    });
+    // A subscription past checkout has invoices to read: fetch both at once.
+    const [sub, prefetched] = await Promise.all([
+      this.razorpay.fetchSubscription(subscriptionId).catch((err) => {
+        throw unavailable(err);
+      }),
+      row.status !== "created" ? this.fetchInvoices(row.id) : null,
+    ]);
     if (sub.userId && sub.userId !== row.userId) {
       this.logger.error(
         `Razorpay subscription ${sub.id} notes.userId doesn't match its owner; ignored`,
@@ -307,7 +311,8 @@ export class WebBillingService {
       where: { id: row.id },
       data: this.stateOf(sub, now),
     });
-    if (sub.paidCount > 0 || sub.status !== "created") await this.recordPayments(row);
+    if (sub.paidCount > 0 || sub.status !== "created")
+      await this.recordPayments(row, prefetched ?? (await this.fetchInvoices(row.id)));
     await this.recompute(row.userId, now);
   }
 
@@ -323,27 +328,36 @@ export class WebBillingService {
     };
   }
 
-  /** Paid invoices → the payments ledger (idempotent by payment id). */
-  private async recordPayments(row: SubRow) {
-    const invoices = await this.razorpay.invoices(row.id).catch((err) => {
+  private fetchInvoices(subscriptionId: string) {
+    return this.razorpay.invoices(subscriptionId).catch((err) => {
       throw unavailable(err);
     });
-    for (const inv of invoices) {
-      if (inv.status !== "paid" || !inv.paymentId || !inv.paidAt) continue;
-      await this.prisma.razorpayPayment.upsert({
-        where: { id: inv.paymentId },
-        create: {
-          id: inv.paymentId,
-          subscriptionId: row.id,
-          userId: row.userId,
-          invoiceId: inv.id,
-          amountPaise: inv.amountPaid,
-          status: "captured",
-          paidAt: inv.paidAt,
-        },
-        update: { invoiceId: inv.id, amountPaise: inv.amountPaid, paidAt: inv.paidAt },
-      });
-    }
+  }
+
+  /** Paid invoices → the payments ledger (idempotent by payment id), in one transaction. */
+  private async recordPayments(
+    row: SubRow,
+    invoices: Awaited<ReturnType<WebBillingService["fetchInvoices"]>>,
+  ) {
+    const paid = invoices.filter((inv) => inv.status === "paid" && inv.paymentId && inv.paidAt);
+    if (!paid.length) return;
+    await this.prisma.$transaction(
+      paid.map((inv) =>
+        this.prisma.razorpayPayment.upsert({
+          where: { id: inv.paymentId! },
+          create: {
+            id: inv.paymentId!,
+            subscriptionId: row.id,
+            userId: row.userId,
+            invoiceId: inv.id,
+            amountPaise: inv.amountPaid,
+            status: "captured",
+            paidAt: inv.paidAt!,
+          },
+          update: { invoiceId: inv.id, amountPaise: inv.amountPaid, paidAt: inv.paidAt! },
+        }),
+      ),
+    );
   }
 
   /** One payment as the webhook reports it (adds the method; the invoice sync confirms it). */
@@ -418,29 +432,73 @@ export class WebBillingService {
    * now even if a webhook was missed), stale, or an unfinished checkout. Never throws: Premium is
    * then read as stored.
    */
-  async syncIfDue(userId: string, now = new Date(), force = false) {
-    if (!this.enabled) return;
-    const subs = await this.prisma.razorpaySubscription.findMany({
-      where: { userId, status: { in: [...LIVE_STATUSES] } },
-    });
-    for (const s of subs) {
+  async syncIfDue(userId: string, now = new Date(), force = false): Promise<UserSubs | undefined> {
+    if (!this.enabled) return undefined;
+    // Every subscription of the user (one read): the due ones are re-read, and when none is, the
+    // caller can reuse the list (GET /billing's webStatus) instead of reading it again.
+    const all = await this.subscriptions(userId);
+    const live = new Set<string>(LIVE_STATUSES);
+    const subs = all.filter((s) => live.has(s.status));
+    const due = subs.filter((s) => {
+      if (force) return true;
       const since = now.getTime() - s.syncedAt.getTime();
+      if (s.status === "created") {
+        // An unfinished checkout: re-read often at first, then less (age / 10, at least a minute).
+        const age = now.getTime() - s.createdAt.getTime();
+        return age < OPEN_CHECKOUT_MS && since > Math.max(60_000, age / 10);
+      }
       const dueAt =
         s.status === "authenticated" ? (s.trialEndsAt ?? s.chargeAt) : (s.currentEnd ?? s.chargeAt);
-      const due =
-        s.status === "created"
-          ? now.getTime() - s.createdAt.getTime() < OPEN_CHECKOUT_MS && since > 60_000
-          : (dueAt !== null && dueAt <= now && since > DUE_RESYNC_MS) || since > STALE_MS;
-      if (!due && !force) continue;
-      await this.sync(s.id, now).catch((err: Error) =>
-        this.logger.warn(`Razorpay re-read of ${s.id} failed: ${err.message}`),
-      );
+      return (dueAt !== null && dueAt <= now && since > DUE_RESYNC_MS) || since > STALE_MS;
+    });
+    await Promise.all(
+      due.map((s) =>
+        this.sync(s.id, now).catch((err: Error) =>
+          this.logger.warn(`Razorpay re-read of ${s.id} failed: ${err.message}`),
+        ),
+      ),
+    );
+    return due.length ? undefined : all;
+  }
+
+  /** One background re-read per user at a time (two app screens opening together share it). */
+  private readonly syncing = new Map<string, Promise<UserSubs | undefined>>();
+
+  /**
+   * `syncIfDue` for reads on the app-open path (GET /billing): waits at most `capMs` for Razorpay,
+   * then answers from what is stored while the re-read finishes in the background (its result
+   * shows on the next read). "Check again" and the website after paying use the forced, waiting
+   * re-read instead.
+   */
+  async syncIfDueWithin(userId: string, capMs: number): Promise<UserSubs | undefined> {
+    if (!this.enabled) return undefined;
+    let run = this.syncing.get(userId);
+    if (!run) {
+      run = this.syncIfDue(userId)
+        .catch((err: Error) => {
+          this.logger.warn(`Razorpay re-read failed: ${err.message}`);
+          return undefined;
+        })
+        .finally(() => this.syncing.delete(userId));
+      this.syncing.set(userId, run);
     }
+    let timer: NodeJS.Timeout | undefined;
+    const subs = await Promise.race([
+      run,
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), capMs);
+      }),
+    ]);
+    clearTimeout(timer);
+    // The list as read, when nothing was re-read (else it changed: the caller reads it again).
+    return subs;
   }
 
   /** What the app and website say about website Premium. */
-  async webStatus(userId: string, now = new Date()): Promise<WebStatus | null> {
-    const subs = (await this.subscriptions(userId)).filter((s) => s.status !== "created");
+  async webStatus(userId: string, now = new Date(), loaded?: UserSubs): Promise<WebStatus | null> {
+    const subs = (loaded ?? (await this.subscriptions(userId))).filter(
+      (s) => s.status !== "created",
+    );
     if (!subs.length) return null;
     const access = accessFromSubscriptions(subs, now);
     if (
@@ -555,3 +613,6 @@ export class WebBillingService {
     return { ok: true as const };
   }
 }
+
+/** A user's Razorpay subscription rows, newest first. */
+type UserSubs = Awaited<ReturnType<WebBillingService["subscriptions"]>>;

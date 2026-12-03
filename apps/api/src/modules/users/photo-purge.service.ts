@@ -7,6 +7,7 @@ import {
 import { InjectEnv, type Env } from "../../config/config.module.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { StorageService } from "../../infra/storage/storage.service.js";
+import { runsHousekeeping } from "../../common/housekeeping.js";
 
 const INTERVAL_MS = 60 * 60_000;
 /** Rows retried per sweep; the rest wait for the next hour. */
@@ -19,7 +20,7 @@ export const PHOTO_PURGE_ALERT_ATTEMPTS = 3;
  * `photo_purges` row in the same transaction that deletes the user, then calls `purge`: the row is
  * removed only once storage confirms every object under the user's prefixes is gone. A failure
  * keeps the row (attempts + last error), and the hourly sweep on worker processes
- * (APP_ROLE=worker|all) tries again until it succeeds. Idempotent: deleting an empty prefix is a
+ * (APP_ROLE=worker|all, or the API when there is no worker: common/housekeeping.ts) tries again until it succeeds. Idempotent: deleting an empty prefix is a
  * no-op, so overlapping sweeps are harmless.
  */
 @Injectable()
@@ -34,7 +35,7 @@ export class PhotoPurgeService implements OnApplicationBootstrap, OnApplicationS
   ) {}
 
   onApplicationBootstrap() {
-    if (this.env.APP_ROLE === "api" || this.env.APP_ENV === "test") return;
+    if (!runsHousekeeping(this.env)) return;
     this.timer = setInterval(() => void this.run(), INTERVAL_MS);
     this.timer.unref();
     void this.run();

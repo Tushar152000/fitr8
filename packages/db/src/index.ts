@@ -11,7 +11,16 @@ export interface DatabaseOptions {
 
 /** Constructor options for PrismaClient over node-postgres (the API's PrismaService extends PrismaClient). */
 export function prismaOptions({ connectionString, max = 10 }: DatabaseOptions) {
-  return { adapter: new PrismaPg({ connectionString, max }) };
+  return {
+    adapter: new PrismaPg({
+      connectionString,
+      max,
+      // node-postgres closes idle connections after 10 s by default, so at low traffic most requests
+      // paid a new connection (socket + auth, ~20–60 ms on Cloud SQL). Keep them for 5 minutes.
+      idleTimeoutMillis: 300_000,
+      keepAlive: true,
+    }),
+  };
 }
 
 /** A standalone client for scripts and tests. */

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { GoalOptionInput, OnboardingInput, WelcomeBackInput } from "@fitr8/contracts";
 import { localDate, parseDateOnly } from "@fitr8/domain/dates";
+import { isWelcomeBack } from "@fitr8/domain/activity";
 import { bodyFatNavy } from "@fitr8/domain/nutrition";
 import { AppError } from "../../common/errors.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -109,7 +110,7 @@ export class PlanService {
    * the new numbers. Ends the "welcome back" state.
    */
   async welcomeBack(userId: string, input: WelcomeBackInput) {
-    const [profile, goal] = await Promise.all([
+    const [profile, goal, lastActiveAt] = await Promise.all([
       this.prisma.profile.findUnique({
         where: { userId },
         select: { sex: true, onboardedAt: true },
@@ -119,8 +120,13 @@ export class PlanService {
         orderBy: { createdAt: "desc" },
         select: { targetBodyFatPct: true, targetDate: true },
       }),
+      this.users.lastActiveAt(userId),
     ]);
     if (!profile?.onboardedAt || !goal) throw new AppError(404, "Finish onboarding first");
+    // Only while the check-in is actually pending (GET /me `welcomeBack`), so it can't be replayed.
+    if (!isWelcomeBack({ onboardedAt: profile.onboardedAt, lastActiveAt }, new Date())) {
+      throw new AppError(409, "You're all caught up. Update your details from your profile.");
+    }
     if (goal.targetBodyFatPct != null && !(input.waistCm && input.neckCm)) {
       throw new AppError(400, "A body-fat goal needs waist and neck measurements", [
         { path: "waistCm", message: "A body-fat goal needs waist and neck measurements" },
@@ -184,6 +190,19 @@ export class PlanService {
       }),
       goalPassed: goal.targetDate < today,
     };
+  }
+
+  /**
+   * PATCH /profile/timezone: the phone's current zone. Only the zone changes (no plan, target or
+   * limit is touched: daily limits keep the reset time they opened with). 404 before onboarding.
+   */
+  async setTimezone(userId: string, timezone: string) {
+    const { count } = await this.prisma.profile.updateMany({
+      where: { userId },
+      data: { timezone },
+    });
+    if (!count) throw new AppError(404, "Finish onboarding first");
+    return { timezone };
   }
 
   /** GET /targets: today's target (keyed by the user's local date, which can be ahead of UTC). */

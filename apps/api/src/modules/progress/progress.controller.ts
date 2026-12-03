@@ -4,6 +4,7 @@ import {
   CheckinDateSchema,
   CheckinSchema,
   CheckinUpdateSchema,
+  DateQuerySchema,
   type CalendarDto,
   type CalendarQuery,
   type CheckinDto,
@@ -11,6 +12,7 @@ import {
   type CheckinUpdateInput,
   type CheckinsDto,
   type DashboardDto,
+  type DateQuery,
   type HistoryDto,
   type ProgressDto,
   type StreakDto,
@@ -71,7 +73,10 @@ export class ProgressController {
 
   /** Screen 6 data: the day's targets and meals, plus the logging streak. `?date=YYYY-MM-DD`, default today. */
   @Get("dashboard")
-  getDashboard(@UserId() userId: string, @Query("date") date?: string): Promise<DashboardDto> {
+  getDashboard(
+    @UserId() userId: string,
+    @ZodQuery(DateQuerySchema) { date }: DateQuery,
+  ): Promise<DashboardDto> {
     return wire(this.dashboard.getDay(userId, date));
   }
 

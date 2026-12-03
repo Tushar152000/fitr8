@@ -162,7 +162,7 @@ export const EnvSchema = z
     BILLING_TEAM_EMAILS: z
       .string()
       .default(
-        "divyam070707@gmail.com;aman123ktr@gmail.com;chuhantushar538@gmail.com;mukund102.ms@gmail.com",
+        "divyam070707@gmail.com;aman123ktr@gmail.com;chauhantushar538@gmail.com;mukund102.ms@gmail.com",
       )
       .transform((v) =>
         v

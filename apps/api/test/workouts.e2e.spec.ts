@@ -4,7 +4,8 @@ import { createTestApp, onboard, type TestApp } from "./support/app.js";
 describe("workouts", () => {
   let t: TestApp;
   beforeAll(async () => {
-    t = await createTestApp();
+    // Logging sets every day is Premium (the free plan gets one sample session a week).
+    t = await createTestApp({ premium: true });
   });
   afterAll(() => t.close());
 
@@ -68,5 +69,43 @@ describe("workouts", () => {
     expect(
       await t.prisma.workoutLog.count({ where: { userId: owner.userId, exerciseSlug: slug } }),
     ).toBe(1);
+
+    // A double submit (parallel) still leaves one row (unique key + upsert).
+    const other = second.body.plan.days[0].exercises[1].slug as string;
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        owner.agent.post("/api/workouts/logs").send({ ...body, exerciseSlug: other }),
+      ),
+    );
+    expect(results.map((r) => r.status)).toEqual([201, 201, 201, 201]);
+    expect(
+      await t.prisma.workoutLog.count({ where: { userId: owner.userId, exerciseSlug: other } }),
+    ).toBe(1);
+  });
+
+  it("the free plan logs sets only on its weekly sample session", async () => {
+    const free = await t.signIn();
+    await onboard(free.agent);
+    await t.prisma.entitlement.deleteMany({ where: { userId: free.userId } });
+    // Today's view stays readable (Today card, briefing).
+    await free.agent.get("/api/workouts/today").expect(200);
+    const plan = await free.agent.post("/api/workouts/generate").expect(201);
+    const slug = plan.body.plan.days[0].exercises[0].slug as string;
+    const body = { planId: plan.body.id, exerciseSlug: slug, sets: [{ kg: 20, reps: 10 }] };
+    // No training week set up: no sample session to log.
+    const res = await free.agent.post("/api/workouts/logs").send(body).expect(402);
+    expect(res.body.details).toMatchObject({ feature: "workouts" });
+  });
+
+  it("does not store next week's plan on a GET", async () => {
+    const { userId, agent } = await t.signIn();
+    await onboard(agent);
+    await agent.get("/api/workouts/today").expect(200);
+    const weeks = await t.prisma.workoutPlan.findMany({
+      where: { userId },
+      distinct: ["weekStart"],
+      select: { weekStart: true },
+    });
+    expect(weeks).toHaveLength(1);
   });
 });

@@ -1,6 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { ReminderInput, ReminderUpdateInput } from "@fitr8/contracts";
-import { startOfLocalDay } from "@fitr8/domain/dates";
 import {
   describeRule,
   describeRules,
@@ -20,6 +19,7 @@ import { FOOD_EXTRACTOR, type FoodExtractor } from "../ai/index.js";
 import { BillingService } from "../billing/billing.service.js";
 import { proRequired } from "../billing/pro-required.js";
 import { UsersService } from "../users/users.service.js";
+import { UsageWindowsService } from "../usage/usage-windows.service.js";
 
 /** Turning words into a reminder is cheap but not free; this only stops runaway use. */
 const PARSE_DAILY_CAP = 30;
@@ -54,6 +54,7 @@ export class RemindersService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly billing: BillingService,
+    private readonly usage: UsageWindowsService,
     @Inject(FOOD_EXTRACTOR) private readonly extractor: FoodExtractor,
   ) {}
 
@@ -75,30 +76,34 @@ export class RemindersService {
    */
   async create(userId: string, input: ReminderInput) {
     const crons = checkedCrons(input.crons);
-    const [count, { reminders: max, plan }] = await Promise.all([
-      this.prisma.reminder.count({ where: { userId } }),
+    const [{ reminders: max, plan }, now] = await Promise.all([
       this.billing.limits(userId),
+      this.localNow(userId),
     ]);
-    if (count >= max) {
-      if (plan === "FREE")
-        throw proRequired(
-          "reminders",
-          `Free includes ${max} reminders. FITR8 Premium gives you unlimited reminders.`,
-        );
-      throw new AppError(409, `You can have up to ${max} reminders. Delete one to add another.`);
-    }
-    const row = await this.prisma.reminder.create({
-      data: {
-        userId,
-        title: input.title,
-        description: input.description || null,
-        crons,
-        enabled: input.enabled ?? true,
-        prompt: input.prompt || null,
-      },
-      select: REMINDER_SELECT,
+    // Count and insert one request at a time per user, so parallel creates can't pass the cap.
+    const row = await this.prisma.serialized(`reminders:${userId}`, async (tx) => {
+      const count = await tx.reminder.count({ where: { userId } });
+      if (count >= max) {
+        if (plan === "FREE")
+          throw proRequired(
+            "reminders",
+            `Free includes ${max} reminders. FITR8 Premium gives you unlimited reminders.`,
+          );
+        throw new AppError(409, `You can have up to ${max} reminders. Delete one to add another.`);
+      }
+      return tx.reminder.create({
+        data: {
+          userId,
+          title: input.title,
+          description: input.description || null,
+          crons,
+          enabled: input.enabled ?? true,
+          prompt: input.prompt || null,
+        },
+        select: REMINDER_SELECT,
+      });
     });
-    return toDto(row, await this.localNow(userId));
+    return toDto(row, now);
   }
 
   async update(userId: string, id: string, input: ReminderUpdateInput) {
@@ -128,10 +133,8 @@ export class RemindersService {
   /** Words → a draft to review. Nothing is saved. */
   async parse(userId: string, text: string) {
     const tz = await this.users.timezone(userId);
-    const used = await this.prisma.aiCall.count({
-      where: { userId, type: "REMINDER_PARSE", createdAt: { gte: startOfLocalDay(tz) } },
-    });
-    if (used >= PARSE_DAILY_CAP) {
+    // A daily window (usage_windows): atomic, and a timezone change doesn't reset it.
+    if (!(await this.usage.reserve(userId, "reminder_parse", PARSE_DAILY_CAP, tz))) {
       throw new AppError(
         429,
         "That's a lot of reminders for one day. Set this one up by hand, or try tomorrow.",

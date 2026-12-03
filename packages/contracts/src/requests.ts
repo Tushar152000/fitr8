@@ -3,6 +3,11 @@ import { ageFromBirthDate } from "@fitr8/domain/nutrition";
 import { normalizePhone } from "@fitr8/domain/person";
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+/** YYYY-MM-DD that is a real day ("2026-02-31" and "2026-13-45" are refused, not rolled over). */
+const calendarYmd = ymd.refine((d) => {
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
+}, "Not a calendar date");
 
 /** Who can use FITR8: 13 or older (Terms §2, Privacy §10); over 100 is a typo. Same as the apps. */
 export const MIN_AGE_YEARS = 13;
@@ -58,7 +63,8 @@ export type OnboardingInput = z.infer<typeof OnboardingSchema>;
 export const MealTypeSchema = z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]);
 
 export const UploadUrlSchema = z.object({
-  contentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/heic"]),
+  /** No HEIC: the AI models can't read it (the apps upload JPEG). */
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
   sizeBytes: z
     .number()
     .int()
@@ -91,9 +97,9 @@ export const CreateMealSchema = z.discriminatedUnion("source", [
 export const MealItemInputSchema = z.object({
   id: z.string().optional(), // existing item, if the user edited one
   foodId: z.string().optional(),
-  name: z.string().min(1),
+  name: z.string().min(1).max(200),
   quantity: z.number().positive(),
-  unit: z.string().min(1),
+  unit: z.string().min(1).max(30),
   grams: z.number().positive().max(3000),
   // Only used when the item isn't in the food list (an AI estimate).
   per100g: z
@@ -108,7 +114,8 @@ export const MealItemInputSchema = z.object({
 });
 
 export const ConfirmMealSchema = z.object({
-  items: z.array(MealItemInputSchema).min(1),
+  /** At most 40 foods in one meal (each is priced with its own lookup). */
+  items: z.array(MealItemInputSchema).min(1).max(40),
   note: z.string().trim().max(500).nullable().optional(),
   /** Move the meal to another slot (it starts in the slot for the time it was logged). */
   mealType: MealTypeSchema.optional(),
@@ -120,7 +127,8 @@ export const RecheckSchema = z.object({
 });
 
 export const CheckinSchema = z.object({
-  date: ymd.optional(),
+  /** A real day, not in the future (the API checks that against the user's time zone). */
+  date: calendarYmd.optional(),
   weightKg: z.number().min(30).max(250),
   waistCm: z.number().min(40).max(200).optional(),
   neckCm: z.number().min(20).max(70).optional(),
@@ -133,10 +141,33 @@ export const CheckinUpdateSchema = z.object({
 });
 
 /** The `:date` of PATCH / DELETE /api/checkins/:date (one weigh-in per user per day). */
-export const CheckinDateSchema = ymd.refine((d) => {
-  const t = Date.parse(`${d}T00:00:00Z`);
-  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
-}, "Not a calendar date");
+export const CheckinDateSchema = calendarYmd;
+
+/** `?date=YYYY-MM-DD` on day reads (GET /meals, /dashboard): optional, a real calendar day. */
+export const DateQuerySchema = z.object({ date: calendarYmd.optional() });
+
+/** True for an IANA time zone this runtime knows ("Asia/Kolkata"); false for anything else. */
+export function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * PATCH /api/profile/timezone: the phone's current zone (the app sends it when it comes to the
+ * foreground). Only the profile's zone changes: no plan or target is recomputed.
+ */
+export const TimezoneSchema = z.object({
+  timezone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .refine(isTimeZone, "Not a time zone (use an IANA name such as Asia/Kolkata)"),
+});
 
 export const ParseItemsSchema = z.object({
   text: z.string().trim().min(2).max(300),
@@ -421,6 +452,8 @@ export type RecheckInput = z.infer<typeof RecheckSchema>;
 export type CheckinInput = z.infer<typeof CheckinSchema>;
 export type CheckinUpdateInput = z.infer<typeof CheckinUpdateSchema>;
 export type ParseItemsInput = z.infer<typeof ParseItemsSchema>;
+export type DateQuery = z.infer<typeof DateQuerySchema>;
+export type TimezoneInput = z.infer<typeof TimezoneSchema>;
 export type RelogInput = z.infer<typeof RelogSchema>;
 export type GoalOptionInput = z.infer<typeof GoalOptionSchema>;
 export type WelcomeBackInput = z.infer<typeof WelcomeBackSchema>;

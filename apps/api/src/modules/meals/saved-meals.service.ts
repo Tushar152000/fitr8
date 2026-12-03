@@ -37,17 +37,25 @@ export class SavedMealsService {
   }
 
   async create(userId: string, input: SavedMealInput) {
-    await this.assertRoom(userId);
     const built = await this.build(userId, input.items);
-    const row = await this.prisma.savedMeal.create({
-      data: {
-        userId,
-        name: input.name,
-        mealType: input.mealType ?? null,
-        ...totalsOf(built),
-        items: { create: built.map((item, position) => ({ ...item, position })) },
-      },
-      include: withItems,
+    // Count and insert one request at a time per user, so parallel saves can't pass the cap.
+    const row = await this.prisma.serialized(`saved-meals:${userId}`, async (tx) => {
+      if ((await tx.savedMeal.count({ where: { userId } })) >= MAX_SAVED_MEALS) {
+        throw new AppError(
+          409,
+          `You can save up to ${MAX_SAVED_MEALS} meals. Delete one to save another.`,
+        );
+      }
+      return tx.savedMeal.create({
+        data: {
+          userId,
+          name: input.name,
+          mealType: input.mealType ?? null,
+          ...totalsOf(built),
+          items: { create: built.map((item, position) => ({ ...item, position })) },
+        },
+        include: withItems,
+      });
     });
     return toDto(row);
   }
@@ -102,16 +110,6 @@ export class SavedMealsService {
     });
     if (!row) throw notFound("Saved meal");
     return row;
-  }
-
-  private async assertRoom(userId: string) {
-    const count = await this.prisma.savedMeal.count({ where: { userId } });
-    if (count >= MAX_SAVED_MEALS) {
-      throw new AppError(
-        409,
-        `You can save up to ${MAX_SAVED_MEALS} meals. Delete one to save another.`,
-      );
-    }
   }
 
   /** Price items like meal review does; a food id must be one this user may see. One food query. */

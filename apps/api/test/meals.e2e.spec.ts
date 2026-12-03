@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { JobQueue } from "../src/infra/queue/job-queue.service.js";
 import { StorageService } from "../src/infra/storage/storage.service.js";
 import { localDate } from "@fitr8/domain/dates";
+import { FOOD_EXTRACTOR, type FoodExtractor } from "../src/modules/ai/index.js";
 import { createTestApp, onboard, type TestApp } from "./support/app.js";
 
 type Agent = Awaited<ReturnType<TestApp["signIn"]>>["agent"];
@@ -10,6 +11,13 @@ const PNG = { data: Buffer.from([0x89, 0x50, 0x4e, 0x47]), mediaType: "image/png
 const today = () => new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
 
 describe("meals", () => {
+  /** `used` of today's photo scans already taken (the usage window). */
+  const scansUsed = (userId: string, used: number) =>
+    t.prisma.usageWindow.upsert({
+      where: { userId_kind: { userId, kind: "scan" } },
+      create: { userId, kind: "scan", count: used, resetsAt: new Date(Date.now() + 3_600_000) },
+      update: { count: used, resetsAt: new Date(Date.now() + 3_600_000) },
+    });
   let t: TestApp;
   beforeAll(async () => {
     t = await createTestApp({ premium: true });
@@ -92,8 +100,9 @@ describe("meals", () => {
   it("logs a typed meal inline, priced from the food database", async () => {
     const { userId, agent } = await user();
     const res = await textMeal(agent);
-    // Clients only open the meal by id: the create response is just that and its status.
-    expect(res.body).toEqual({ id: expect.any(String), status: "READY" });
+    // Analysed inline: the response is the whole meal, as GET /meals/:id returns it.
+    expect(res.body).toMatchObject({ id: expect.any(String), status: "READY", source: "TEXT" });
+    expect(res.body.items.length).toBeGreaterThan(0);
     expect((await t.prisma.mealLog.findUniqueOrThrow({ where: { id: res.body.id } })).userId).toBe(
       userId,
     );
@@ -127,6 +136,8 @@ describe("meals", () => {
 
   it("responds 202 PENDING when the analysis is queued", async () => {
     const { agent } = await user();
+    // As with Redis: the analysis is queued for a worker.
+    vi.spyOn(t.app.get(JobQueue), "isAsync", "get").mockReturnValue(true);
     vi.spyOn(t.app.get(JobQueue), "enqueue").mockResolvedValue("queued");
     const res = await agent
       .post("/api/meals")
@@ -155,7 +166,11 @@ describe("meals", () => {
         .send({ source: "PHOTO", mealType: "LUNCH", photoKey })
         .expect(201);
       expect(getImage).toHaveBeenCalledWith(photoKey);
-      expect(res.body).toEqual({ id: expect.any(String), status: "READY" });
+      expect(res.body).toMatchObject({
+        id: expect.any(String),
+        status: "READY",
+        photoUrl: expect.any(String),
+      });
       expect((await agent.get("/api/usage").expect(200)).body).toMatchObject({ used: 1, left: 9 });
 
       const one = await agent.get(`/api/meals/${res.body.id}`).expect(200);
@@ -214,7 +229,8 @@ describe("meals", () => {
         .post("/api/meals")
         .send({ source: "PHOTO", mealType: "LUNCH", photoKey: `meals/${userId}/gone.jpg` })
         .expect(201);
-      expect(res.body).toEqual({ id: expect.any(String), status: "FAILED" });
+      expect(res.body).toMatchObject({ id: expect.any(String), status: "FAILED" });
+      expect((await agent.get("/api/usage").expect(200)).body).toMatchObject({ used: 0, left: 10 });
       expect((await agent.get(`/api/meals/${res.body.id}`).expect(200)).body).toMatchObject({
         status: "FAILED",
         error: "Analysis failed. You can retry or log by text.",
@@ -230,17 +246,7 @@ describe("meals", () => {
 
     it("stops at the daily photo limit with the usage in details", async () => {
       const { userId, agent } = await user();
-      await t.prisma.aiCall.createMany({
-        data: Array.from({ length: 10 }, () => ({
-          userId,
-          type: "MEAL_PHOTO" as const,
-          provider: "mock",
-          model: "mock",
-          latencyMs: 1,
-          success: true,
-          countsAsScan: true,
-        })),
-      });
+      await scansUsed(userId, 10);
       const res = await agent
         .post("/api/meals")
         .send({ source: "PHOTO", mealType: "LUNCH", photoKey: `meals/${userId}/x.jpg` })
@@ -250,6 +256,73 @@ describe("meals", () => {
         details: { used: 10, limit: 10, left: 0 },
       });
     });
+
+    it("gives the scan back when the photo isn't food", async () => {
+      const { userId, agent } = await user();
+      vi.spyOn(t.app.get(StorageService), "getImage").mockResolvedValue(PNG);
+      vi.spyOn(t.app.get<FoodExtractor>(FOOD_EXTRACTOR), "analyzeMealPhoto").mockResolvedValue({
+        data: { isFood: false, hiddenFatLikely: false, items: [] },
+        usage: { provider: "mock", model: "mock", tokensIn: 1, tokensOut: 1, latencyMs: 1 },
+      } as never);
+      const res = await agent
+        .post("/api/meals")
+        .send({ source: "PHOTO", mealType: "LUNCH", photoKey: `meals/${userId}/cat.png` })
+        .expect(201);
+      expect(res.body).toMatchObject({ status: "FAILED", error: expect.stringMatching(/food/) });
+      expect((await agent.get("/api/usage").expect(200)).body).toMatchObject({ used: 0, left: 10 });
+    });
+
+    it("parallel scans at the last one: exactly one gets through", async () => {
+      const { userId, agent } = await user();
+      vi.spyOn(t.app.get(StorageService), "getImage").mockResolvedValue(PNG);
+      await scansUsed(userId, 9);
+      const results = await Promise.all(
+        Array.from({ length: 5 }, (_, i) =>
+          agent
+            .post("/api/meals")
+            .send({ source: "PHOTO", mealType: "LUNCH", photoKey: `meals/${userId}/p${i}.png` }),
+        ),
+      );
+      expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(results.filter((r) => r.status === 429)).toHaveLength(4);
+      expect((await agent.get("/api/usage").expect(200)).body).toMatchObject({ used: 10, left: 0 });
+    });
+
+    it("changing timezone doesn't reset today's scans", async () => {
+      const { userId, agent } = await user();
+      await scansUsed(userId, 10);
+      await agent
+        .patch("/api/profile/timezone")
+        .send({ timezone: "Pacific/Kiritimati" })
+        .expect(200);
+      await agent
+        .post("/api/meals")
+        .send({ source: "PHOTO", mealType: "LUNCH", photoKey: `meals/${userId}/x.jpg` })
+        .expect(429);
+    });
+
+    it("deletes the meal's photo from storage with the meal", async () => {
+      const { userId, agent } = await user();
+      const storage = t.app.get(StorageService);
+      vi.spyOn(storage, "getImage").mockResolvedValue(PNG);
+      const deleted = vi.spyOn(storage, "deleteObject").mockResolvedValue();
+      const photoKey = `meals/${userId}/eaten.png`;
+      const meal = (
+        await agent
+          .post("/api/meals")
+          .send({ source: "PHOTO", mealType: "LUNCH", photoKey })
+          .expect(201)
+      ).body;
+      await agent.delete(`/api/meals/${meal.id}`).expect(204);
+      await vi.waitFor(() => expect(deleted).toHaveBeenCalledWith(photoKey));
+    });
+  });
+
+  it("validates ?date on the meal list", async () => {
+    const { agent } = await user();
+    await agent.get("/api/meals?date=2026-02-31").expect(400);
+    await agent.get("/api/meals?date=nope").expect(400);
+    await agent.get(`/api/meals?date=${today().toISOString().slice(0, 10)}`).expect(200);
   });
 
   it("lists, reads, confirms and deletes only the owner's meals", async () => {
@@ -326,6 +399,8 @@ describe("meals", () => {
     const after = await owner.agent.get(`/api/meals/${meal.id}`).expect(200);
     expect(after.body).toMatchObject({ status: "READY", note: "2 roti only" });
 
+    // As with Redis: the analysis is queued for a worker.
+    vi.spyOn(t.app.get(JobQueue), "isAsync", "get").mockReturnValue(true);
     vi.spyOn(t.app.get(JobQueue), "enqueue").mockResolvedValue("queued");
     await owner.agent
       .post(`/api/meals/${meal.id}/recheck`)
@@ -344,6 +419,42 @@ describe("meals", () => {
       { name: "banana", approximate: false, aiConfidence: 0.6 },
     ]);
     expect(await t.prisma.mealLog.count({ where: { userId } })).toBe(0);
+  });
+
+  it("confirming never prices from someone else's unreviewed label food", async () => {
+    const owner = await user();
+    const stranger = await t.signIn();
+    const privateFood = await t.prisma.food.create({
+      data: {
+        name: `private zero bar ${Date.now()}`,
+        source: "LABEL_SCAN",
+        verified: false,
+        submittedById: stranger.userId,
+        kcalPer100g: 0,
+        proteinPer100g: 0,
+        carbsPer100g: 0,
+        fatPer100g: 0,
+      },
+    });
+    const meal = (await textMeal(owner.agent)).body;
+    await owner.agent
+      .put(`/api/meals/${meal.id}`)
+      .send({
+        items: [
+          {
+            foodId: privateFood.id,
+            name: "dal",
+            quantity: 1,
+            unit: "katori",
+            grams: 150,
+            per100g: { kcal: 120, protein: 6, carbs: 15, fat: 4 },
+          },
+        ],
+      })
+      .expect(200);
+    const item = await t.prisma.mealItem.findFirstOrThrow({ where: { mealLogId: meal.id } });
+    // Priced as the item's own estimate, with no link to the private food.
+    expect(item).toMatchObject({ foodId: null, kcal: 180, approximate: true });
   });
 
   it("logs known foods and quick-adds, with food visibility checks", async () => {

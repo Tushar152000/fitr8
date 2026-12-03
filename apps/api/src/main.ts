@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
+import { responseCompression } from "./common/http/compression.js";
 import { ENV, type Env } from "./config/config.module.js";
 import { loadDotenv } from "./config/dotenv.js";
 
@@ -23,6 +24,7 @@ async function bootstrap() {
   app.setGlobalPrefix("api");
   app.set("trust proxy", 1); // behind the web proxy / load balancer: real client IPs for throttling
   app.use(helmet());
+  app.use(responseCompression());
   app.use(cookieParser());
   app.useBodyParser("json", { limit: "1mb" });
   // Browsers normally reach the API through the web app's same-origin proxy; CORS is only for extra origins.

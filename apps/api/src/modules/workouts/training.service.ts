@@ -9,14 +9,20 @@ import type {
   TrainingStateDto,
   TrainingWeekDto,
 } from "@fitr8/contracts";
-import type {
+import {
   Prisma,
-  TrainingLog,
-  TrainingProfile,
-  TrainingSessionType,
-  TrainingType as DbTrainingType,
+  type TrainingLog,
+  type TrainingProfile,
+  type TrainingSessionType,
+  type TrainingType as DbTrainingType,
 } from "@fitr8/db";
-import { MEAL_BACKFILL_DAYS, parseDateOnly, weekStart, ymdOf } from "@fitr8/domain/dates";
+import {
+  localDate,
+  MEAL_BACKFILL_DAYS,
+  parseDateOnly,
+  weekStart,
+  ymdOf,
+} from "@fitr8/domain/dates";
 import { recoveryAdvice } from "@fitr8/domain/health";
 import {
   burnKcal,
@@ -28,10 +34,9 @@ import {
   restDayCardio,
   trainingPlanName,
   weekdayName,
-  WeekPlanSchema,
   type DayType,
   type PlanDay,
-  type TrainingType,
+  type WeekPlan,
 } from "@fitr8/domain/training";
 import { AppError } from "../../common/errors.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -40,8 +45,13 @@ import { BillingService } from "../billing/billing.service.js";
 import { HealthDataService } from "../health-data/health-data.service.js";
 import { TargetsService } from "../plan/targets.service.js";
 import { UsersService } from "../users/users.service.js";
-import { planningContext, toTrainingTypes, TrainingPlanner } from "./training-planner.js";
-import { WorkoutsService } from "./workouts.service.js";
+import {
+  planningContext,
+  toTrainingTypes,
+  TrainingPlanner,
+  type PlanningContext,
+} from "./training-planner.js";
+import { WorkoutsService, type PlanInputSchedule } from "./workouts.service.js";
 
 const DAY_MS = 86_400_000;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY_MS);
@@ -121,21 +131,26 @@ export class TrainingService {
       daysPerWeek: input.daysPerWeek,
       sessionMinutes: input.sessionMinutes,
     };
-    const [, today, premium] = await Promise.all([
+    const [, timezone, premium] = await Promise.all([
       this.prisma.trainingProfile.upsert({
         where: { userId },
         create: { userId, ...data },
         update: data,
       }),
-      this.users.today(userId),
+      this.users.timezone(userId),
       this.isPremium(userId),
     ]);
-    return this.weekDto(userId, weekStart(today), today, premium);
+    const today = localDate(timezone);
+    return this.weekDto(userId, weekStart(today), today, premium, timezone);
   }
 
   /** GET /training/week?start=: the week containing `start` (default this week). */
   async week(userId: string, start?: string): Promise<TrainingWeekDto> {
-    const [today, premium] = await Promise.all([this.users.today(userId), this.isPremium(userId)]);
+    const [timezone, premium] = await Promise.all([
+      this.users.timezone(userId),
+      this.isPremium(userId),
+    ]);
+    const today = localDate(timezone);
     let monday = weekStart(today);
     if (start) {
       const date = parseDateOnly(start);
@@ -151,7 +166,7 @@ export class TrainingService {
       if (!premium && monday.getTime() !== thisWeek)
         throw proRequired("workouts", "Other weeks are part of FITR8 Premium.");
     }
-    return this.weekDto(userId, monday, today, premium);
+    return this.weekDto(userId, monday, today, premium, timezone);
   }
 
   /**
@@ -187,13 +202,16 @@ export class TrainingService {
       minutes: input.minutes,
       distanceKm: input.distanceKm ?? null,
       kcal: burnKcal(met, weightKg, input.minutes),
-      exercises: (input.exercises ?? null) as Prisma.InputJsonValue | null,
+      // Logging again replaces the session: without exercises the old list goes too (SQL NULL).
+      exercises: input.exercises
+        ? (input.exercises as Prisma.InputJsonValue)
+        : (Prisma.DbNull as typeof Prisma.DbNull),
     };
     const type = toDbSession(input.type);
     const row = await this.prisma.trainingLog.upsert({
       where: { userId_date_type: { userId, date, type } },
-      create: { userId, date, type, ...data, exercises: data.exercises ?? undefined },
-      update: { ...data, exercises: data.exercises ?? undefined },
+      create: { userId, date, type, ...data },
+      update: data,
     });
     return logDto(row);
   }
@@ -210,6 +228,7 @@ export class TrainingService {
     monday: Date,
     today: Date,
     premium: boolean,
+    timezone: string,
   ): Promise<TrainingWeekDto> {
     // One context: the planner and the strength engine share the plan maths and today.
     const ctx = planningContext({ targets: this.targets, users: this.users }, userId, today);
@@ -218,7 +237,6 @@ export class TrainingService {
     const { week, profile, goal, deficit } = planned;
     const todayKey = ymdOf(today);
     const end = addDays(monday, 7);
-    const isCurrentOrLater = monday.getTime() >= weekStart(today).getTime();
     const todayPlanned = week.days.find((d) => d.date === todayKey);
 
     const [logs, setLogs, gymPlan, recovery] = await Promise.all([
@@ -231,11 +249,11 @@ export class TrainingService {
         select: { date: true, exerciseSlug: true },
       }),
       week.schedule.length
-        ? this.gymPlan(userId, monday, isCurrentOrLater, { ctx, schedule: week.schedule })
+        ? this.gymPlan(userId, monday, weekStart(today), { ctx, schedule: week.schedule })
         : Promise.resolve(null),
       // Recovery (health data) is part of Premium's full view.
       todayPlanned && premium
-        ? this.recovery(userId, todayPlanned.effort === "hard")
+        ? this.recovery(userId, timezone, todayPlanned.effort === "hard")
         : Promise.resolve(null),
     ]);
 
@@ -326,26 +344,39 @@ export class TrainingService {
     };
   }
 
-  /** The strength engine's days for this week (gym exercises). Past weeks: only a plan that exists. */
+  /**
+   * The strength engine's days for the week. This week: built and stored on first use (the
+   * session logs against it). Next week: its stored plan, else a preview built in memory (a GET
+   * never stores a plan ahead). Past weeks: only a plan that exists.
+   */
   private async gymPlan(
     userId: string,
     monday: Date,
-    create: boolean,
-    opts: Parameters<WorkoutsService["getOrCreateWeek"]>[2],
+    thisMonday: Date,
+    opts: { ctx: PlanningContext; schedule: NonNullable<PlanInputSchedule> },
   ): Promise<PlanDay[] | null> {
-    if (create) return (await this.workouts.getOrCreateWeek(userId, monday, opts)).week.days;
+    if (monday.getTime() === thisMonday.getTime())
+      return (await this.workouts.getOrCreateWeek(userId, monday, opts)).week.days;
+    if (monday.getTime() > thisMonday.getTime())
+      return (await this.workouts.peekWeek(userId, monday, opts.schedule, opts.ctx)).days;
     const row = await this.prisma.workoutPlan.findFirst({
       where: { userId, weekStart: monday },
       orderBy: { version: "desc" },
       select: { plan: true },
     });
-    return row ? WeekPlanSchema.parse(row.plan).days : null;
+    // This server wrote it (validated then): no re-parse.
+    return row ? (row.plan as unknown as WeekPlan).days : null;
   }
 
   /** Today's recovery from the health apps; a health-data problem never breaks the week. */
-  private async recovery(userId: string, hard: boolean): Promise<TrainingWeekDto["recovery"]> {
+  private async recovery(
+    userId: string,
+    timezone: string,
+    hard: boolean,
+  ): Promise<TrainingWeekDto["recovery"]> {
     try {
-      const r = (await this.health.summary(userId)).recovery;
+      // Only what the score needs (not the whole health summary), nothing without a health app.
+      const r = await this.health.recoveryToday(userId, timezone);
       return r ? { score: r.score, level: r.level, advice: recoveryAdvice(r.level, hard) } : null;
     } catch (err) {
       this.logger.warn({ err }, "recovery unavailable");

@@ -80,6 +80,41 @@ describe("Sign in with Apple", () => {
     expect(t.apple.revoked).toContain(t.apple.refreshFor(issued.authorizationCode));
     await t.http().get("/api/me").set(bearer(res.body.token)).expect(401);
   });
+
+  it("never links Apple to an account pending deletion", async () => {
+    const email = `${randomBytes(6).toString("hex")}@example.test`;
+    const existing = await t.http().post("/api/auth/dev").send({ email }).expect(200);
+    await t.http().delete("/api/account").set(bearer(existing.body.token)).expect(204);
+    const { res } = await signInWithApple({ email });
+    expect(res.status).toBe(401);
+    expect(
+      await t.prisma.authIdentity.count({
+        where: { userId: existing.body.userId, provider: "APPLE" },
+      }),
+    ).toBe(0);
+  });
+
+  it("keeps the Apple sign-in when the deletion fails (Razorpay down)", async () => {
+    const { res, issued } = await signInWithApple();
+    const me = await t.http().get("/api/me").set(bearer(res.body.token)).expect(200);
+    // An active website subscription that can't be stopped makes the deletion fail with 502.
+    const { BillingService } = await import("../src/modules/billing/billing.service.js");
+    const billing = t.app.get(BillingService);
+    const original = billing.stopRenewalsForDeletion.bind(billing);
+    billing.stopRenewalsForDeletion = async () => {
+      const { AppError } = await import("../src/common/errors.js");
+      throw new AppError(502, "Razorpay is down");
+    };
+    try {
+      await t.http().delete("/api/account").set(bearer(res.body.token)).expect(502);
+    } finally {
+      billing.stopRenewalsForDeletion = original;
+    }
+    expect(t.apple.revoked).not.toContain(t.apple.refreshFor(issued.authorizationCode));
+    expect(
+      (await t.prisma.user.findUniqueOrThrow({ where: { id: me.body.id } })).deleteAfter,
+    ).toBeNull();
+  });
 });
 
 describe("Sign in with Apple on the website", () => {
@@ -133,5 +168,14 @@ describe("Sign in with Apple on the website", () => {
       .expect((r) => expect(r.status).toBeLessThan(300));
     expect(t.appleWeb.revoked).toContain(t.appleWeb.refreshFor(issued.authorizationCode));
     expect(t.apple.revoked).not.toContain(t.appleWeb.refreshFor(issued.authorizationCode));
+  });
+
+  it("clears the session cookie when the account is deleted", async () => {
+    const { browser } = await webSignIn();
+    const res = await browser.delete("/api/account").send({ reasons: [] }).expect(204);
+    expect(String(res.headers["set-cookie"])).toMatch(
+      /fitlens_session=;.*Expires=Thu, 01 Jan 1970/i,
+    );
+    await browser.get("/api/me").expect(401);
   });
 });

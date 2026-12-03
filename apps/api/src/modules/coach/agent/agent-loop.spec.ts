@@ -202,6 +202,40 @@ describe("runAgent", () => {
     expect(outcome).toEqual({ status: "aborted" });
     expect(requests).toHaveLength(0);
   });
+
+  it("still stores a step whose tools ran when the client disconnects meanwhile", async () => {
+    const abort = new AbortController();
+    const logWater = defineTool({
+      name: "log_water",
+      label: "Logging water",
+      description: "Logs water",
+      input: z.object({}),
+      run: async () => {
+        abort.abort(); // the client goes away while the tool writes
+        return { ok: true };
+      },
+    });
+    const { gateway, requests } = scripted(
+      msg([toolUse("t1", "log_water", {})], "tool_use"),
+      msg([text("never asked")], "end_turn"),
+    );
+    const { outcome, steps } = await run(gateway, [logWater as AgentTool<unknown>], {
+      signal: abort.signal,
+    });
+    expect(outcome).toEqual({ status: "aborted" });
+    expect(steps).toHaveLength(1);
+    expect(steps[0]!.messages).toHaveLength(2);
+    expect(steps[0]!.actions).toEqual(["Logging water"]);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("does not wait for usage accounting before the next step", async () => {
+    const { gateway } = scripted(msg([text("Hi")], "end_turn"));
+    const { outcome } = await run(gateway, undefined, {
+      onModelCall: () => new Promise<void>(() => undefined), // never settles
+    });
+    expect(outcome).toEqual({ status: "completed" });
+  });
 });
 
 describe("tool helpers", () => {

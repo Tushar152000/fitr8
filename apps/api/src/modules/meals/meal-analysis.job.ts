@@ -6,6 +6,7 @@ import { JobQueue, type JobHandler } from "../../infra/queue/job-queue.service.j
 import { StorageService } from "../../infra/storage/storage.service.js";
 import { FOOD_EXTRACTOR, type FoodExtractor, type MealContext } from "../ai/index.js";
 import { MealItemsService } from "./meal-items.service.js";
+import { ScanQuotaService } from "./scan-quota.service.js";
 
 export const MEAL_ANALYSIS_QUEUE = "meal-analysis";
 const FREQUENT_FOODS_DAYS = 90;
@@ -14,9 +15,16 @@ export interface MealAnalysisData {
   mealLogId: string;
 }
 
+/** A meal photo already being read from storage (inline analysis right after the upload). */
+export type PrefetchedImage = Promise<{ data: Buffer; mediaType: string }>;
+
 /**
  * Runs the AI on a PENDING meal log and stores detected items. Idempotent: a confirmed meal is left
  * alone and a re-run replaces the items, so a retried or duplicated job is safe.
+ *
+ * Photo scans: `create`/`recheck` reserved one (`scanHeld`). A not-food photo or a failure gives it
+ * back, at most once per reservation (the flag is cleared atomically); a retry that then succeeds
+ * counts it again.
  */
 @Injectable()
 export class MealAnalysisJob implements JobHandler<MealAnalysisData>, OnModuleInit {
@@ -28,6 +36,7 @@ export class MealAnalysisJob implements JobHandler<MealAnalysisData>, OnModuleIn
     private readonly jobs: JobQueue,
     private readonly storage: StorageService,
     private readonly items: MealItemsService,
+    private readonly quota: ScanQuotaService,
     @Inject(FOOD_EXTRACTOR) private readonly extractor: FoodExtractor,
   ) {}
 
@@ -35,14 +44,14 @@ export class MealAnalysisJob implements JobHandler<MealAnalysisData>, OnModuleIn
     this.jobs.register(this);
   }
 
-  async handle({ mealLogId }: MealAnalysisData) {
+  async handle({ mealLogId }: MealAnalysisData, prefetched?: PrefetchedImage) {
     const t0 = Date.now();
     const timings: Record<string, number> = {};
     const lap = (stage: string, since: number) => (timings[stage] = Date.now() - since);
 
     const log = await this.prisma.mealLog.findUnique({
       where: { id: mealLogId },
-      include: { user: { select: { profile: { select: { dietType: true } } } } },
+      include: { user: { select: { profile: { select: { dietType: true, timezone: true } } } } },
     });
     if (!log || log.status === "CONFIRMED") return;
     lap("load", t0);
@@ -58,7 +67,7 @@ export class MealAnalysisJob implements JobHandler<MealAnalysisData>, OnModuleIn
           data: { status: "ANALYZING", error: null },
         }),
         this.frequentFoods(log.userId),
-        log.source === "PHOTO" ? this.storage.getImage(log.photoKey!) : null,
+        log.source === "PHOTO" ? (prefetched ?? this.storage.getImage(log.photoKey!)) : null,
       ]);
       lap("prepare", started);
 
@@ -91,7 +100,7 @@ export class MealAnalysisJob implements JobHandler<MealAnalysisData>, OnModuleIn
       });
 
       if (!result.data.isFood) {
-        await recordCall;
+        await Promise.all([recordCall, this.releaseScan(log)]);
         await this.prisma.mealLog.update({
           where: { id: log.id },
           data: {
@@ -104,20 +113,21 @@ export class MealAnalysisJob implements JobHandler<MealAnalysisData>, OnModuleIn
       }
 
       const priceStarted = Date.now();
-      const [items] = await Promise.all([
-        Promise.all(
-          result.data.items.map(async (d) => ({
-            // When the user wrote details ("small 120 ml cup"), keep the model's amounts over standard unit sizes.
-            ...(await this.items.buildItem(
-              { ...d, isLiquid: d.isDrink },
-              { trustGrams: log.note ? "containers" : false },
-            )),
-            aiConfidence: d.confidence,
-            aiGrams: d.grams,
-          })),
+      const [built] = await Promise.all([
+        // Every item priced at once (one query for all names). When the user wrote details
+        // ("small 120 ml cup"), keep the model's amounts over standard unit sizes.
+        this.items.buildItems(
+          result.data.items.map((d) => ({ ...d, isLiquid: d.isDrink })),
+          { trustGrams: log.note ? "containers" : false },
         ),
         recordCall,
+        log.source === "PHOTO" ? this.keepScan(log) : null,
       ]);
+      const items = built.map((b, i) => ({
+        ...b,
+        aiConfidence: result.data.items[i]!.confidence,
+        aiGrams: result.data.items[i]!.grams,
+      }));
       lap("price", priceStarted);
       const totals = sumMacros(items);
 
@@ -177,10 +187,35 @@ export class MealAnalysisJob implements JobHandler<MealAnalysisData>, OnModuleIn
           where: { id: log.id },
           data: { status: "FAILED", error: "Analysis failed. You can retry or log by text." },
         }),
+        // Our failure never uses up a scan.
+        this.releaseScan(log),
       ]);
       // Rethrow so a queued job is retried (inline callers ignore it: the failure is on the log).
       throw err;
     }
+  }
+
+  /** Gives this meal's reserved scan back, once (a not-food photo or a failed read). */
+  private async releaseScan(log: { id: string; userId: string; source: string }) {
+    if (log.source !== "PHOTO") return;
+    const { count } = await this.prisma.mealLog.updateMany({
+      where: { id: log.id, scanHeld: true },
+      data: { scanHeld: false },
+    });
+    if (count) await this.quota.refundScan(log.userId);
+  }
+
+  /** A successful read counts: charge the scan again if an earlier attempt gave it back. */
+  private async keepScan(log: {
+    id: string;
+    userId: string;
+    user: { profile: { timezone: string } | null };
+  }) {
+    const { count } = await this.prisma.mealLog.updateMany({
+      where: { id: log.id, scanHeld: false },
+      data: { scanHeld: true },
+    });
+    if (count) await this.quota.chargeScan(log.userId, log.user.profile?.timezone);
   }
 
   /**

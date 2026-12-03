@@ -60,8 +60,12 @@ describe("support questions (admin)", () => {
     const word = made("quuxify");
     await ask(`${word} plonkz`).expect(200);
     const admin = await staff(adminEmail, "Support Admin");
-    const open = await admin.get("/api/admin/support/questions?status=OPEN").expect(200);
-    const row = open.body.items.find((q: { question: string }) => q.question.includes(word));
+    await admin.get("/api/admin/support/questions?status=OPEN").expect(200);
+    // The test database keeps questions from earlier runs (most asked first), so this one may not
+    // be on the first page: look its id up directly.
+    const row = await t.prisma.supportQuestion.findFirstOrThrow({
+      where: { question: { contains: word } },
+    });
 
     await admin
       .patch(`/api/admin/support/questions/${row.id}`)

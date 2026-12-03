@@ -9,21 +9,17 @@ import {
 import { UserId } from "../../common/auth/decorators.js";
 import { ZodBody } from "../../common/http/zod.js";
 import { wire } from "../../common/http/wire.js";
-import { UsersService } from "../users/users.service.js";
 import { WaterService } from "./water.service.js";
 
 /** Thin HTTP adapter: auth + validation here, rules in WaterService. */
 @Controller("water")
 export class WaterController {
-  constructor(
-    private readonly water: WaterService,
-    private readonly users: UsersService,
-  ) {}
+  constructor(private readonly water: WaterService) {}
 
   /** Today's water target (with its reason), amount drunk and the entries (for undo). */
   @Get()
   async today(@UserId() userId: string): Promise<WaterDayDto> {
-    return wire(this.water.getDay(userId, await this.users.today(userId)));
+    return wire(this.water.today(userId));
   }
 
   /** Log a glass or bottle; returns the updated day. */
@@ -32,9 +28,7 @@ export class WaterController {
     @UserId() userId: string,
     @ZodBody(WaterAddSchema) { ml }: WaterAddInput,
   ): Promise<WaterDayDto> {
-    const date = await this.users.today(userId);
-    await this.water.add(userId, date, ml);
-    return wire(this.water.getDay(userId, date));
+    return wire(this.water.addToday(userId, ml));
   }
 
   /** Change the glass size (one "+" tap); returns the updated day. */
@@ -43,8 +37,7 @@ export class WaterController {
     @UserId() userId: string,
     @ZodBody(WaterGlassSchema) { ml }: WaterGlassInput,
   ): Promise<WaterDayDto> {
-    await this.water.setGlass(userId, ml);
-    return wire(this.water.getDay(userId, await this.users.today(userId)));
+    return wire(this.water.setGlassToday(userId, ml));
   }
 
   /** Undo one water entry. */

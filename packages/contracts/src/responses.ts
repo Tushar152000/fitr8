@@ -297,7 +297,12 @@ export interface MealListDto {
  * POST /api/meals: 202 while queued (`PENDING`), or 201 once analysed inline (or an empty manual
  * log). Clients open GET /api/meals/:id with the id.
  */
-export interface CreateMealDto {
+/**
+ * POST /api/meals: 202 `{ id, status: "PENDING" }` while queued; 201 when the analysis ran inline,
+ * with the whole meal as GET /api/meals/:id returns it (added 2026-12-04; older clients read only
+ * `id` and `status`).
+ */
+export interface CreateMealDto extends Partial<Omit<MealDetailDto, "id" | "status">> {
   id: string;
   status: MealStatus;
 }

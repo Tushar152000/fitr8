@@ -36,6 +36,8 @@ export function periodOf(productId: string | null | undefined): "year" | "month"
 }
 
 /** RevenueCat anonymous ids aren't our users; ours are cuid ids set with Purchases.logIn(userId). */
+/** The longest GET /billing waits for a Razorpay re-read before answering from the database. */
+const WEB_SYNC_CAP_MS = 1500;
 const isOurId = (id: string) => /^c[a-z0-9]{20,32}$/.test(id);
 const isFkViolation = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003";
@@ -99,10 +101,13 @@ export class BillingService {
 
   /**
    * GET /billing: the plan, renewal and limits. Website Premium that is due (a renewal or a failed
-   * charge) is re-read from Razorpay first, so it shows the moment the app or site opens.
+   * charge) is re-read from Razorpay first (at most WEB_SYNC_CAP_MS; slower re-reads finish in the
+   * background), so it shows the moment the app or site opens without Razorpay slowing the app.
    */
   async billing(userId: string, { syncWeb = true, forceWeb = false } = {}): Promise<BillingDto> {
-    if (syncWeb) await this.web.syncIfDue(userId, new Date(), forceWeb);
+    let subs: Awaited<ReturnType<WebBillingService["subscriptions"]>> | undefined;
+    if (syncWeb && forceWeb) await this.web.syncIfDue(userId, new Date(), true);
+    else if (syncWeb) subs = await this.web.syncIfDueWithin(userId, WEB_SYNC_CAP_MS);
     const row = await this.entitlement(userId);
     const { plan, scans, coach, labelScans, barcode, reminders, workouts, dataExport } =
       this.limitsFor(planOf(row));
@@ -113,7 +118,9 @@ export class BillingService {
       lifetime: row?.lifetime ?? false,
       willRenew: plan === "PRO" && (row?.willRenew ?? false),
       store: row?.store ?? null,
-      webStatus: row?.store === "RAZORPAY" ? await this.web.webStatus(userId) : null,
+      // The subscriptions the re-read check already loaded, when it changed nothing.
+      webStatus:
+        row?.store === "RAZORPAY" ? await this.web.webStatus(userId, new Date(), subs) : null,
       period: plan === "PRO" ? periodOf(row?.productId) : null,
       limits: { scans, coach, labelScans, barcode, reminders, workouts, dataExport },
     };
@@ -124,7 +131,7 @@ export class BillingService {
    * (404 after). Gives 30 or 365 days, like the plan picked; buying again extends from today.
    */
   async testPurchase(userId: string, { period }: TestPurchaseInput): Promise<BillingDto> {
-    if (!this.testPurchases) throw new AppError(404, "Buy FITR8 Premium in the app store.");
+    if (!this.testPurchases) throw new AppError(404, "Test purchases are off.");
     const now = new Date();
     const proUntil = new Date(now.getTime() + TEST_PURCHASE_DAYS[period] * 86_400_000);
     const data = {
@@ -148,7 +155,7 @@ export class BillingService {
 
   /** DELETE /billing/test-purchase: end a test purchase (back to Free). Store purchases are untouched. */
   async endTestPurchase(userId: string): Promise<BillingDto> {
-    if (!this.testPurchases) throw new AppError(404, "Manage FITR8 Premium in the app store.");
+    if (!this.testPurchases) throw new AppError(404, "Test purchases are off.");
     await this.prisma.entitlement.deleteMany({ where: { userId, store: "TEST" } });
     return this.billing(userId);
   }

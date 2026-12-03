@@ -413,10 +413,18 @@ export class AuthService {
   }
 
   /**
-   * Before an account is deleted: revoke its Sign in with Apple tokens at Apple (App Store
-   * guideline 5.1.1(v)). Best effort; never blocks the deletion.
+   * Once an account deletion is accepted: revoke its Sign in with Apple tokens at Apple (App Store
+   * guideline 5.1.1(v)). Best effort; never throws.
    */
   async revokeAppleSignIn(userId: string): Promise<void> {
+    try {
+      await this.revokeAppleTokens(userId);
+    } catch (err) {
+      this.logger.warn(`Apple revoke skipped: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  private async revokeAppleTokens(userId: string): Promise<void> {
     if (!this.apple.canRevoke && !this.appleWeb.canRevoke) return;
     const rows = await this.prisma.authIdentity.findMany({
       where: { userId, provider: "APPLE", refreshTokenSealed: { not: null } },

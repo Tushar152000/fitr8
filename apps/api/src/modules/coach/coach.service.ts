@@ -7,7 +7,6 @@ import type {
   CoachMessageView,
   CoachStreamEvent,
 } from "@fitr8/contracts";
-import { startOfLocalDay } from "@fitr8/domain/dates";
 import type { Prisma } from "@fitr8/db";
 import { AppError, notFound } from "../../common/errors.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -27,6 +26,8 @@ import { isOffTopic, OFF_TOPIC_REPLY } from "./scope.js";
 import { BillingService } from "../billing/billing.service.js";
 import { CoachToolbox } from "./tools/coach-toolbox.js";
 import { TurnLock } from "./turn-lock.js";
+import { OPENAI_HISTORY_LIMIT } from "./agent/openai.gateway.js";
+import { UsageWindowsService } from "../usage/usage-windows.service.js";
 import { proRequired } from "../billing/pro-required.js";
 
 const SYSTEM = [
@@ -64,58 +65,68 @@ export class CoachService {
     private readonly billing: BillingService,
     private readonly context: CoachContext,
     private readonly meals: MealsService,
+    private readonly usage: UsageWindowsService,
     @Inject(MODEL_GATEWAY) private readonly gateway: ModelGateway,
   ) {}
 
   /**
    * Everything that can fail before streaming starts (so it becomes a normal JSON error):
    * daily limit, ownership, the per-conversation lock. Persists the user's message.
+   *
+   * The daily limit is a usage window (`usage_windows`, kind "coach"): reserved atomically here, so
+   * parallel sends can't pass it, and deleting chats or changing timezone doesn't reset it. A turn
+   * that never starts (unknown chat, a reply still running) gives its message back.
    */
   async prepareTurn(
     userId: string,
     input: { conversationId?: string; message: string },
   ): Promise<PreparedTurn> {
-    const timezone = await this.users.timezone(userId);
-    // Messages the user typed: tool results are stored as "user" rows too, with no display text.
-    const sentToday = await this.prisma.coachMessage.count({
-      where: {
-        role: "user",
-        text: { not: "" },
-        createdAt: { gte: startOfLocalDay(timezone) },
-        conversation: { userId },
-      },
-    });
-    const { coach: limit, plan } = await this.billing.limits(userId);
+    const [timezone, { coach: limit, plan }, existing] = await Promise.all([
+      this.users.timezone(userId),
+      this.billing.limits(userId),
+      input.conversationId
+        ? this.prisma.coachConversation.findFirst({
+            where: { id: input.conversationId, userId },
+            select: { id: true },
+          })
+        : null,
+    ]);
     if (limit === 0) throw proRequired("coach", "The AI coach is part of FITR8 Premium.");
-    if (sentToday >= limit) {
+    if (input.conversationId && !existing) throw notFound("Conversation");
+    const window = await this.usage.reserve(userId, "coach", limit, timezone);
+    if (!window) {
       throw new AppError(429, "You've reached today's coach limit. It resets at midnight.", {
         limit,
         plan,
       });
     }
 
-    const conversation = input.conversationId
-      ? await this.prisma.coachConversation.findFirst({
-          where: { id: input.conversationId, userId },
-        })
-      : await this.prisma.coachConversation.create({
-          data: { userId, title: titleFrom(input.message) },
-        });
-    if (!conversation) throw notFound("Conversation");
-
-    const release = await this.lock.acquire(conversation.id);
-    if (!release) throw new AppError(409, "Your coach is still replying. Try again in a moment.");
+    let conversationId: string;
+    let release: () => Promise<void>;
+    try {
+      conversationId =
+        existing?.id ??
+        (
+          await this.prisma.coachConversation.create({
+            data: { userId, title: titleFrom(input.message) },
+            select: { id: true },
+          })
+        ).id;
+      const lock = await this.lock.acquire(conversationId);
+      if (!lock) throw new AppError(409, "Your coach is still replying. Try again in a moment.");
+      release = lock;
+    } catch (err) {
+      await this.usage.refund(userId, "coach");
+      throw err;
+    }
 
     try {
-      const previous = await this.prisma.coachMessage.findMany({
-        where: { conversationId: conversation.id },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: { role: true, content: true },
-      });
+      // A chat created just now has no transcript to load.
+      const previous = existing ? await this.transcript(conversationId) : [];
       // Volatile context goes in the new user turn (append-only), never in the cached system prompt.
       const context = await this.context.build(userId, {
         timezone,
-        conversationId: conversation.id,
+        conversationId,
         full: previous.length === 0,
       });
       const userMessage: BetaMessageParam = {
@@ -127,7 +138,7 @@ export class CoachService {
       };
       await this.prisma.coachMessage.create({
         data: {
-          conversationId: conversation.id,
+          conversationId,
           role: "user",
           content: userMessage.content as Prisma.InputJsonValue,
           text: input.message,
@@ -141,16 +152,45 @@ export class CoachService {
       ];
       return {
         userId,
-        conversationId: conversation.id,
+        conversationId,
         history,
         offTopic: isOffTopic(input.message),
-        left: Math.max(0, limit - sentToday - 1),
+        left: Math.max(0, limit - window.count),
         release,
       };
     } catch (err) {
-      await release();
+      await Promise.all([release(), this.usage.refund(userId, "coach")]);
       throw err;
     }
+  }
+
+  /**
+   * The stored transcript, oldest first. Claude gets all of it (compaction and caching need the
+   * exact prefix). OpenAI only ever sees the first message and the tail (`recentHistory`), so only
+   * those rows are read: a long chat no longer loads its whole history on every message.
+   */
+  private async transcript(conversationId: string) {
+    const order = [{ createdAt: "asc" as const }, { id: "asc" as const }];
+    const select = { id: true, role: true, content: true } as const;
+    if (this.gateway.provider !== "openai") {
+      return this.prisma.coachMessage.findMany({
+        where: { conversationId },
+        orderBy: order,
+        select,
+      });
+    }
+    const [first, tail] = await Promise.all([
+      this.prisma.coachMessage.findFirst({ where: { conversationId }, orderBy: order, select }),
+      this.prisma.coachMessage.findMany({
+        where: { conversationId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: OPENAI_HISTORY_LIMIT,
+        select,
+      }),
+    ]);
+    if (!first) return [];
+    tail.reverse();
+    return tail.some((m) => m.id === first.id) ? tail : [first, ...tail];
   }
 
   /** Runs the agent for a prepared turn, streaming events. Never throws: failures become an `error` event. */

@@ -253,7 +253,7 @@ describe("coach (agent loop, mock model)", () => {
     expect(json).not.toContain("email");
   });
 
-  it("counts only typed messages toward the daily limit", async () => {
+  it("counts only messages the user sends, not stored tool results", async () => {
     const { userId, agent } = await onboardedUser();
     const conversation = await t.prisma.coachConversation.create({ data: { userId } });
     // 40 tool-result rows (stored as "user" with no display text) are not messages the user sent.
@@ -267,20 +267,118 @@ describe("coach (agent loop, mock model)", () => {
     });
     await chat(agent, { message: "hello" }).expect(200);
   });
+});
+
+// Its own app (chat is throttled per IP, 20 a minute): the daily limit (usage_windows).
+describe("coach daily limit", () => {
+  let t: TestApp;
+  beforeAll(async () => {
+    t = await createTestApp({ premium: true });
+  });
+  afterAll(() => t.close());
+
+  async function onboardedUser() {
+    const user = await t.signIn("Coach Tester");
+    await user.agent.post("/api/onboarding").send(onboardingPayload()).expect(201);
+    return user;
+  }
+  /** `used` of today's 40 messages already sent. */
+  const usedToday = (userId: string, used: number) =>
+    t.prisma.usageWindow.upsert({
+      where: { userId_kind: { userId, kind: "coach" } },
+      create: { userId, kind: "coach", count: used, resetsAt: new Date(Date.now() + 3_600_000) },
+      update: { count: used, resetsAt: new Date(Date.now() + 3_600_000) },
+    });
 
   it("enforces the daily message limit", async () => {
     const { userId, agent } = await onboardedUser();
-    const conversation = await t.prisma.coachConversation.create({ data: { userId } });
-    await t.prisma.coachMessage.createMany({
-      data: Array.from({ length: 40 }, () => ({
-        conversationId: conversation.id,
-        role: "user",
-        content: [],
-        text: "x",
-      })),
-    });
+    await usedToday(userId, 40);
     const res = await agent.post("/api/coach/chat").send({ message: "one more" }).expect(429);
     expect(res.body.error).toMatch(/today's coach limit/);
+    expect(res.body.details).toMatchObject({ limit: 40, plan: "PRO" });
+  });
+
+  it("a window that has reset starts again at 1", async () => {
+    const { userId, agent } = await onboardedUser();
+    await t.prisma.usageWindow.create({
+      data: { userId, kind: "coach", count: 40, resetsAt: new Date(Date.now() - 1000) },
+    });
+    const stream = events((await chatWith(agent, { message: "hello" }).expect(200)).body);
+    expect(stream.at(-1)).toMatchObject({ type: "done", left: 39 });
+  });
+
+  it("deleting chats doesn't give messages back", async () => {
+    const { userId, agent } = await onboardedUser();
+    await usedToday(userId, 39);
+    const stream = events((await chatWith(agent, { message: "hello" }).expect(200)).body);
+    const done = stream.find((e) => e.type === "conversation") as { conversationId: string };
+    await agent.delete(`/api/coach/conversations/${done.conversationId}`).expect(204);
+    await agent.post("/api/coach/chat").send({ message: "again" }).expect(429);
+  });
+
+  it("changing timezone doesn't reset the day", async () => {
+    const { userId, agent } = await onboardedUser();
+    await usedToday(userId, 40);
+    await agent.patch("/api/profile/timezone").send({ timezone: "Pacific/Kiritimati" }).expect(200);
+    await agent.post("/api/coach/chat").send({ message: "hi" }).expect(429);
+  });
+
+  it("parallel messages at the last one: exactly one gets through", async () => {
+    const { userId, agent } = await onboardedUser();
+    await usedToday(userId, 39);
+    // Separate chats, so the per-conversation lock isn't what stops them.
+    const results = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        agent
+          .post("/api/coach/chat")
+          .send({ message: `hi ${i}` })
+          .buffer(true),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(4);
+    expect(
+      (
+        await t.prisma.usageWindow.findUniqueOrThrow({
+          where: { userId_kind: { userId, kind: "coach" } },
+        })
+      ).count,
+    ).toBe(40);
+  });
+
+  it("an unknown chat doesn't use a message", async () => {
+    const { userId, agent } = await onboardedUser();
+    await usedToday(userId, 10);
+    await agent.post("/api/coach/chat").send({ conversationId: "nope", message: "hi" }).expect(404);
+    expect(
+      (
+        await t.prisma.usageWindow.findUniqueOrThrow({
+          where: { userId_kind: { userId, kind: "coach" } },
+        })
+      ).count,
+    ).toBe(10);
+  });
+
+  it("parallel memory saves never pass the 50 limit", async () => {
+    const { CoachMemoryService } = await import("../src/modules/coach/memory/memory.service.js");
+    const memory = t.app.get(CoachMemoryService);
+    const { userId } = await t.signIn();
+    await t.prisma.coachMemory.createMany({
+      data: Array.from({ length: 48 }, (_, i) => ({ userId, text: `fact ${i}` })),
+    });
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => memory.add(userId, `new fact ${i}`)),
+    );
+    expect(results.filter((r) => r.saved && !r.duplicate)).toHaveLength(2);
+    expect(results.filter((r) => r.full)).toHaveLength(4);
+    expect(await t.prisma.coachMemory.count({ where: { userId } })).toBe(50);
+  });
+
+  it("streams without compression (each event arrives as written)", async () => {
+    const { agent } = await onboardedUser();
+    const res = await chatWith(agent, { message: "hello" }).set("Accept-Encoding", "gzip");
+    expect(res.headers["content-type"]).toMatch(/^text\/event-stream/);
+    expect(res.headers["content-encoding"]).toBeUndefined();
   });
 });
 

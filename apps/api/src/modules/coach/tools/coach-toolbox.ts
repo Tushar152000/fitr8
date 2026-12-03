@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { MealTypeSchema } from "@fitr8/contracts";
+import { CheckinSchema, MealTypeSchema } from "@fitr8/contracts";
 import { z } from "zod";
 import { UsersService } from "../../users/users.service.js";
 import { DashboardService } from "../../progress/dashboard.service.js";
@@ -220,10 +220,8 @@ export class CoachToolbox {
         label: "Saving your weigh-in",
         description:
           "Record today's body weight in kg (and waist in cm if given). Only when the user states the number.",
-        input: z.object({
-          weightKg: z.number().min(25).max(300),
-          waistCm: z.number().min(40).max(200).optional(),
-        }),
+        // The same limits as the app's weigh-in (POST /checkins); always today (checked there too).
+        input: CheckinSchema.pick({ weightKg: true, waistCm: true }),
         run: async ({ weightKg, waistCm }) => {
           const saved = await this.checkins.logWeighIn(userId, { weightKg, waistCm });
           const previousKg = await this.checkins.previousWeight(userId, saved.metric.date);

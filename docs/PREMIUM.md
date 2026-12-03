@@ -55,6 +55,14 @@ Cancel anytime; trial eligibility and renewal terms apply.
 - **No first-login paywall** in the app (since 2026-12-02).
 - **Profile:** the plan and its state; no upgrade or manage buttons in the app. Managing and
   cancelling is on the website's `/premium`.
+- **Daily limits (2026-12-04):** a "day" is a usage window (`usage_windows`, `UsageWindowsService`)
+  that opens with the first scan or message and resets at the user's next local midnight as it was
+  when the window opened. Changing timezone (welcome back, onboarding, `PATCH /profile/timezone`)
+  or deleting chats never resets it. A use is reserved atomically before the AI runs (parallel
+  requests can't pass the limit); a scan is given back when the photo isn't food or a label, or
+  when our read fails. `GET /usage` and the coach's "messages left" read the window.
+- **Free workout sample:** logging gym sets (`POST /workouts/logs`) on any day other than the
+  week's sample session is Premium (402); `GET /workouts/today` stays readable for the Today card.
 - **Always on:** the rules above apply to every user in every environment; there is no switch. Rules
   and tests: `packages/domain/src/billing` (`dailyLimits`, `isPro`, `accessFromEvent`).
 
@@ -70,7 +78,7 @@ Cancel anytime; trial eligibility and renewal terms apply.
   subscription is created with `start_at` = now + 30 days; Checkout sets up the mandate (Razorpay's
   small refundable auth); first charge on day 31. Cancelling during the trial keeps the free days.
 - **Team ₹1:** accounts whose **verified** sign-in email is in `BILLING_TEAM_EMAILS` (default:
-  divyam070707@gmail.com, aman123ktr@gmail.com, chuhantushar538@gmail.com, mukund102.ms@gmail.com)
+  divyam070707@gmail.com, aman123ktr@gmail.com, chauhantushar538@gmail.com, mukund102.ms@gmail.com)
   pay ₹1 for any plan, charged at once (no trial), as real Razorpay payments (₹1 plans are created
   automatically). Checked on the server only (`isTeamMember`).
 - **Lock when due:** Premium lasts until the paid period ends (`current_end`). A failed renewal
@@ -138,6 +146,9 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
   until, payment due) without saying where to manage it.
 - `react-native-purchases` stays installed but is never initialised (removing a native module needs
   a store build).
+- **Store consoles:** nothing to set up. No subscriptions or in-app products in App Store Connect
+  or Play Console. Android builds block `com.android.vending.BILLING` (`app.json`
+  `blockedPermissions`, 2026-12-04) so the dormant SDK doesn't make Play see a billing app.
 
 ## Setup (once, by you)
 

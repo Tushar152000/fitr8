@@ -29,6 +29,25 @@ describe("plan", () => {
     expect((await agent.get("/api/plan").expect(404)).body.error).toBe("Finish onboarding first");
   });
 
+  it("PATCH /profile/timezone changes only the zone", async () => {
+    await t.http().patch("/api/profile/timezone").send({ timezone: "Asia/Kolkata" }).expect(401);
+    const { agent, userId } = await t.signIn();
+    await agent.patch("/api/profile/timezone").send({ timezone: "Asia/Kolkata" }).expect(404);
+    await onboard(agent);
+    await agent.patch("/api/profile/timezone").send({ timezone: "Mars/Olympus" }).expect(400);
+    await agent.patch("/api/profile/timezone").send({}).expect(400);
+    const targets = await t.prisma.dailyTarget.count({ where: { userId } });
+    const before = await t.prisma.profile.findUniqueOrThrow({ where: { userId } });
+    const res = await agent
+      .patch("/api/profile/timezone")
+      .send({ timezone: "America/New_York" })
+      .expect(200);
+    expect(res.body).toEqual({ timezone: "America/New_York" });
+    const after = await t.prisma.profile.findUniqueOrThrow({ where: { userId } });
+    expect(after).toEqual({ ...before, timezone: "America/New_York", updatedAt: after.updatedAt });
+    expect(await t.prisma.dailyTarget.count({ where: { userId } })).toBe(targets);
+  });
+
   it("rejects an invalid onboarding payload", async () => {
     const { agent } = await t.signIn();
     const res = await agent.post("/api/onboarding").send({ sex: "MALE" }).expect(400);

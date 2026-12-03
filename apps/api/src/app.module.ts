@@ -26,6 +26,7 @@ import { PlanModule } from "./modules/plan/plan.module.js";
 import { ProgressModule } from "./modules/progress/progress.module.js";
 import { RemindersModule } from "./modules/reminders/reminders.module.js";
 import { SupportModule } from "./modules/support/support.module.js";
+import { UsageModule } from "./modules/usage/usage.module.js";
 import { UsersModule } from "./modules/users/users.module.js";
 import { WaterModule } from "./modules/water/water.module.js";
 import { WorkoutsModule } from "./modules/workouts/workouts.module.js";
@@ -52,11 +53,19 @@ import { WorkoutsModule } from "./modules/workouts/workouts.module.js";
             req: (req: { id: string; method: string; url: string }) => ({
               id: req.id,
               method: req.method,
-              url: req.url,
+              // Path only: query strings can carry personal data (?phone= on phone-check) and
+              // one-time codes (Google's ?code=), which must not land in logs.
+              url: req.url.split("?")[0],
             }),
             res: (res: { statusCode: number }) => ({ status: res.statusCode }),
           },
-          autoLogging: { ignore: (req) => req.url?.startsWith("/api/health") ?? false },
+          // The health check only (not /api/health-data/*, whose syncs should be logged).
+          autoLogging: {
+            ignore: (req) => {
+              const path = req.url?.split("?")[0];
+              return path === "/api/health" || path === "/api/health/live";
+            },
+          },
           transport:
             env.NODE_ENV === "development"
               ? { target: "pino-pretty", options: { singleLine: true } }
@@ -81,6 +90,7 @@ import { WorkoutsModule } from "./modules/workouts/workouts.module.js";
     AuthModule,
     BillingModule,
     UsersModule,
+    UsageModule,
     HealthModule,
     HealthDataModule,
     // Feature contexts (docs/ARCHITECTURE.md §3.2).

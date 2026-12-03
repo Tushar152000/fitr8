@@ -75,6 +75,7 @@ test/<context>.e2e.spec.ts  HTTP-level tests against the real app and a real tes
 | `feedback`     | feedback                                                                                                         | `/feedback` (in-app "Send feedback"), `/admin/feedback` (admins; docs/ADMIN.md)              |
 | `support`      | support_faqs                                                                                                     | `/support/chat` (public website help bot; docs/CHATBOT.md)                                   |
 | `measurements` | — (body_metrics via progress's `CheckinsService`)                                                                | `/measurements` (Profile / Measurements: newest values, add measurements)                    |
+| `usage`        | usage_windows (daily AI allowances: scans, coach, typed meals, reminder parsing)                                 | — (`UsageWindowsService`, used by meals, foods, coach, reminders)                            |
 | `ai`           | — (model access)                                                                                                 | —                                                                                            |
 | `health`       | —                                                                                                                | `/health`, `/health/live`                                                                    |
 

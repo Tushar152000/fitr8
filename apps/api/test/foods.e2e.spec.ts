@@ -41,6 +41,13 @@ describe("foods", () => {
     await t.http().post("/api/foods/label/x/save").send({}).expect(401);
   });
 
+  it("compresses larger JSON responses", async () => {
+    const { agent } = await t.signIn();
+    const res = await agent.get("/api/foods?q=rice").set("Accept-Encoding", "gzip").expect(200);
+    expect(res.headers["content-encoding"]).toBe("gzip");
+    expect(res.body.foods?.length ?? res.body.length).toBeGreaterThan(0);
+  });
+
   describe("search", () => {
     it("finds foods with nutrition and units; unreviewed scans only for their submitter", async () => {
       const owner = await t.signIn();
@@ -231,6 +238,7 @@ describe("foods", () => {
         .expect(502, { error: "We couldn't read the label. Try again, or type it instead." });
       const call = await t.prisma.aiCall.findFirstOrThrow({ where: { userId } });
       expect(call).toMatchObject({ type: "LABEL_SCAN", success: false, countsAsScan: false });
+      expect((await agent.get("/api/usage").expect(200)).body.used).toBe(0);
     });
 
     it("says so when the photo isn't a label", async () => {
@@ -329,6 +337,38 @@ describe("foods", () => {
       });
       const found = await stranger.agent.get(`/api/foods/barcode/${code}`).expect(200);
       expect(found.body.food.id).toBe(food.id);
+
+      // Saving the same scan again (a double tap) returns the same meal and makes no new food.
+      const twice = await Promise.all([
+        owner.agent.post(`/api/foods/label/${scan.body.id}/save`).send(save),
+        owner.agent.post(`/api/foods/label/${scan.body.id}/save`).send(save),
+      ]);
+      expect(twice.map((r) => r.status)).toEqual([201, 201]);
+      expect(twice.map((r) => r.body.id)).toEqual([saved.body.id, saved.body.id]);
+      expect(await t.prisma.food.count({ where: { submittedById: owner.userId } })).toBe(1);
+
+      // A meal saved from a label can't be "re-checked" as a food photo.
+      const recheck = await owner.agent
+        .post(`/api/meals/${saved.body.id}/recheck`)
+        .send({})
+        .expect(409);
+      expect(recheck.body.error).toMatch(/nutrition label/);
+
+      // Two more scans saved under the same name: each gets a free name (no 500).
+      for (let i = 0; i < 2; i++) {
+        const again = await owner.agent
+          .post("/api/foods/label")
+          .send({ photoKey, barcode: code })
+          .expect(201);
+        await owner.agent.post(`/api/foods/label/${again.body.id}/save`).send(save).expect(201);
+      }
+      const names = (
+        await t.prisma.food.findMany({
+          where: { submittedById: owner.userId },
+          select: { name: true },
+        })
+      ).map((f) => f.name);
+      expect(new Set(names).size).toBe(3);
     });
 
     it("keeps a scan whose numbers don't add up private, and lets a checked scan take its barcode", async () => {

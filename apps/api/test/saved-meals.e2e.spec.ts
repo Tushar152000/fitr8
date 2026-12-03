@@ -160,4 +160,21 @@ describe("saved meals", () => {
       .expect(409);
     expect(full.body.error).toMatch(/up to 50/);
   });
+
+  it("parallel saves never pass the cap", async () => {
+    const owner = await user();
+    await t.prisma.savedMeal.createMany({
+      data: Array.from({ length: 48 }, (_, i) => ({ userId: owner.userId, name: `Meal ${i}` })),
+    });
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        owner.agent.post("/api/saved-meals").send({
+          name: `Parallel ${i}`,
+          items: [{ name: "idli", quantity: 1, unit: "piece", grams: 40 }],
+        }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 201)).toHaveLength(2);
+    expect(await t.prisma.savedMeal.count({ where: { userId: owner.userId } })).toBe(50);
+  });
 });

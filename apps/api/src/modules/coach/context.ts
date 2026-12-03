@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { localDate } from "@fitr8/domain/dates";
 import { DashboardService } from "../progress/dashboard.service.js";
 import { PlanService } from "../plan/plan.service.js";
 import { UsersService } from "../users/users.service.js";
@@ -26,10 +27,10 @@ export class CoachContext {
     { timezone, conversationId, full }: { timezone: string; conversationId: string; full: boolean },
   ): Promise<string> {
     const lines = [`Now: ${localNow(timezone)} (${timezone})`];
-    const todayLine = await this.today(userId);
-    if (!full) return [...lines, todayLine].join("\n");
+    if (!full) return [...lines, await this.today(userId, timezone)].join("\n");
 
-    const [profile, plan, memories, recent] = await Promise.all([
+    const [todayLine, profile, plan, memories, recent] = await Promise.all([
+      this.today(userId, timezone),
       this.users.coachProfile(userId),
       this.plan.getPlan(userId).catch(() => null),
       this.memory.list(userId),
@@ -83,8 +84,8 @@ export class CoachContext {
   }
 
   /** Today's target, eaten and left, or why there isn't one. */
-  private async today(userId: string): Promise<string> {
-    const day = await this.dashboard.dayTotals(userId, await this.users.today(userId));
+  private async today(userId: string, timezone: string): Promise<string> {
+    const day = await this.dashboard.dayTotals(userId, localDate(timezone));
     const eaten = day.eaten;
     const eatenText = `eaten ${round(eaten.kcal)} kcal, ${round(eaten.proteinG)} g protein, ${round(eaten.carbsG)} g carbs, ${round(eaten.fatG)} g fat`;
     if (!day.target) return `Today: no target yet; ${eatenText}`;
