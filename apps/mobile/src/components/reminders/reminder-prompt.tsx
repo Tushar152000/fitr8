@@ -84,7 +84,11 @@ export function ReminderPrompt() {
       }
       await api("/api/profile/reminders", { method: "PATCH", json: { water: true } });
       const day = await queryClient.fetchQuery({ ...waterQuery, staleTime: 0 });
-      const next = await syncWaterReminders({ enabled: true, leftMl: day.targetMl - day.consumedMl });
+      const next = await syncWaterReminders({
+        enabled: true,
+        leftMl: day.targetMl - day.consumedMl,
+        glassMl: day.glassMl,
+      });
       await sendReminderConfirmation(next);
       refresh().catch(() => {});
       setOpen(false);

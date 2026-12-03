@@ -1,8 +1,15 @@
 import type { StreakDto } from "@fitr8/contracts";
 import { api } from "./api";
 
-/** GET /api/streak: the Home streak pill and sheet. Refreshed with the day after logging (lib/query refreshDay). */
-export const streakQuery = { queryKey: ["streak"], queryFn: () => api<StreakDto>("/api/streak") };
+/**
+ * GET /api/streak: the Home streak pill and sheet. Refreshed with the day after logging (lib/query
+ * refreshDay) and at midnight (lib/use-today), so it can stay fresh for a few minutes otherwise.
+ */
+export const streakQuery = {
+  queryKey: ["streak"],
+  queryFn: () => api<StreakDto>("/api/streak"),
+  staleTime: 5 * 60_000,
+};
 
 export type StreakDayState = StreakDto["week"][number]["state"];
 

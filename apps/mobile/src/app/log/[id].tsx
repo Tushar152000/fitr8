@@ -26,7 +26,7 @@ import { useLeaveLog } from "@/lib/use-leave-log";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { confirmAction } from "@/lib/confirm";
 import { MEAL_LABEL, mealTitle } from "@/lib/format";
-import { choiceParams, dayFromParam, dayLabel } from "@/lib/meal-param";
+import { choiceParams, dayFromParam, dayLabel, viewableDay } from "@/lib/meal-param";
 import { fromItems, toConfirmPayload, totals, type Row } from "@/lib/meal-rows";
 import { refreshDay } from "@/lib/query";
 import { gutter, useColors } from "@/lib/theme";
@@ -138,8 +138,10 @@ function Editor({
   const sum = totals(rows, withGhee);
   const mealLabel = MEAL_LABEL[slot].toLowerCase();
   // A forgotten meal logged for an earlier day: say which day, and go back to it after saving.
-  const pastDay = dayFromParam(meal.date.slice(0, 10));
-  const limitParams = choiceParams(meal.mealType, pastDay);
+  // The meal's own day (null = today), also when it's older than the logging window (an edit of
+  // an old meal): copy and "back to the day" use it. New logs (limit params) stay inside the window.
+  const pastDay = viewableDay(meal.date.slice(0, 10));
+  const limitParams = choiceParams(meal.mealType, dayFromParam(meal.date.slice(0, 10)));
   const backToDay = () => {
     showDay(pastDay);
     leaveLog();
@@ -157,7 +159,7 @@ function Editor({
       // Editing an already-saved meal is not a new log.
       if (meal.status !== "CONFIRMED") track("meal_logged", { method: meal.source === "PHOTO" ? "photo" : "type" });
       haptic.success();
-      refreshDay();
+      refreshDay(meal.date.slice(0, 10));
       backToDay();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't save. Try again.");
@@ -184,14 +186,14 @@ function Editor({
     if (
       !(await confirmAction(
         "Delete this meal?",
-        `It comes off ${pastDay ? `${dayLabel(pastDay).toLowerCase()}'s` : "today's"} totals.`,
+        `It comes off ${pastDay ? (dayLabel(pastDay) === "Yesterday" ? "yesterday's" : `${dayLabel(pastDay)}'s`) : "today's"} totals.`,
         "Delete",
       ))
     )
       return;
     try {
       await api(`/api/meals/${meal.id}`, { method: "DELETE" });
-      refreshDay();
+      refreshDay(meal.date.slice(0, 10));
       backToDay();
     } catch (e) {
       setError(errorMessage(e, "Couldn't delete. Try again."));

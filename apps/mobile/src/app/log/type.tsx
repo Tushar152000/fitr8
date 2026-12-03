@@ -66,7 +66,7 @@ export default function TypeMealScreen() {
       await api("/api/meals/relog", { json: { mealId: u.mealId, mealType, ...dateBody } });
       track("meal_logged", { method: "usual" });
       haptic.success();
-      refreshDay();
+      refreshDay(date);
       showDay(date);
       leaveLog();
     } catch (err) {
@@ -84,7 +84,7 @@ export default function TypeMealScreen() {
       await api(`/api/saved-meals/${m.id}/log`, { json: { mealType: slot, ...dateBody } });
       track("meal_logged", { method: "saved" });
       haptic.success();
-      refreshDay();
+      refreshDay(date);
       queryClient.invalidateQueries({ queryKey: savedMealsQuery.queryKey });
       showDay(date);
       leaveLog();

@@ -61,7 +61,20 @@ export default function LabelCamera() {
     return false;
   }
 
+  const capturing = useRef(false);
+
   async function shoot() {
+    // One capture at a time: a double tap must not upload twice (two meals, two scans used).
+    if (capturing.current) return;
+    capturing.current = true;
+    try {
+      await shootOnce();
+    } finally {
+      capturing.current = false;
+    }
+  }
+
+  async function shootOnce() {
     if (!camera.current || !ready || !(await allowed())) return;
     try {
       haptic.press(); // the shutter
@@ -73,6 +86,17 @@ export default function LabelCamera() {
   }
 
   async function pick() {
+    // One capture at a time: a double tap must not upload twice (two meals, two scans used).
+    if (capturing.current) return;
+    capturing.current = true;
+    try {
+      await pickOnce();
+    } finally {
+      capturing.current = false;
+    }
+  }
+
+  async function pickOnce() {
     if (!(await allowed())) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
     const asset = result.canceled ? null : result.assets[0];

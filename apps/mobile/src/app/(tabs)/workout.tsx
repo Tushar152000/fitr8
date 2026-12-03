@@ -5,7 +5,7 @@ import { WorkoutSkeleton } from "@/components/skeletons";
 import { FadeIn, Screen } from "@/components/ui";
 import { TrainingSetup } from "@/components/workout/setup";
 import { TrainingWeekView } from "@/components/workout/week";
-import { billingQuery, trainingStateQuery, trainingWeekQuery } from "@/lib/queries";
+import { trainingStateQuery, trainingWeekQuery } from "@/lib/queries";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 
 /**
@@ -16,23 +16,17 @@ import { usePullRefresh } from "@/lib/use-pull-refresh";
  * and logs are kept.
  */
 export default function WorkoutTab() {
-  const billing = useQuery(billingQuery);
-
-  if (billing.isPending) return <Loading />;
-  if (billing.isError)
-    return (
-      <Screen tabBar>
-        <QueryError error={billing.error} onRetry={() => billing.refetch()} />
-      </Screen>
-    );
-  return <Workouts />;
-}
-
-function Workouts() {
   const state = useQuery(trainingStateQuery);
   const [start, setStart] = useState<string | null>(null);
   const hasProfile = Boolean(state.data?.profile);
-  const week = useQuery({ ...trainingWeekQuery(start), enabled: hasProfile, placeholderData: (prev) => prev });
+  // This week loads alongside the training state (most people have a setup) rather than after it;
+  // once the state says there's no setup, it stops. Premium (billing) isn't waited for: the week
+  // itself says whether it's the free preview.
+  const week = useQuery({
+    ...trainingWeekQuery(start),
+    enabled: state.data ? hasProfile : start === null,
+    placeholderData: (prev) => prev,
+  });
   const pull = usePullRefresh(() => Promise.all([state.refetch(), week.refetch()]));
 
   if (state.isPending) return <Loading />;

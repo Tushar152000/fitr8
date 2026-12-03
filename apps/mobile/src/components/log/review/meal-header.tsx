@@ -27,7 +27,8 @@ export function MealHeader({
     return (
       <View style={{ height: 224 + top, backgroundColor: c.sunken, overflow: "hidden" }}>
         <Image
-          source={{ uri: meal.photoUrl }}
+          // Keyed without the signature: the review screen polls every second while the AI reads the photo.
+          source={{ uri: meal.photoUrl, cacheKey: meal.photoUrl.split("?")[0] }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           accessibilityLabel={`Your ${MEAL_LABEL[meal.mealType].toLowerCase()} photo`}

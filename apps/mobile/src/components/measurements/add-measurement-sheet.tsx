@@ -81,6 +81,7 @@ function MeasureForm({
         queryClient.invalidateQueries({ queryKey: progressQuery.queryKey }),
         queryClient.invalidateQueries({ queryKey: planQuery.queryKey }),
         queryClient.invalidateQueries({ queryKey: ["day"] }),
+        queryClient.invalidateQueries({ queryKey: ["water"] }), // the water target follows weight
       ]);
       showToast("Measurements saved");
       onDone();

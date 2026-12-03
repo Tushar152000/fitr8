@@ -103,5 +103,8 @@ export async function logSession(day: TrainingDayDto, minutes: number, distanceK
     json: { date: day.date, type, minutes, ...(distanceKm ? { distanceKm } : {}) },
   });
   track("training_session_logged", { type, minutes });
-  await queryClient.invalidateQueries({ queryKey: ["training"] });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["training"] }),
+    queryClient.invalidateQueries({ queryKey: ["water"] }), // training days get a higher water target
+  ]);
 }

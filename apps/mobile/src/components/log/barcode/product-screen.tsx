@@ -46,7 +46,7 @@ export function ProductScreen({ food, code }: { food: FoodDto; code: string }) {
       });
       track("meal_logged", { method: "barcode" });
       haptic.success();
-      refreshDay();
+      refreshDay(date);
       showDay(date);
       leaveLog();
     } catch (e) {

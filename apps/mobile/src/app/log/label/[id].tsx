@@ -112,7 +112,7 @@ function CheckLabel({ scan }: { scan: ScanDto }) {
       });
       track("meal_logged", { method: "label" });
       haptic.success();
-      refreshDay();
+      refreshDay(date);
       showDay(date);
       leaveLog();
     } catch (e) {

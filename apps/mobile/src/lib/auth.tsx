@@ -7,11 +7,14 @@ import type { AuthTokenDto, DevLoginDto } from "@fitr8/contracts";
 import { setAnalyticsUser, track } from "./analytics";
 import { api, ApiError, setApiToken, setUnauthorizedHandler } from "./api";
 import { API_URL } from "./config";
+import { billingQuery, dayQuery, waterQuery } from "./queries";
 import { queryClient } from "./query";
 import { writeConversationId } from "./coach-store";
 import { cancelCustomReminders, cancelRoutineReminders, cancelWaterReminders } from "./reminders";
 import { readToken, writeToken } from "./token-store";
 import type { Me } from "./types";
+import { setKnownPlan } from "./known-plan";
+import { clearActiveSession } from "./session-store";
 
 type AuthState =
   | { status: "loading"; me: null }
@@ -64,10 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clear = useCallback(async () => {
     setAnalyticsUser(null);
+    setKnownPlan(null);
     await Promise.all([
       cancelWaterReminders().catch(() => undefined),
       cancelCustomReminders().catch(() => undefined),
       cancelRoutineReminders().catch(() => undefined),
+      clearActiveSession().catch(() => undefined),
     ]);
     setApiToken(null);
     queryClient.clear(); // never show the last user's data to the next one
@@ -79,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await api<Me>("/api/me");
       setState({ status: "signedIn", me });
+      setKnownPlan(me.plan);
       setAnalyticsUser(me.id);
     } catch (err) {
       // Offline at launch: keep the token and let the user retry rather than signing them out.
@@ -93,6 +99,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const saved = await readToken();
       if (!saved) return setState({ status: "signedOut", me: null });
       setApiToken(saved);
+      // Home's first data in parallel with /api/me instead of after it (launch waterfall). Failures
+      // are dropped: Home's own queries retry, and a 401 signs out through /api/me below.
+      void queryClient.prefetchQuery(dayQuery);
+      void queryClient.prefetchQuery(waterQuery);
+      void queryClient.prefetchQuery({ queryKey: billingQuery.queryKey, queryFn: billingQuery.queryFn });
       // Only a 401 (handled in load) signs out; any other failure keeps the session for a retry.
       await load().catch(() => setState({ status: "offline", me: null }));
     })();

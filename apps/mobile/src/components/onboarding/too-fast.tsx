@@ -14,7 +14,18 @@ import { TargetCard } from "./target-card";
 type Choice = "KEEP_GOAL" | "KEEP_DATE";
 
 /** Design 5b: the goal needs an unsafe pace; pick a later date or a closer target. */
-export function TooFast({ data, onStart, starting }: { data: PlanResponse; onStart: () => void; starting: boolean }) {
+export function TooFast({
+  data,
+  onStart,
+  starting,
+  startError,
+}: {
+  data: PlanResponse;
+  onStart: () => void;
+  starting: boolean;
+  /** Opening the app after saving failed (the parent's retry is this button again). */
+  startError?: string | null;
+}) {
   const { summary, goal } = data;
   const p = summary.plan;
   const suggestedDate = p.suggestedTargetDate ?? null;
@@ -30,6 +41,7 @@ export function TooFast({ data, onStart, starting }: { data: PlanResponse; onSta
     setError(null);
     try {
       await api("/api/goal/option", { json: { choice } });
+      setBusy(false); // `starting` shows the rest
       onStart();
     } catch (e) {
       setError(errorMessage(e, "Couldn't save. Try again."));
@@ -41,7 +53,7 @@ export function TooFast({ data, onStart, starting }: { data: PlanResponse; onSta
     <Screen
       footer={
         <>
-          {error && <FieldError>{error}</FieldError>}
+          {(error ?? startError) && <FieldError>{error ?? startError}</FieldError>}
           <Button onPress={start} loading={busy || starting}>
             {choice === "KEEP_GOAL" && suggestedDate
               ? `Start — goal by ${longDate(suggestedDate)}`

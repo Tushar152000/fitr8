@@ -17,8 +17,12 @@ const EASE = Easing.out(Easing.cubic);
 /** A swipe pages past a fifth of the screen, or on a light flick. */
 const SWIPE_FRACTION = 0.2;
 const SWIPE_VELOCITY = 400;
-/** Days kept rendered (and so loaded) either side of the current one: a 5-day window. */
-export const DAY_WINDOW_RADIUS = 2;
+/**
+ * Days kept rendered either side of the current one: a 3-day window (was 5; 2026-12-04 perf audit:
+ * five full Home pages mounted). Home prefetches the data of the day just outside it, so a swipe
+ * past the window still lands on loaded data.
+ */
+export const DAY_WINDOW_RADIUS = 1;
 /** Pull past the first/last day: the strip moves this fraction of the finger, then settles back. */
 const EDGE_RESISTANCE = 0.2;
 
@@ -136,9 +140,9 @@ export function useDayPager({
 }
 
 /**
- * The strip: a 5-day window, the current day and two either side. `renderDay(date, current)`
- * draws one page; off-screen pages are rendered too, so their data is loaded and laid out before
- * they're swiped in (a fast double swipe never lands on a loading day).
+ * The strip: the current day and one either side (`DAY_WINDOW_RADIUS`). `renderDay(date, current)`
+ * draws one page; the neighbours are rendered too, so they're laid out before they're swiped in,
+ * and the day after those is prefetched by the screen (a fast double swipe lands on loaded data).
  */
 export function DayStrip({
   pager,

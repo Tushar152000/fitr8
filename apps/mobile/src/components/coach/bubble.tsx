@@ -1,6 +1,6 @@
 import { Sparkles } from "lucide-react-native";
-import { useEffect } from "react";
-import { View } from "react-native";
+import { memo, useEffect, useRef } from "react";
+import { AccessibilityInfo, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -29,7 +29,7 @@ import { ToolStatusChip } from "./tool-status-chip";
  * its formatting drawn (`RichText`, long-press to copy once finished), any cards a tool made (the
  * drafted meal, water, a weigh-in), a note if cut, and helpful / not helpful / share underneath.
  */
-export function Bubble({
+export const Bubble = memo(function Bubble({
   message: m,
   onRate,
 }: {
@@ -39,6 +39,16 @@ export function Bubble({
   const c = useColors();
   const styles = useStyles();
   const reduce = useReducedMotion();
+  // Screen readers hear the reply once, when it has finished streaming (a live region re-read it
+  // on every token). Only for a reply this bubble watched stream, not old ones scrolled into view.
+  const wasStreaming = useRef(m.streaming);
+  useEffect(() => {
+    if (m.streaming) wasStreaming.current = true;
+    else if (wasStreaming.current) {
+      wasStreaming.current = false;
+      if (m.text) AccessibilityInfo.announceForAccessibility(m.text);
+    }
+  }, [m.streaming, m.text]);
   if (m.role === "user") {
     return (
       <Animated.View entering={reduce ? undefined : FadeInDown.duration(200)} style={[styles.bubble, styles.mine]}>
@@ -63,7 +73,7 @@ export function Bubble({
           </View>
         )}
         {(m.text || thinking) && (
-          <View style={[styles.bubble, styles.theirs]} accessibilityLiveRegion={m.streaming ? "polite" : "none"}>
+          <View style={[styles.bubble, styles.theirs]}>
             {m.text ? <RichText text={m.text} selectable={!m.streaming} /> : <ThinkingDots />}
           </View>
         )}
@@ -83,7 +93,7 @@ export function Bubble({
       </View>
     </View>
   );
-}
+});
 
 /** Three softly pulsing dots while the coach is thinking. */
 function ThinkingDots() {

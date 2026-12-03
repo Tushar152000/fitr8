@@ -124,10 +124,22 @@ function WelcomeBackForm({
       <GoalPassed
         onNewGoal={() => {
           // Onboarding stays reachable for a signed-in user; refreshing then opens the app behind it.
+          // A failed read is fine here: finishing onboarding reads /api/me again.
           router.replace("/onboarding");
-          void refresh();
+          refresh().catch(() => {});
         }}
-        onKeepGoal={() => void refresh()}
+        onKeepGoal={async () => {
+          setBusy("skip");
+          setServerError(null);
+          try {
+            await refresh(); // welcomeBack is now false: the guard opens the app on Today.
+          } catch (err) {
+            setServerError(errorMessage(err, "Couldn't open the app. Check your connection and try again."));
+            setBusy(null);
+          }
+        }}
+        keeping={busy === "skip"}
+        error={serverError}
       />
     );
   }

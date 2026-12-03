@@ -1,6 +1,6 @@
 import type { RemindersDto } from "@fitr8/contracts";
 import type { Day } from "./types";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "./api";
 import { useAuth, useMe } from "./auth";
 import { localYmd } from "./meal-param";
@@ -32,8 +32,12 @@ export function useReminderSwitches() {
     weighIn: p?.remindWeighIn ?? false,
   });
   const [error, setError] = useState<string | null>(null);
+  // Each toggle gets a number; a reply to an older one (quick taps, slow network) must not
+  // overwrite the switches a newer one already set.
+  const seq = useRef(0);
 
   async function toggle(key: SwitchKey, value: boolean) {
+    const mine = ++seq.current;
     setError(null);
     setState((s) => ({ ...s, [key]: value }));
     if (value && remindersAvailable) await ensureNotificationPermission().catch(() => false);
@@ -42,17 +46,23 @@ export function useReminderSwitches() {
       const saved = await api<RemindersDto>("/api/profile/reminders", { method: "PATCH", json: { [key]: value } });
       now = { meals: saved.remindMeals, water: saved.remindWater, weighIn: saved.remindWeighIn };
     } catch {
+      if (mine !== seq.current) return;
       setState((s) => ({ ...s, [key]: !value }));
       setError("Couldn't save that change. Try again.");
       return;
     }
+    if (mine !== seq.current) return; // the newer toggle's reply sets the switches and the schedule
     setState(now);
     refresh().catch(() => {}); // /api/me carries the switches (Profile summary, launch re-plan)
     // The phone's schedule; a failure here leaves the saved choice, launch re-plans it.
     try {
       if (key === "water") {
         const day = await queryClient.fetchQuery({ ...waterQuery, staleTime: 0 });
-        const at = await syncWaterReminders({ enabled: now.water, leftMl: day.targetMl - day.consumedMl });
+        const at = await syncWaterReminders({
+          enabled: now.water,
+          leftMl: day.targetMl - day.consumedMl,
+          glassMl: day.glassMl,
+        });
         if (value && at) await sendReminderConfirmation(at);
       } else {
         const day = queryClient.getQueryData<Day>(dayQuery.queryKey);

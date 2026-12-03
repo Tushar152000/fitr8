@@ -1,13 +1,6 @@
 import { ArrowDown, RotateCw } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  ScrollView,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
-} from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FlatList, KeyboardAvoidingView, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Bubble, ThreadSkeleton } from "@/components/coach/bubble";
 import { ChatHistorySheet } from "@/components/coach/chat-history-sheet";
@@ -21,7 +14,8 @@ import { Button, Card, FieldError, PressableScale, Text } from "@/components/ui"
 import { bubbleIn } from "@/lib/motion";
 import { usePremium } from "@/lib/premium";
 import { gutter, makeStyles, useColors } from "@/lib/theme";
-import { useCoachChat } from "@/lib/use-coach-chat";
+import { useCoachChat, type CoachMessage } from "@/lib/use-coach-chat";
+import type { CoachFeedbackRating } from "@fitr8/contracts";
 import { useKeyboardVisible } from "@/lib/use-keyboard";
 
 /** How close to the end (px) still counts as "reading the latest", so new text keeps it in view. */
@@ -33,6 +27,8 @@ const LOW_LEFT = 5;
  * Chat with the FITR8 coach. Replies stream in; the thread is kept so reopening continues it.
  * Follow-up chips under the latest reply, past chats from the menu, and the thread only follows new
  * text while you're at the end (scrolled up to read, a "latest" button brings you back).
+ * A FlatList keyed by message id (2026-12-04 perf audit: a ScrollView re-rendered every message on
+ * each streamed token); `Bubble` and `RichText` are memoized, so only the streaming reply redraws.
  */
 export default function CoachScreen() {
   const c = useColors();
@@ -42,7 +38,13 @@ export default function CoachScreen() {
   const chat = useCoachChat({ locked: coachLocked });
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollRef = useRef<FlatList<CoachMessage>>(null);
+  // A stable rate callback, so finished bubbles don't re-render when the hook's function changes.
+  const rateRef = useRef(chat.rate);
+  useEffect(() => {
+    rateRef.current = chat.rate;
+  });
+  const onRate = useCallback((m: CoachMessage, r: CoachFeedbackRating) => rateRef.current(m, r), []);
   // Whether the reader is at the end of the thread (a ref for scroll handlers, state for the button).
   const following = useRef(true);
   const [awayFromEnd, setAwayFromEnd] = useState(false);
@@ -102,8 +104,15 @@ export default function CoachScreen() {
       />
 
       <View style={{ flex: 1 }}>
-        <ScrollView
+        <FlatList
           ref={scrollRef}
+          data={chat.status === "ready" ? chat.messages : []}
+          keyExtractor={(m) => m.id}
+          renderItem={({ item }) => (
+            <Animated.View entering={bubbleIn}>
+              <Bubble message={item} onRate={onRate} />
+            </Animated.View>
+          )}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           onScroll={onScroll}
@@ -113,32 +122,32 @@ export default function CoachScreen() {
             if (chat.messages.length > 0 && following.current) scrollRef.current?.scrollToEnd({ animated: true });
           }}
           contentContainerStyle={styles.thread}
-        >
-          {chat.status === "loading" ? (
-            <ThreadSkeleton />
-          ) : chat.status === "error" ? (
-            <Card>
-              <FieldError>{chat.loadError}</FieldError>
-              <Button variant="secondary" icon={RotateCw} onPress={chat.reload}>
-                Try again
-              </Button>
-            </Card>
-          ) : chat.messages.length === 0 ? (
-            <Intro onPick={send} locked={coachLocked} />
-          ) : (
-            chat.messages.map((m) => (
-              <Animated.View key={m.id} entering={bubbleIn}>
-                <Bubble message={m} onRate={chat.rate} />
-              </Animated.View>
-            ))
-          )}
-
-          {followUps.length > 0 && chat.status === "ready" && (
-            <FollowUps items={followUps} disabled={chat.sending} onPick={send} />
-          )}
-
-          {chat.problem && <ProblemNotice problem={chat.problem} />}
-        </ScrollView>
+          ListEmptyComponent={
+            chat.status === "loading" ? (
+              <ThreadSkeleton />
+            ) : chat.status === "error" ? (
+              <Card>
+                <FieldError>{chat.loadError}</FieldError>
+                <Button variant="secondary" icon={RotateCw} onPress={chat.reload}>
+                  Try again
+                </Button>
+              </Card>
+            ) : (
+              <Intro onPick={send} locked={coachLocked} />
+            )
+          }
+          ListFooterComponent={
+            (followUps.length > 0 && chat.status === "ready") || chat.problem ? (
+              <>
+                {followUps.length > 0 && chat.status === "ready" && (
+                  <FollowUps items={followUps} disabled={chat.sending} onPick={send} />
+                )}
+                {chat.problem && <ProblemNotice problem={chat.problem} />}
+              </>
+            ) : undefined
+          }
+          ListFooterComponentStyle={{ gap: 16 }}
+        />
 
         {awayFromEnd && chat.messages.length > 0 && (
           <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(160)} style={styles.latestWrap}>

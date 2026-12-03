@@ -28,12 +28,12 @@ export function DayPage({ date, isToday, current }: { date: string; isToday: boo
   }
   return (
     <FadeIn>
-      <DayContent day={day.data} pastDay={isToday ? null : date} />
+      <DayContent day={day.data} pastDay={isToday ? null : date} current={current} />
     </FadeIn>
   );
 }
 
-function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
+function DayContent({ day, pastDay, current }: { day: Day; pastDay: string | null; current: boolean }) {
   const c = useColors();
   const target = day.target;
   const over = target ? day.eaten.kcal - target.kcal : 0;
@@ -60,7 +60,7 @@ function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
         <PastDayMeals day={day} date={pastDay} />
       ) : (
         <>
-          <HydrationAndHealth />
+          <HydrationAndHealth current={current} />
           <TodayWeight />
           {/* Design 16: workouts for free users. */}
           <WorkoutUnlockBanner />
@@ -75,7 +75,7 @@ function DayContent({ day, pastDay }: { day: Day; pastDay: string | null }) {
  * (user request 2026-11-30). Without health numbers Hydration takes the full width, with the
  * "Connect …" prompt above it when that applies.
  */
-function HydrationAndHealth() {
+function HydrationAndHealth({ current }: { current: boolean }) {
   const health = useHealthToday();
   if (health.kind === "ready" || health.kind === "loading") {
     return (
@@ -88,7 +88,7 @@ function HydrationAndHealth() {
               <Skeleton height={PAIR_MIN_HEIGHT} radius={radius.card} />
             )}
           </View>
-          <HydrationCard compact />
+          <HydrationCard compact active={current} />
         </View>
         {health.kind === "ready" ? (
           <StepsCard s={health.s} source={health.source} sample={health.sample} />
@@ -101,7 +101,7 @@ function HydrationAndHealth() {
   return (
     <>
       {health.kind === "prompt" && <HealthConnectPrompt label={health.label} onHide={health.hide} />}
-      <HydrationCard />
+      <HydrationCard active={current} />
     </>
   );
 }

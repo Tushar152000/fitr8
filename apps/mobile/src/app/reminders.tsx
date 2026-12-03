@@ -95,8 +95,9 @@ export default function RemindersScreen() {
   async function toggle(r: ReminderDto, enabled: boolean) {
     setListError(null);
     setToggling(r.id);
-    // Optimistic: the switch moves at once (before the permission prompt), the phone reschedules
-    // when the list refreshes.
+    // Optimistic: the switch moves at once (before the permission prompt). The phone reschedules
+    // whenever the cached list changes (useReminderSync in (tabs)/_layout.tsx), so the rollback below
+    // also puts the phone's alerts back.
     queryClient.setQueryData(remindersQuery.queryKey, (old: typeof list.data) =>
       old ? { ...old, reminders: old.reminders.map((x) => (x.id === r.id ? { ...x, enabled } : x)) } : old,
     );
@@ -104,6 +105,9 @@ export default function RemindersScreen() {
     try {
       await api(`/api/reminders/${r.id}`, { method: "PATCH", json: { enabled } });
     } catch {
+      queryClient.setQueryData(remindersQuery.queryKey, (old: typeof list.data) =>
+        old ? { ...old, reminders: old.reminders.map((x) => (x.id === r.id ? { ...x, enabled: r.enabled } : x)) } : old,
+      );
       setListError("Couldn't save that change. Try again.");
     } finally {
       setToggling(null);

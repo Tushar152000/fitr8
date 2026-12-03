@@ -4,7 +4,6 @@ import {
   queryCategorySamples,
   queryQuantitySamples,
   queryStatisticsCollectionForQuantity,
-  queryWorkoutSamples,
   requestAuthorization,
   type CategoryTypeIdentifier,
   type QuantityTypeIdentifier,
@@ -27,47 +26,18 @@ const QUANTITIES: {
   factor?: number;
   data?: Record<string, unknown>;
 }[] = [
+  // Only what FITR8 uses (2026-12-04, store review: request no health data the app doesn't show or
+  // use): steps, heart rate, resting heart rate, HRV, blood oxygen, sleep, weight and height (BMI).
   { id: "HKQuantityTypeIdentifierStepCount", unit: "count", type: "steps" },
-  {
-    id: "HKQuantityTypeIdentifierDistanceWalkingRunning",
-    unit: "m",
-    type: "distance",
-    data: { kind: "walking_running" },
-  },
-  { id: "HKQuantityTypeIdentifierDistanceCycling", unit: "m", type: "distance", data: { kind: "cycling" } },
-  { id: "HKQuantityTypeIdentifierFlightsClimbed", unit: "count", type: "floors" },
-  { id: "HKQuantityTypeIdentifierActiveEnergyBurned", unit: "kcal", type: "active_energy" },
-  { id: "HKQuantityTypeIdentifierBasalEnergyBurned", unit: "kcal", type: "basal_energy" },
-  { id: "HKQuantityTypeIdentifierAppleExerciseTime", unit: "min", type: "exercise_minutes" },
-  { id: "HKQuantityTypeIdentifierAppleStandTime", unit: "min", type: "stand_minutes" },
   { id: "HKQuantityTypeIdentifierHeartRate", unit: "count/min", type: "heart_rate", out: "bpm" },
   { id: "HKQuantityTypeIdentifierRestingHeartRate", unit: "count/min", type: "resting_heart_rate", out: "bpm" },
-  { id: "HKQuantityTypeIdentifierWalkingHeartRateAverage", unit: "count/min", type: "walking_heart_rate", out: "bpm" },
   { id: "HKQuantityTypeIdentifierHeartRateVariabilitySDNN", unit: "ms", type: "hrv_sdnn" },
   { id: "HKQuantityTypeIdentifierOxygenSaturation", unit: "%", type: "oxygen_saturation", factor: 100 },
-  { id: "HKQuantityTypeIdentifierRespiratoryRate", unit: "count/min", type: "respiratory_rate", out: "/min" },
-  { id: "HKQuantityTypeIdentifierBodyTemperature", unit: "degC", type: "body_temperature" },
-  { id: "HKQuantityTypeIdentifierBloodPressureSystolic", unit: "mmHg", type: "blood_pressure_systolic" },
-  { id: "HKQuantityTypeIdentifierBloodPressureDiastolic", unit: "mmHg", type: "blood_pressure_diastolic" },
-  // mg/dL → mmol/L (glucose 18.016 g/mol ÷ 10).
-  {
-    id: "HKQuantityTypeIdentifierBloodGlucose",
-    unit: "mg/dL",
-    type: "blood_glucose",
-    out: "mmol/L",
-    factor: 1 / 18.016,
-  },
-  { id: "HKQuantityTypeIdentifierVO2Max", unit: "ml/(kg*min)", type: "vo2_max", out: "mL/kg/min" },
   { id: "HKQuantityTypeIdentifierBodyMass", unit: "kg", type: "weight" },
   { id: "HKQuantityTypeIdentifierHeight", unit: "cm", type: "height" },
-  { id: "HKQuantityTypeIdentifierBodyFatPercentage", unit: "%", type: "body_fat", factor: 100 },
-  { id: "HKQuantityTypeIdentifierLeanBodyMass", unit: "kg", type: "lean_body_mass" },
-  { id: "HKQuantityTypeIdentifierBodyMassIndex", unit: "count", type: "bmi", out: "kg/m2" },
-  { id: "HKQuantityTypeIdentifierWaistCircumference", unit: "cm", type: "waist" },
 ];
 
 const SLEEP: CategoryTypeIdentifier = "HKCategoryTypeIdentifierSleepAnalysis";
-const MINDFUL: CategoryTypeIdentifier = "HKCategoryTypeIdentifierMindfulSession";
 
 /** HealthKit sleep analysis values → our stage names (domain `SLEEP_STAGES`). */
 const SLEEP_STAGE: Record<number, string> = {
@@ -82,14 +52,10 @@ const SLEEP_STAGE: Record<number, string> = {
 /** Daily totals: HealthKit statistics de-duplicate iPhone + Watch. */
 const DAILY: { id: QuantityTypeIdentifier; unit: string; metric: HealthDailyInput["metric"] }[] = [
   { id: "HKQuantityTypeIdentifierStepCount", unit: "count", metric: "steps" },
-  { id: "HKQuantityTypeIdentifierDistanceWalkingRunning", unit: "m", metric: "distance" },
-  { id: "HKQuantityTypeIdentifierActiveEnergyBurned", unit: "kcal", metric: "active_energy" },
-  { id: "HKQuantityTypeIdentifierFlightsClimbed", unit: "count", metric: "floors" },
-  { id: "HKQuantityTypeIdentifierAppleExerciseTime", unit: "min", metric: "exercise_minutes" },
 ];
 
 /** What we ask to read (read-only; FITR8 never writes to Apple Health). */
-export const HEALTHKIT_READ = [...QUANTITIES.map((q) => q.id), SLEEP, MINDFUL, "HKWorkoutTypeIdentifier"] as const;
+export const HEALTHKIT_READ = [...QUANTITIES.map((q) => q.id), SLEEP] as const;
 
 type Sampleish = {
   uuid: string;
@@ -153,10 +119,7 @@ export const healthKit: HealthAdapter = {
         // Not allowed or not available on this iOS version: skip it.
       }
     }
-    for (const [id, type] of [
-      [SLEEP, "sleep_stage"],
-      [MINDFUL, "mindfulness"],
-    ] as const) {
+    for (const [id, type] of [[SLEEP, "sleep_stage"]] as const) {
       try {
         const samples = await queryCategorySamples(id, { limit: 0, ascending: true, filter });
         for (const s of samples as unknown as (Sampleish & { value: number })[]) {
@@ -178,36 +141,6 @@ export const healthKit: HealthAdapter = {
       } catch {
         // skip
       }
-    }
-    try {
-      const workouts = await queryWorkoutSamples({ limit: 0, ascending: true, filter });
-      for (const w of workouts) {
-        const json = w.toJSON() as unknown as Sampleish & {
-          workoutActivityType: number;
-          duration: { quantity: number; unit: string };
-          totalEnergyBurned?: { quantity: number; unit: string };
-          totalDistance?: { quantity: number; unit: string };
-        };
-        out.push({
-          id: json.uuid,
-          type: "workout",
-          start: json.startDate.toISOString?.() ?? new Date(json.startDate).toISOString(),
-          end: json.endDate.toISOString?.() ?? new Date(json.endDate).toISOString(),
-          value: (new Date(json.endDate).getTime() - new Date(json.startDate).getTime()) / 60_000,
-          unit: "min",
-          ...meta(json),
-          data: {
-            activityType: json.workoutActivityType,
-            duration: json.duration ?? null,
-            totalEnergyBurned: json.totalEnergyBurned ?? null,
-            totalDistance: json.totalDistance ?? null,
-            metadata: plainMetadata(json.metadata),
-          },
-        });
-        w.dispose?.();
-      }
-    } catch {
-      // skip
     }
     return out;
   },

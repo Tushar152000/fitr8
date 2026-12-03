@@ -11,6 +11,7 @@ import { pagerDays, viewableDay } from "@/lib/meal-param";
 import { dayQueryFor } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
+import { dateOfYmd, useToday } from "@/lib/use-today";
 import { currentViewDay, showDay, useViewDay } from "@/lib/view-day";
 
 /** Pull-to-refresh: the day, plus the plan (Premium added to the account shows up here). */
@@ -29,8 +30,11 @@ export default function HomeScreen() {
   // null = today. Older than the week window only when picked in the calendar.
   // Never before the user's first day in the app (`/me` startedOn).
   const startedOn = me.startedOn;
-  const viewDay = viewableDay(useViewDay(), undefined, startedOn);
-  const days = pagerDays(viewDay, undefined, startedOn); // today first
+  // Live local date: the pager moves to the new day at midnight (and on return to the app).
+  const today = useToday();
+  const now = dateOfYmd(today);
+  const viewDay = viewableDay(useViewDay(), now, startedOn);
+  const days = pagerDays(viewDay, now, startedOn); // today first
   const index = viewDay ? Math.max(0, days.indexOf(viewDay)) : 0;
   // Stable on purpose: the day pager builds its swipe gesture once from it (see day-pager.tsx).
   const go = useCallback(
@@ -46,9 +50,9 @@ export default function HomeScreen() {
     for (const i of [index - DAY_WINDOW_RADIUS - 1, index + DAY_WINDOW_RADIUS + 1]) {
       if (i >= 0 && i < days.length) void queryClient.prefetchQuery(dayQueryFor(i === 0 ? null : days[i]));
     }
-    // `days` only changes at midnight; the index is what moves.
+    // `days` only changes at midnight (`today`); the index is what moves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index]);
+  }, [index, today]);
   const pull = usePullRefresh(() =>
     Promise.all([
       ...HOME_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),

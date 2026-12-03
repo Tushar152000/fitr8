@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { waterQuery } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
-import { syncWaterReminders } from "@/lib/reminders";
+import { requestWaterSync } from "@/lib/reminders";
 import type { WaterDay } from "@/lib/types";
 
 const KEY = waterQuery.queryKey;
@@ -85,10 +85,11 @@ export function useWater() {
     onSettled: settle,
   });
 
-  // No reminders left today once the target is reached.
+  // No reminders left today once the target is reached. Coalesced: a burst of taps (and every
+  // screen using this hook) reschedules once, after the taps settle.
   const d = water.data;
   useEffect(() => {
-    if (d) syncWaterReminders({ enabled: d.remind, leftMl: d.targetMl - d.consumedMl }).catch(() => {});
+    if (d) requestWaterSync({ date: d.date, enabled: d.remind, leftMl: d.targetMl - d.consumedMl, glassMl: d.glassMl });
   }, [d]);
 
   /**

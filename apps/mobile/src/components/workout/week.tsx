@@ -36,7 +36,9 @@ export function TrainingWeekView({
 }) {
   const c = useColors();
   const inWeek = week.days.some((d) => d.date === week.today);
-  const [selected, setSelected] = useState(() => (inWeek ? week.today : week.days[0]!.date));
+  // null = today, so the selection follows the new day after midnight (the week is refetched then).
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked ?? (inWeek ? week.today : week.days[0]!.date);
   const day = week.days.find((d) => d.date === selected) ?? week.days[0]!;
   const isToday = day.date === week.today;
   const hasGym = week.days.some((d) => d.type === "gym");
@@ -51,7 +53,7 @@ export function TrainingWeekView({
   const next = inThisWeek ?? fromNextWeek;
 
   function pick(d: TrainingDayDto) {
-    setSelected(d.date);
+    setPicked(d.date === week.today ? null : d.date);
     track("training_day_opened", { type: d.type, weekday: d.weekday });
   }
 

@@ -13,6 +13,7 @@ import { dayQueryFor } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { useColors } from "@/lib/theme";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
+import { dateOfYmd, useToday } from "@/lib/use-today";
 import { showDay, useViewDay } from "@/lib/view-day";
 
 const EYEBROW = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short" });
@@ -31,8 +32,10 @@ export default function MealsScreen() {
   const [calendar, setCalendar] = useState(false);
   // Never before the user's first day in the app (`/me` startedOn).
   const startedOn = useMe().startedOn;
-  const viewDay = viewableDay(useViewDay(), undefined, startedOn);
-  const days = pagerDays(viewDay, undefined, startedOn);
+  // Live local date: the list moves to the new day at midnight (and on return to the app).
+  const now = dateOfYmd(useToday());
+  const viewDay = viewableDay(useViewDay(), now, startedOn);
+  const days = pagerDays(viewDay, now, startedOn);
   const index = viewDay ? Math.max(0, days.indexOf(viewDay)) : 0;
   const go = (i: number) => showDay(i <= 0 ? null : days[Math.min(i, days.length - 1)]);
   const isToday = index === 0;
@@ -71,7 +74,7 @@ export default function MealsScreen() {
         <QueryError error={day.error} onRetry={() => day.refetch()} />
       ) : (
         <FadeIn style={day.isPlaceholderData && { opacity: 0.6 }}>
-          <DayMeals day={day.data} pastDay={isToday ? null : days[index]} canLog={canLogOn(days[index])} />
+          <DayMeals day={day.data} pastDay={isToday ? null : days[index]} canLog={canLogOn(days[index], now)} />
         </FadeIn>
       )}
 

@@ -22,30 +22,16 @@ import type { HealthAdapter } from "./types";
  * apps declaration (docs/HEALTH.md). Keep the three lists identical.
  */
 export const HEALTH_CONNECT_TYPES = [
+  // Only what FITR8 uses (2026-12-04, Play review: every requested type must be used): steps,
+  // heart rate, resting heart rate, HRV, blood oxygen, weight and height (BMI), sleep.
   "Steps",
-  "Distance",
-  "FloorsClimbed",
-  "ActiveCaloriesBurned",
-  "TotalCaloriesBurned",
-  "BasalMetabolicRate",
-  "ExerciseSession",
   "HeartRate",
   "RestingHeartRate",
   "HeartRateVariabilityRmssd",
   "OxygenSaturation",
-  "RespiratoryRate",
-  "BodyTemperature",
-  "BloodPressure",
-  "BloodGlucose",
-  "Vo2Max",
   "Weight",
   "Height",
-  "BodyFat",
-  "LeanBodyMass",
-  "BoneMass",
-  "BodyWaterMass",
   "SleepSession",
-  "ElevationGained",
 ] as const satisfies readonly RecordType[];
 type HcType = (typeof HEALTH_CONNECT_TYPES)[number];
 
@@ -226,36 +212,6 @@ async function dailyTotals(firstDay: Date, days: number, allowed: Set<string>): 
     tasks.push(
       aggregateGroupByDuration({ ...request, recordType: "Steps" }).then((g) =>
         g.forEach((r) => add("steps", r.startTime, r.result.COUNT_TOTAL)),
-      ),
-    );
-  if (allowed.has("Distance"))
-    tasks.push(
-      aggregateGroupByDuration({ ...request, recordType: "Distance" }).then((g) =>
-        g.forEach((r) => add("distance", r.startTime, r.result.DISTANCE?.inMeters)),
-      ),
-    );
-  if (allowed.has("ActiveCaloriesBurned"))
-    tasks.push(
-      aggregateGroupByDuration({ ...request, recordType: "ActiveCaloriesBurned" }).then((g) =>
-        g.forEach((r) => add("active_energy", r.startTime, r.result.ACTIVE_CALORIES_TOTAL?.inKilocalories)),
-      ),
-    );
-  if (allowed.has("TotalCaloriesBurned"))
-    tasks.push(
-      aggregateGroupByDuration({ ...request, recordType: "TotalCaloriesBurned" }).then((g) =>
-        g.forEach((r) => add("total_energy", r.startTime, r.result.ENERGY_TOTAL?.inKilocalories)),
-      ),
-    );
-  if (allowed.has("FloorsClimbed"))
-    tasks.push(
-      aggregateGroupByDuration({ ...request, recordType: "FloorsClimbed" }).then((g) =>
-        g.forEach((r) => add("floors", r.startTime, r.result.FLOORS_CLIMBED_TOTAL)),
-      ),
-    );
-  if (allowed.has("ExerciseSession"))
-    tasks.push(
-      aggregateGroupByDuration({ ...request, recordType: "ExerciseSession" }).then((g) =>
-        g.forEach((r) => add("exercise_minutes", r.startTime, (r.result.EXERCISE_DURATION_TOTAL?.inSeconds ?? 0) / 60)),
       ),
     );
   // One failing metric (a permission removed meanwhile) mustn't lose the others.

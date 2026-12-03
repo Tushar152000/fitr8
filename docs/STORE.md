@@ -69,7 +69,7 @@ that lack the native code and can crash them. 0.2.0 added `react-native-purchase
 - **Apple:** reviewers can tap **Continue with Apple** with their own Apple ID and complete
   onboarding. Add to Review Notes: "Sign in with Apple or Google. After a 4-step onboarding the
   app shows today's targets. Photo meal scanning needs a real meal photo; typing a meal (e.g. '2
-  roti, 1 bowl dal') works without one. Free accounts get 3 photo scans a day."
+  roti, 1 bowl dal') works without one. Photo, barcode and label scanning and the AI coach are FITR8 Premium features; free accounts see what they do but can't use them."
 - **Google Play (App access):** create a Google account just for reviewers (e.g.
   `fitr8.review@gmail.com`, no 2-step verification, strong password), sign in once in the app and
   finish onboarding, then enter its email and password under App content → App access with the

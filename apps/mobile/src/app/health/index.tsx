@@ -23,7 +23,7 @@ export default function AppsDevicesScreen() {
   return (
     <ProfilePage
       title="Apps & devices"
-      intro="Sync steps, workouts and weight automatically."
+      intro="Sync steps, heart rate, sleep and weight automatically."
       refreshing={pull.refreshing}
       onRefresh={pull.onRefresh}
     >
@@ -32,7 +32,7 @@ export default function AppsDevicesScreen() {
         <MenuRow
           icon={Heart}
           title={label}
-          subtitle={connection || status.isPending ? "Steps, workouts and weight" : "Not connected"}
+          subtitle={connection || status.isPending ? "Steps, heart rate, sleep and weight" : "Not connected"}
           trailing={connection ? <StatusPill label="Connected" /> : undefined}
           accessibilityLabel={`${label}, ${connection ? "connected" : "not connected"}`}
           onPress={() => router.push("/health/connect")}

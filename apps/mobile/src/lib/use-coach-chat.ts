@@ -14,9 +14,38 @@ import { track } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
 import { readConversationId, writeConversationId } from "@/lib/coach-store";
 import { openPremium, premiumFeatureOf } from "@/lib/premium";
-import { queryClient } from "@/lib/query";
+import { queryClient, refreshDay } from "@/lib/query";
 
 type ToolEvent = Extract<CoachStreamEvent, { type: "tool" }>;
+
+/** What each of the coach's writing tools changes (apps/api coach-toolbox.ts). Reads change nothing. */
+const TOOL_KEYS: Record<string, readonly (readonly string[])[]> = {
+  log_water: [["water"], ["day"]],
+  // The water target follows weight (same as the weigh-in sheet).
+  log_weigh_in: [["progress"], ["plan"], ["measurements"], ["day"], ["water"]],
+  remember: [["coach", "memories"]],
+  forget: [["coach", "memories"]],
+};
+const READ_ONLY = /^(get_|search_)/;
+
+/**
+ * After a reply: refresh what the tools it ran changed (it used to refetch every query in the
+ * app). A drafted meal goes through the day refresh; an unknown tool (a newer API) refreshes all.
+ */
+function invalidateAfterTools(tools: Set<string>) {
+  for (const name of tools) {
+    if (READ_ONLY.test(name)) continue;
+    if (name === "draft_meal") refreshDay();
+    else if (TOOL_KEYS[name])
+      for (const queryKey of TOOL_KEYS[name])
+        // ["day"] alone is today's dashboard only (logged today), not every past day's page.
+        void queryClient.invalidateQueries({ queryKey: [...queryKey], exact: queryKey.join() === "day" });
+    else {
+      void queryClient.invalidateQueries();
+      return;
+    }
+  }
+}
 export type ToolStatus = ToolEvent["status"];
 /** One tool the coach ran for a reply, with how it went. */
 export type ToolChip = { id: string; label: string; status: ToolStatus };
@@ -146,7 +175,8 @@ export function useCoachChat({ locked }: { locked: boolean }) {
     const ctrl = new AbortController();
     streamRef.current = ctrl;
     let gotReply = false;
-    let usedTools = false;
+    /** Tools that finished in this reply: only what they change is refreshed afterwards. */
+    const usedTools = new Set<string>();
     let serverError: string | null = null;
     let dropped = false;
     try {
@@ -167,7 +197,7 @@ export function useCoachChat({ locked }: { locked: boolean }) {
               break;
             case "tool":
               gotReply = true;
-              if (e.status === "done") usedTools = true;
+              if (e.status === "done") usedTools.add(e.name);
               patch((m) => ({
                 ...m,
                 tools: upsertTool(m.tools, e),
@@ -226,9 +256,9 @@ export function useCoachChat({ locked }: { locked: boolean }) {
           ),
       );
       setSending(false);
-      // The coach may have logged water or a weigh-in: refresh Today and Progress.
-      if (usedTools) queryClient.invalidateQueries();
-      else void queryClient.invalidateQueries({ queryKey: COACH_CHATS_KEY });
+      // The coach may have logged water, a weigh-in or drafted a meal: refresh only what those touch.
+      invalidateAfterTools(usedTools);
+      void queryClient.invalidateQueries({ queryKey: COACH_CHATS_KEY });
     }
   }
 

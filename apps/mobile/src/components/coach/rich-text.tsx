@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 import { View } from "react-native";
 import { Text } from "@/components/ui";
 import { useColors } from "@/lib/theme";
@@ -10,7 +10,7 @@ import { useColors } from "@/lib/theme";
  * so a half-streamed marker just shows as typed until it closes. `selectable`: long-press to copy
  * (finished replies only; selection while text streams in jumps around).
  */
-export function RichText({ text, selectable }: { text: string; selectable?: boolean }) {
+export const RichText = memo(function RichText({ text, selectable }: { text: string; selectable?: boolean }) {
   const c = useColors();
   const blocks: ReactNode[] = [];
   const lines = text.replace(/\r/g, "").split("\n");
@@ -77,7 +77,7 @@ export function RichText({ text, selectable }: { text: string; selectable?: bool
     );
   }
   return <View style={{ gap: 8 }}>{blocks}</View>;
-}
+});
 
 /** `**bold**` and `*italic*` / `_italic_` inside a line. */
 function inline(s: string, ink: string): ReactNode {

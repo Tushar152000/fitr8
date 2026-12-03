@@ -99,7 +99,20 @@ export default function CameraScreen() {
     }
   }
 
+  const capturing = useRef(false);
+
   async function shoot() {
+    // One capture at a time: a double tap must not upload twice (two meals, two scans used).
+    if (capturing.current) return;
+    capturing.current = true;
+    try {
+      await shootOnce();
+    } finally {
+      capturing.current = false;
+    }
+  }
+
+  async function shootOnce() {
     // A barcode in view wins: no photo, no upload, no scan used.
     if (seen) return openProduct(seen);
     if (photoLocked || (await lockedNow("photo_scan"))) return openPremium("photo_scan", logContext);
@@ -114,6 +127,17 @@ export default function CameraScreen() {
   }
 
   async function pickFromGallery() {
+    // One capture at a time: a double tap must not upload twice (two meals, two scans used).
+    if (capturing.current) return;
+    capturing.current = true;
+    try {
+      await pickFromGalleryOnce();
+    } finally {
+      capturing.current = false;
+    }
+  }
+
+  async function pickFromGalleryOnce() {
     if (photoLocked && barcodeLocked) return openPremium("photo_scan", logContext);
     // Plan not loaded yet: a gallery photo is only useful with photo or barcode scanning.
     if ((await lockedNow("photo_scan")) && (await lockedNow("barcode"))) return openPremium("photo_scan", logContext);

@@ -40,7 +40,7 @@ SplashScreen.preventAutoHideAsync();
 WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsReady, fontError] = useFonts({
     BricolageGrotesque_700Bold,
     Inter_400Regular,
     Inter_500Medium,
@@ -48,6 +48,8 @@ export default function RootLayout() {
     Inter_700Bold,
     Inter_800ExtraBold,
   });
+  // A font that fails to load falls back to the system font; never stay on the cover forever.
+  const fontsLoaded = fontsReady || Boolean(fontError);
   useEffect(() => wireQueryLifecycle(), []);
   useEffect(() => {
     configureNotifications().catch(() => {});

@@ -5,6 +5,7 @@ import { ReminderPrompt } from "@/components/reminders/reminder-prompt";
 import { TabBar } from "@/components/tab-bar";
 import { SwipeTabs, type SwipeTabBarProps } from "@/components/swipe-tabs";
 import { useHealthSync } from "@/lib/health/use-health-sync";
+import { useTimezoneSync } from "@/lib/use-timezone-sync";
 import type { MealTypeValue } from "@fitr8/contracts";
 import { localYmd } from "@/lib/meal-param";
 import { loggedToday } from "@/lib/meal-reminder-plan";
@@ -19,6 +20,7 @@ import { listenForNotificationLinks, syncCustomReminders, syncRoutineReminders }
 export default function TabsLayout() {
   useReminderSync();
   useHealthSync();
+  useTimezoneSync();
   return (
     <>
       {/* Swipe sideways anywhere to move between tabs (components/swipe-tabs.tsx). */}

@@ -1,6 +1,6 @@
 import { Crown, ScanBarcode } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { PressableScale, Text } from "@/components/ui";
 import { cam } from "./cam";
@@ -26,6 +26,10 @@ export function ScanHint({ locked, seen, onUnlock }: { locked: boolean; seen: st
     const id = setInterval(() => setTip((i) => (i + 1) % TIPS.length), 3000);
     return () => clearInterval(id);
   }, [locked, seen]);
+  // Only "Barcode found" is announced; the rotating tips would be read out every 3 s.
+  useEffect(() => {
+    if (seen) AccessibilityInfo.announceForAccessibility(`Barcode found, opening ${seen}`);
+  }, [seen]);
   if (locked) {
     return (
       <PressableScale
@@ -45,10 +49,7 @@ export function ScanHint({ locked, seen, onUnlock }: { locked: boolean; seen: st
     );
   }
   return (
-    <View
-      style={[styles.hint, { pointerEvents: "none" }, seen && { backgroundColor: cam.highlight }]}
-      accessibilityLiveRegion="polite"
-    >
+    <View style={[styles.hint, { pointerEvents: "none" }, seen && { backgroundColor: cam.highlight }]}>
       {seen && <ScanBarcode size={14} color={cam.ink} strokeWidth={2} absoluteStrokeWidth />}
       {seen ? (
         <Text variant="labelStrong" color={cam.ink} tabular>

@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useSyncExternalStore } from "react";
 import { ApiError } from "./api";
 import { billingQuery } from "./queries";
+import { knownPlan } from "./known-plan";
 import { queryClient } from "./query";
 
 export type { PremiumFeature };
@@ -46,14 +47,17 @@ export function isLocked(billing: BillingDto | undefined, feature: PremiumFeatur
  * Fail-closed check right before a Premium action (a photo, a label, a barcode): uses the plan
  * already loaded, else fetches it; if the plan can't be read it counts as locked, so a free user
  * never gets a shot or an upload through while billing is still loading or offline (user
- * 2026-12-02: "snap is only allowed for Premium users"). The server refuses it anyway (402).
+ * 2026-12-02: "snap is only allowed for Premium users"), unless /api/me already said Premium
+ * (`known-plan.ts`). The server refuses it anyway (402).
  */
 export async function lockedNow(feature: PremiumFeature, count = 0): Promise<boolean> {
   try {
     const billing = await queryClient.ensureQueryData(billingQuery);
     return billing.plan !== "PRO" && isLocked(billing, feature, count);
   } catch {
-    return true;
+    // Billing unreadable: a member whose account said Premium at launch goes ahead (the server
+    // still checks); anyone else counts as locked.
+    return knownPlan() !== "PRO";
   }
 }
 

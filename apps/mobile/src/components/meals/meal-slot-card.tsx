@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
 import { ChevronRight, Plus, Repeat, Sparkles, Trash2 } from "lucide-react-native";
-import { createElement, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { createContext, createElement, use, useRef, type ReactNode } from "react";
+import { Pressable, View, type AccessibilityActionEvent } from "react-native";
 import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { AnimatedRow, PressableScale, Text } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -18,6 +18,16 @@ import { makeStyles, radius, useColors } from "@/lib/theme";
 import type { Day } from "@/lib/types";
 
 type Meal = Day["meals"][number];
+
+/**
+ * The swipe actions (Log again, Delete) as screen-reader actions on each of the meal's rows: the
+ * swipe itself can't be done with VoiceOver / TalkBack.
+ */
+type RowActions = {
+  actions: { name: string; label: string }[];
+  onAction: (e: AccessibilityActionEvent) => void;
+};
+const MealRowActions = createContext<RowActions | null>(null);
 
 /** GET /api/meals/suggestion: rule-based, from the user's saved and recent meals. Refreshed with the day. */
 export const suggestionQuery = (mealType: MealType, date: string | null) => ({
@@ -157,6 +167,7 @@ function FoodRow({
 }) {
   const c = useColors();
   const styles = useStyles();
+  const a11y = use(MealRowActions);
   const name =
     item?.name ??
     mealTitle(
@@ -173,6 +184,8 @@ function FoodRow({
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Opens the meal"
+      accessibilityActions={a11y?.actions}
+      onAccessibilityAction={a11y?.onAction}
       onPress={() => router.push(`/log/${meal.id}` as Href)}
       style={({ pressed }) => [styles.food, pressed && { opacity: 0.7 }]}
     >
@@ -217,12 +230,13 @@ function FoodRow({
  * again into today (same meal slot). Each action is a button revealed by the swipe.
  */
 function SwipeMeal({ meal, pastDay, children }: { meal: Meal; pastDay: string | null; children: ReactNode }) {
+  const relogging = useRef(false);
   const c = useColors();
   const styles = useStyles();
   const slot = SLOT[meal.mealType as MealType].title.toLowerCase();
 
-  async function remove(sw: SwipeableMethods) {
-    sw.close();
+  async function remove(sw?: SwipeableMethods) {
+    sw?.close();
     const ok = await confirmAction(
       "Delete this meal?",
       `It comes off ${pastDay ? "that day's" : "today's"} totals.`,
@@ -231,20 +245,25 @@ function SwipeMeal({ meal, pastDay, children }: { meal: Meal; pastDay: string | 
     if (!ok) return;
     try {
       await api(`/api/meals/${meal.id}`, { method: "DELETE" });
-      refreshDay();
+      refreshDay(meal.date.slice(0, 10));
     } catch (e) {
       showToast(errorMessage(e, "Couldn't delete. Try again."), 3000, true);
     }
   }
 
-  async function again(sw: SwipeableMethods) {
-    sw.close();
+  async function again(sw?: SwipeableMethods) {
+    // The button stays tappable while the row closes: one relog per swipe, not one per tap.
+    if (relogging.current) return;
+    relogging.current = true;
+    sw?.close();
     try {
       await api("/api/meals/relog", { json: { mealId: meal.id, mealType: meal.mealType } });
-      refreshDay();
+      refreshDay(); // logged again to today
       showToast(`Logged again to today's ${slot}`);
     } catch (e) {
       showToast(errorMessage(e, "Couldn't log it again. Try again."), 3000, true);
+    } finally {
+      relogging.current = false;
     }
   }
 
@@ -282,7 +301,20 @@ function SwipeMeal({ meal, pastDay, children }: { meal: Meal; pastDay: string | 
         </PressableScale>
       )}
     >
-      <View style={styles.swipeFront}>{children}</View>
+      <MealRowActions
+        value={{
+          actions: [
+            { name: "again", label: `Log ${slot} again today` },
+            { name: "delete", label: "Delete this meal" },
+          ],
+          onAction: (e) => {
+            if (e.nativeEvent.actionName === "again") void again();
+            else if (e.nativeEvent.actionName === "delete") void remove();
+          },
+        }}
+      >
+        <View style={styles.swipeFront}>{children}</View>
+      </MealRowActions>
     </ReanimatedSwipeable>
   );
 }

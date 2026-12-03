@@ -104,16 +104,11 @@ export function SessionTimer({ day, onStop }: { day: TrainingDayDto; onStop: () 
         <Text variant="labelStrong" color={c.ink2}>
           {done ? "All blocks done" : `Block ${index + 1} of ${day.blocks.length}`}
         </Text>
-        <Text variant="heading1" center>
+        {/* Announced when the block changes; the countdown below ticks every second, so it isn't. */}
+        <Text variant="heading1" center accessibilityLiveRegion="polite">
           {done ? "Nice work" : block.label}
         </Text>
-        <Text
-          size={56}
-          weight={700}
-          tabular
-          color={block.intensity === "hard" && !done ? c.fat : col.fg}
-          accessibilityLiveRegion="polite"
-        >
+        <Text size={56} weight={700} tabular color={block.intensity === "hard" && !done ? c.fat : col.fg}>
           {clock(leftSec)}
         </Text>
         <Text variant="labelMedium" color={c.ink2} tabular>

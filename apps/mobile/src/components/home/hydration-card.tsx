@@ -48,7 +48,14 @@ const LIME = "#C2E04A";
  * PAIR_MIN_HEIGHT and stretching to the pair's height; litres, glasses, the glass size and "−"/"+"
  * stacked for the narrow card.
  */
-export function HydrationCard({ compact }: { compact?: boolean } = {}) {
+export function HydrationCard({
+  compact,
+  active = true,
+}: {
+  compact?: boolean;
+  /** False while Home shows another day: no water physics or motion sensors. */
+  active?: boolean;
+} = {}) {
   const c = useColors();
   const styles = useStyles();
   const dark = useScheme() === "dark";
@@ -65,12 +72,12 @@ export function HydrationCard({ compact }: { compact?: boolean } = {}) {
   const [slosh, setSlosh] = useState(0);
   const wrapRef = useRef<ComponentRef<typeof View>>(null);
   // Tilt the phone and the water stays level, like water in a glass.
-  const deviceTilt = useDeviceTilt(!reduce);
+  const deviceTilt = useDeviceTilt(!reduce && active);
   // Shake the phone and the water sloshes too.
   useShake(() => {
     haptic.tap();
     setSlosh((n) => n + 1);
-  }, !reduce);
+  }, !reduce && active);
   const [added, setAdded] = useState<{ ml: number; at: number } | null>(null);
   const d = water.water.data;
   const error = water.add.error ?? water.undo.error;
@@ -190,6 +197,7 @@ export function HydrationCard({ compact }: { compact?: boolean } = {}) {
           deviceTilt={deviceTilt}
           front={front}
           back={back}
+          active={active}
         />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: LIME }, glowStyle]} pointerEvents="none" />
 

@@ -45,8 +45,14 @@ const DARK = {
 const LIME = "#C2E04A";
 const OLIVE = "#718b00";
 
-/** The intro plays at least this long once the app is ready, so it's never cut off mid-sweep. */
-const MIN_MS = 1150;
+/**
+ * The intro plays at least this long once the app is ready, so it's never cut off mid-sweep (the
+ * sweep ends at SHINE_DELAY_MS + SHINE_MS). 2026-12-04: tightened from 1150 ms (380 + 760 sweep) so a
+ * fast start isn't held back; the same grow, sweep and glow, just quicker.
+ */
+const SHINE_DELAY_MS = 240;
+const SHINE_MS = 600;
+const MIN_MS = SHINE_DELAY_MS + SHINE_MS + 10;
 const FADE_MS = 420;
 /** Still loading after this: the thin loading bar fades in under the wordmark. */
 const BAR_AFTER_MS = 1200;
@@ -148,7 +154,7 @@ export function CoverScreen({ ready, onShown }: { ready: boolean; onShown: () =>
       </Animated.View>
 
       <Animated.View style={mark}>
-        <ShiningWordmark ink={ink} onDark={dark} delayMs={380} play={!reduce} />
+        <ShiningWordmark ink={ink} onDark={dark} delayMs={SHINE_DELAY_MS} durationMs={SHINE_MS} play={!reduce} />
       </Animated.View>
 
       {/* Loading bar: only when start-up takes a while. */}

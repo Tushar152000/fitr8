@@ -140,12 +140,13 @@ function Session({
 
   async function toggle(i: number) {
     if (!session) return;
-    const ex = session.exercises[active];
-    const current = sets[active];
+    const exIndex = active;
+    const ex = session.exercises[exIndex];
+    const current = sets[exIndex];
     const nowDone = !current[i].done;
     const reps = current[i].reps || String(ex.repMax);
     const next = current.map((s, k) => (k === i ? { ...s, done: nowDone, reps } : s));
-    setSets((all) => all.map((e, j) => (j === active ? next : e)));
+    setSets((all) => all.map((e, j) => (j === exIndex ? next : e)));
     if (!nowDone || !next.every((s) => s.done)) return;
 
     // Last set of this exercise ticked: log it and show next time's target.
@@ -165,9 +166,13 @@ function Session({
       setSaved((m) => ({ ...m, [ex.slug]: res.next.note }));
       // Other energy variants of today's session are now stale (their "completed" list).
       queryClient.invalidateQueries({ queryKey: ["workout"], refetchType: "none" });
-      const nextOpen = session.exercises.findIndex((_, j) => j > active && !sets[j]?.every((s) => s.done));
+      const nextOpen = session.exercises.findIndex((_, j) => j > exIndex && !sets[j]?.every((s) => s.done));
       if (nextOpen > 0) setActive(nextOpen);
     } catch (e) {
+      // Not saved: untick the last set so the screen doesn't claim the exercise is logged.
+      setSets((all) =>
+        all.map((row, j) => (j === exIndex ? row.map((s, k) => (k === i ? { ...s, done: false } : s)) : row)),
+      );
       setError(errorMessage(e, "Couldn't save that exercise. Try again."));
     }
   }

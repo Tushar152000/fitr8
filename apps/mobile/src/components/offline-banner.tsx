@@ -14,6 +14,8 @@ export function OfflineBanner() {
   return (
     <View
       accessibilityLiveRegion="polite"
+      // Informational only: taps go through to the header under it (back, avatar).
+      pointerEvents="none"
       style={{
         position: "absolute",
         top: insets.top + 8,

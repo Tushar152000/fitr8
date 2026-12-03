@@ -1,7 +1,19 @@
-import { Share } from "react-native";
+import { Platform, Share } from "react-native";
 
-/** The public website; it links to both stores. */
-export const INVITE_URL = "https://www.fitr8.com";
+/**
+ * Where the invite sends a friend: the store listing, never the website (2026-12-04, store review:
+ * the website sells Premium, and the app must not point to where Premium is sold). Play's link is
+ * fixed by the package name; the App Store's needs the app id, set as EXPO_PUBLIC_APP_STORE_URL
+ * once the listing exists (until then the note says to search the App Store).
+ */
+const PLAY_URL = "https://play.google.com/store/apps/details?id=com.fitr8.app";
+const APP_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL || null;
+
+function inviteLine(): string {
+  if (Platform.OS === "ios")
+    return APP_STORE_URL ? `Try it 👉 ${APP_STORE_URL}` : "Get it: search FITR8 on the App Store";
+  return `Try it 👉 ${PLAY_URL}`;
+}
 
 /**
  * The invite note (2026-12-01, user: sell all of FITR8, not just meal tracking; written for
@@ -16,7 +28,7 @@ export const INVITE_MESSAGE = [
   "💧 Water tracking and custom reminders, so you never miss a habit",
   "❤️ Connects with Apple Health and Health Connect for steps and sleep",
   "",
-  `Try it 👉 ${INVITE_URL}`,
+  inviteLine(),
 ].join("\n");
 
 /**

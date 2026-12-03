@@ -83,52 +83,98 @@ async function cancelWater(Notifications: typeof NotificationsModule) {
   );
 }
 
+// Water syncs run one after another (like the routine and custom ones) so two can't interleave
+// cancel / schedule. `waterGeneration` moves on at sign-out: a sync already running stops scheduling.
+let waterQueue: Promise<unknown> = Promise.resolve();
+let waterGeneration = 0;
+let waterTimer: ReturnType<typeof setTimeout> | null = null;
+/** What the last coalesced sync scheduled, so an unchanged day doesn't reschedule ~50 notifications. */
+let lastWaterKey: string | null = null;
+
 /** On sign-out / account delete: the next person on this phone must not get the last user's reminders. */
 export async function cancelWaterReminders() {
+  waterGeneration++;
+  if (waterTimer) clearTimeout(waterTimer);
+  waterTimer = null;
+  lastWaterKey = null;
   const Notifications = notifications();
-  if (Notifications) await cancelWater(Notifications);
+  if (Notifications) await (waterQueue = waterQueue.then(() => cancelWater(Notifications)).catch(() => undefined));
 }
+
+type WaterSync = {
+  enabled: boolean;
+  /** What's still to drink today (0 or less = target reached, skip today). */
+  leftMl: number;
+  /** The account's glass size (ml), for the notification text. */
+  glassMl: number;
+};
 
 /**
  * Bring scheduled water reminders in line with the setting and today's progress.
- * `leftMl` is what's still to drink today (0 or less = target reached, skip today).
- * Returns when the next reminder is due (null when off).
+ * Returns when the next reminder is due (null when off). Serialized.
  */
-export async function syncWaterReminders({
-  enabled,
-  leftMl,
-}: {
-  enabled: boolean;
-  leftMl: number;
-}): Promise<Date | null> {
-  const Notifications = notifications();
-  if (!Notifications) return null;
-  await cancelWater(Notifications);
-  if (!enabled || !(await Notifications.getPermissionsAsync()).granted) return null;
+export function syncWaterReminders(sync: WaterSync): Promise<Date | null> {
+  // A direct sync (Reminders screen, the prompt) may change the schedule: the next coalesced one runs.
+  lastWaterKey = null;
+  return queueWaterSync(sync);
+}
 
-  const now = new Date();
-  let next: Date | null = null;
-  for (let day = 0; day < DAYS_AHEAD; day++) {
-    if (day === 0 && leftMl <= 0) continue;
-    for (const hour of HOURS) {
-      const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, hour, 0, 0);
-      if (at <= now) continue;
-      next ??= at;
-      const left = day === 0 ? leftMl : null;
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${PREFIX}${at.toISOString()}`,
-        content: {
-          title: "Time for some water",
-          body:
-            left != null
-              ? `A glass (250 ml) now. ${(Math.round(left / 100) / 10).toFixed(1)} L to go today.`
-              : "A glass (250 ml) now keeps you on track for today's target.",
-        },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
-      });
+function queueWaterSync({ enabled, leftMl, glassMl }: WaterSync): Promise<Date | null> {
+  const generation = waterGeneration;
+  const stale = () => generation !== waterGeneration;
+  const run = async (): Promise<Date | null> => {
+    const Notifications = notifications();
+    if (!Notifications || stale()) return null;
+    await cancelWater(Notifications);
+    if (!enabled || stale() || !(await Notifications.getPermissionsAsync()).granted) return null;
+
+    const now = new Date();
+    const glass = `A glass (${glassMl} ml)`;
+    let next: Date | null = null;
+    for (let day = 0; day < DAYS_AHEAD; day++) {
+      if (day === 0 && leftMl <= 0) continue;
+      for (const hour of HOURS) {
+        const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, hour, 0, 0);
+        if (at <= now) continue;
+        if (stale()) return null;
+        next ??= at;
+        const left = day === 0 ? leftMl : null;
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${PREFIX}${at.toISOString()}`,
+          content: {
+            title: "Time for some water",
+            body:
+              left != null
+                ? `${glass} now. ${(Math.round(left / 100) / 10).toFixed(1)} L to go today.`
+                : `${glass} now keeps you on track for today's target.`,
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
+        });
+      }
     }
-  }
+    return next;
+  };
+  const next = waterQueue.then(run, run);
+  waterQueue = next.catch(() => undefined);
   return next;
+}
+
+/**
+ * The Home water card's sync: coalesced so a burst of "+" taps reschedules once, after the taps
+ * settle, and skipped when nothing that changes the schedule moved (same day, setting, amount left,
+ * glass). `date` is the water day's date.
+ */
+export function requestWaterSync(day: WaterSync & { date: string }, delayMs = 1500) {
+  if (waterTimer) clearTimeout(waterTimer);
+  waterTimer = setTimeout(() => {
+    waterTimer = null;
+    const key = `${day.date}|${day.enabled}|${Math.max(0, day.leftMl)}|${day.glassMl}`;
+    if (key === lastWaterKey) return;
+    lastWaterKey = key;
+    queueWaterSync(day).catch(() => {
+      lastWaterKey = null;
+    });
+  }, delayMs);
 }
 
 /** One notification a few seconds after switching reminders on, so people see they work. */
@@ -385,7 +431,9 @@ type SessionNotice = {
   pausedAt: number | null;
 };
 
-const sessionUrl = (s: Pick<SessionNotice, "date">) => `/training/${s.date}?start=1`;
+// Notices only reopen the day: its timer resumes from the saved session (none saved, e.g. already
+// logged, means nothing starts). They never carry start=1, which would begin a new session.
+const sessionUrl = (s: Pick<SessionNotice, "date">) => `/training/${s.date}`;
 
 /** Only when the user already allowed notifications: a session never asks for permission itself. */
 async function allowed(N: typeof NotificationsModule): Promise<boolean> {
@@ -440,5 +488,7 @@ export async function cancelSessionNotices() {
   const N = notifications();
   if (!N) return;
   await N.cancelScheduledNotificationAsync(SESSION_DONE).catch(() => {});
+  // Also take a delivered "done" out of the tray: tapping it later would start a new session.
+  await N.dismissNotificationAsync(SESSION_DONE).catch(() => {});
   await N.dismissNotificationAsync(SESSION_RUNNING).catch(() => {});
 }

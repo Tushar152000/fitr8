@@ -63,17 +63,68 @@ const emit = () => {
   for (const l of listeners) l();
 };
 
-function loadActive(): ActiveSession | null {
-  if (active !== undefined) return active;
-  const raw = read(ACTIVE);
+function parseActive(raw: string | null, savedOf: (meta: SessionMeta) => SavedSession | null): ActiveSession | null {
   let meta: SessionMeta | null = null;
   try {
     meta = raw ? (JSON.parse(raw) as SessionMeta) : null;
   } catch {
     meta = null;
   }
-  const saved = meta ? readSession(meta.date, meta.type) : null;
-  active = meta && saved ? { ...meta, ...saved } : null;
+  const saved = meta ? savedOf(meta) : null;
+  return meta && saved ? { ...meta, ...saved } : null;
+}
+
+/** Synchronous, for actions (pause, clear) that need the answer now. */
+function loadActive(): ActiveSession | null {
+  if (active !== undefined) return active;
+  active = parseActive(read(ACTIVE), (m) => readSession(m.date, m.type));
+  return active;
+}
+
+async function readAsync(k: string): Promise<string | null> {
+  try {
+    return Platform.OS === "web" ? (globalThis.localStorage?.getItem(k) ?? null) : await SecureStore.getItemAsync(k);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The first read for `useActiveSession` (mounted at the root): async, so the root's first render
+ * doesn't wait on the keychain (2026-12-04 perf audit). The bar and the background notice only
+ * matter once the app is up, which is after the launch cover anyway.
+ */
+let loading = false;
+function loadActiveLater() {
+  if (loading) return;
+  loading = true;
+  void (async () => {
+    const raw = await readAsync(ACTIVE);
+    let saved: string | null = null;
+    try {
+      const meta = raw ? (JSON.parse(raw) as SessionMeta) : null;
+      if (meta) saved = await readAsync(key(meta.date, meta.type));
+    } catch {
+      saved = null;
+    }
+    if (active !== undefined) return; // an action read it meanwhile
+    active = parseActive(raw, () => {
+      try {
+        const s = saved ? (JSON.parse(saved) as SavedSession) : null;
+        return s && typeof s.startedAt === "number" && typeof s.pausedMs === "number" ? s : null;
+      } catch {
+        return null;
+      }
+    });
+    emit();
+  })();
+}
+
+function activeSnapshot(): ActiveSession | null {
+  if (active === undefined) {
+    loadActiveLater();
+    return null;
+  }
   return active;
 }
 
@@ -97,6 +148,16 @@ export function clearSession(date: string, type: string) {
     emit();
   }
   void cancelSessionNotices().catch(() => {});
+}
+
+/** Sign-out: the running session and its notifications belong to the last user; drop them. */
+export async function clearActiveSession() {
+  const cur = loadActive();
+  if (cur) remove(key(cur.date, cur.type));
+  remove(ACTIVE);
+  active = null;
+  emit();
+  await cancelSessionNotices().catch(() => {});
 }
 
 /** Pause or resume the active session from anywhere (the live bar). */
@@ -124,7 +185,7 @@ export function useActiveSession(): ActiveSession | null {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    loadActive,
+    activeSnapshot,
     () => null,
   );
 }

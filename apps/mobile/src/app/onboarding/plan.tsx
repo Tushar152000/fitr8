@@ -10,7 +10,8 @@ import { TargetCard } from "@/components/onboarding/target-card";
 import { TooFast } from "@/components/onboarding/too-fast";
 import { QueryError } from "@/components/query-error";
 import { PlanSkeleton } from "@/components/skeletons";
-import { Button, Screen, StatTile, Text } from "@/components/ui";
+import { Button, FieldError, Screen, StatTile, Text } from "@/components/ui";
+import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { longDate } from "@/lib/dates";
 import { formatInt } from "@/lib/format";
@@ -23,14 +24,22 @@ export default function PlanScreen() {
   const { refresh } = useAuth();
   const plan = useQuery(planQuery);
   const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const c = useColors();
   const styles = useStyles();
 
-  // Onboarding is saved; re-reading /api/me flips the app into the signed-in tabs.
+  // Onboarding is saved; re-reading /api/me flips the app into the signed-in tabs. Only then: a
+  // failed read (offline) would land on Today with the old, not-onboarded account. The button retries.
   async function start() {
     setStarting(true);
-    await refresh().catch(() => setStarting(false));
-    router.replace("/today");
+    setStartError(null);
+    try {
+      await refresh();
+      router.replace("/today");
+    } catch (e) {
+      setStartError(errorMessage(e, "Couldn't open your plan. Check your connection and try again."));
+      setStarting(false);
+    }
   }
 
   if (plan.isPending) {
@@ -52,16 +61,19 @@ export default function PlanScreen() {
   const { summary, goal, metric } = plan.data;
   const recomp = goal.type === "RECOMPOSITION";
   if (!summary.plan.feasible && !recomp) {
-    return <TooFast data={plan.data} onStart={start} starting={starting} />;
+    return <TooFast data={plan.data} onStart={start} starting={starting} startError={startError} />;
   }
 
   const pace = paceLine(summary.plan.weeklyChangeKg, metric.weightKg, summary.plan.targetWeightKg);
   return (
     <Screen
       footer={
-        <Button onPress={start} loading={starting}>
-          Start my plan
-        </Button>
+        <>
+          {startError && <FieldError>{startError}</FieldError>}
+          <Button onPress={start} loading={starting}>
+            Start my plan
+          </Button>
+        </>
       }
     >
       <StepsBar current={4} total={4} />

@@ -17,9 +17,23 @@ import type { PlanResponse } from "./types-plan";
 
 /** Shared query definitions, so screens that show the same data share one cache entry. */
 export const dayQuery = { queryKey: ["day"], queryFn: () => api<Day>("/api/dashboard") };
-/** One day on Today: null = today (shares `dayQuery`'s cache), else a recent past day. */
+/**
+ * One day on Today: null = today (shares `dayQuery`'s cache), else a past day. A past day only
+ * changes when something is logged to it (`refreshDay(date)` invalidates exactly that day), so it
+ * stays fresh for a long time instead of refetching on every swipe and foreground.
+ */
+const PAST_DAY_STALE_MS = 30 * 60_000;
 export const dayQueryFor = (date: string | null) =>
-  date ? { queryKey: ["day", date], queryFn: () => api<Day>(`/api/dashboard?date=${date}`) } : dayQuery;
+  date
+    ? {
+        queryKey: ["day", date],
+        queryFn: () => api<Day>(`/api/dashboard?date=${date}`),
+        staleTime: PAST_DAY_STALE_MS,
+      }
+    : dayQuery;
+
+/** Settings-like data that changes only through the app's own saves (which invalidate it). */
+const SLOW_STALE_MS = 5 * 60_000;
 
 export const workoutQuery = (energy: Energy = "ok") => ({
   queryKey: ["workout", energy],
@@ -37,16 +51,21 @@ export const measurementsQuery = {
 };
 
 /** GET /api/plan: profile, goal, targets and the plan summary (Profile, onboarding, welcome back). */
-export const planQuery = { queryKey: ["plan"], queryFn: () => api<PlanResponse>("/api/plan") };
+export const planQuery = {
+  queryKey: ["plan"],
+  queryFn: () => api<PlanResponse>("/api/plan"),
+  staleTime: SLOW_STALE_MS,
+};
 
 /**
  * GET /api/billing: plan, renewal and today's limits (FITR8 Premium). Premium is added to the account
- * outside the app, so it's re-read every time the app returns to the foreground (not only when stale).
+ * outside the app, so it's re-read when the app returns to the foreground once a minute old (was
+ * "always": every foreground and screen focus refetched it). Pull to refresh on Home re-reads it too.
  */
 export const billingQuery = {
   queryKey: ["billing"],
   queryFn: () => api<BillingDto>("/api/billing"),
-  refetchOnWindowFocus: "always" as const,
+  staleTime: 60_000,
 };
 
 /** GET /api/saved-meals: the user's own repeat meals (builder, one-tap log). */
@@ -74,6 +93,7 @@ export const usageQuery = { queryKey: ["usage"], queryFn: () => api<UsageDto>("/
 export const trainingStateQuery = {
   queryKey: ["training", "state"],
   queryFn: () => api<TrainingStateDto>("/api/training"),
+  staleTime: SLOW_STALE_MS,
 };
 
 /** GET /api/training/week: the week containing `start` (null = this week). */

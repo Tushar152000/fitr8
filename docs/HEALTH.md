@@ -46,17 +46,19 @@ Today + Health screen: GET /api/health-data/summary → steps, heart rate, BMI, 
 
 ## What we read (keep these lists identical)
 
-Android (`apps/mobile/app.json` `android.permissions` = `HEALTH_CONNECT_TYPES` in
-`health-connect.ts`): Steps, Distance, Floors climbed, Active calories, Total calories, Basal
-metabolic rate, Exercise, Heart rate, Resting heart rate, Heart rate variability, Oxygen saturation,
-Respiratory rate, Body temperature, Blood pressure, Blood glucose, VO2 max, Weight, Height, Body fat,
-Lean body mass, Bone mass, Body water mass, Sleep, Elevation gained.
+Only the types FITR8 shows or uses (2026-12-04, store review: Google and Apple reject health
+permissions the app doesn't use; this replaces the 2026-11-24 "read every allowed type" list).
 
-iPhone (`healthkit.ts` `HEALTHKIT_READ`): step count, walking/running and cycling distance, flights,
-active and basal energy, exercise and stand minutes, heart rate, resting and walking heart rate,
-HRV (SDNN), oxygen saturation, respiratory rate, body temperature, blood pressure, blood glucose,
-VO2 max, weight, height, body fat, lean body mass, BMI, waist, sleep analysis, mindful minutes,
-workouts.
+Android (`apps/mobile/app.json` `android.permissions` = `HEALTH_CONNECT_TYPES` in
+`health-connect.ts`): Steps, Heart rate, Resting heart rate, Heart rate variability, Oxygen
+saturation, Weight, Height, Sleep.
+
+iPhone (`healthkit.ts` `HEALTHKIT_READ`): step count, heart rate, resting heart rate, HRV (SDNN),
+oxygen saturation, weight, height, sleep analysis.
+
+What each is for: steps (Home and the coach), heart rate, resting heart rate and HRV (recovery
+score), oxygen saturation (shown), weight and height (BMI), sleep (last night and recovery).
+Samples of other types synced by older app builds stay stored until the account is deleted.
 
 Not read on purpose: reproductive and sexual health, nutrition and hydration (FITR8 is the source
 of food and water; reading them back would double count), exercise routes/location.

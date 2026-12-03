@@ -20,6 +20,7 @@ async function refreshAfterChange() {
     queryClient.invalidateQueries({ queryKey: planQuery.queryKey }),
     queryClient.invalidateQueries({ queryKey: measurementsQuery.queryKey }),
     queryClient.invalidateQueries({ queryKey: ["day"] }),
+    queryClient.invalidateQueries({ queryKey: ["water"] }), // the water target follows weight
   ]);
 }
 

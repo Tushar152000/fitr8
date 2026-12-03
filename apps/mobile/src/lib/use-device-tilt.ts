@@ -3,22 +3,25 @@ import { Accelerometer } from "expo-sensors";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { useSharedValue, type SharedValue } from "react-native-reanimated";
+import { listenAccelerometer } from "./accelerometer";
 
-/** The water never leans further than this (degrees). */
-const MAX_DEG = 28;
 /**
- * Which way the screen has to turn the water to keep it level. If on a device the water leans the
- * wrong way (sensor axes differ between platforms), flip this sign.
+ * Below this share of gravity in the screen plane (g) the phone is lying nearly flat and the
+ * in-plane direction is just noise: keep the last angle instead of spinning the water.
  */
-const SIGN = -1;
+const FLAT_G = 0.3;
 
 /**
- * How far the phone is rolled left/right, as the angle that keeps on-screen water level with the
- * ground (2026-11-28: the hydration water follows the phone like water in a glass). Reads the
- * accelerometer at ~30 Hz only while the screen is focused and the app is active. 2026-12-01: the
- * raw reading, not sprung — it includes the phone's sideways jolts, which is what makes the water
- * slosh on a quick move or a shake; `WaterWave`'s physics gives it the inertia. 0 when disabled
- * (Reduce Motion) or without an accelerometer.
+ * Which way gravity points across the screen, as degrees from "straight down" (−180..180): 0
+ * upright, ±90 on its side, 180 upside down (2026-12-04, user: the water must fall like water in a
+ * real container, also upside down; before this it leaned at most 28° and stuck to the top when the
+ * phone was turned over). Positive = gravity swings toward the screen's left, which drops the right
+ * edge of the water. Reads the accelerometer at ~30 Hz only while the screen is focused and the app
+ * is active; raw (not sprung), so quick moves make the water slosh through `WaterWave`'s physics.
+ * 0 when disabled (Reduce Motion) or without an accelerometer.
+ *
+ * Axes: expo-sensors passes Android's raw values (upright: y ≈ +1) and iOS's (upright: y ≈ −1,
+ * every axis the other sign), so iOS readings are flipped to the Android convention first.
  */
 export function useDeviceTilt(enabled = true): SharedValue<number> {
   const tilt = useSharedValue(0);
@@ -31,27 +34,30 @@ export function useDeviceTilt(enabled = true): SharedValue<number> {
       tilt.set(0);
       return;
     }
-    let sub: { remove: () => void } | null = null;
+    let stopReading: (() => void) | null = null;
     let live = true;
     /** Only true once the sensor said it exists; coming back to the app never starts it before that. */
     let available = false;
     const start = () => {
-      if (sub || !available || !live) return;
+      if (stopReading || !available || !live) return;
       try {
-        Accelerometer.setUpdateInterval(33);
-        sub = Accelerometer.addListener(({ x, y, z }) => {
-          // Roll: the gravity's sideways share against the rest (works upright or lying back).
-          const roll = (Math.atan2(x, Math.sqrt(y * y + z * z)) * 180) / Math.PI;
-          const target = Math.max(-MAX_DEG, Math.min(MAX_DEG, SIGN * roll));
-          tilt.set(target);
+        // Shared with useShake (one sensor, one rate: the fastest asked for).
+        stopReading = listenAccelerometer(33, ({ x, y, z }) => {
+          const flip = Platform.OS === "ios" ? -1 : 1;
+          const gx = x * flip;
+          const gy = y * flip;
+          void z;
+          // Lying flat: no meaningful direction across the screen, keep the last one.
+          if (Math.hypot(gx, gy) < FLAT_G) return;
+          tilt.set((-Math.atan2(gx, gy) * 180) / Math.PI);
         });
       } catch {
-        sub = null; // No sensor after all: keep the water level.
+        stopReading = null; // No sensor after all: keep the water level.
       }
     };
     const stop = () => {
-      sub?.remove();
-      sub = null;
+      stopReading?.();
+      stopReading = null;
       tilt.set(0);
     };
     void Accelerometer.isAvailableAsync()

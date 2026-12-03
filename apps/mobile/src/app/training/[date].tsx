@@ -53,8 +53,14 @@ function DayDetail({ day, today, autoStart }: { day: TrainingDayDto; today: stri
   // Sessions can be done and logged today or on the last 7 days (the API's window).
   const loggable = recentDays().includes(day.date);
   const canStart = Boolean(verbs) && day.date === today && day.blocks.length > 0;
-  // A session left mid-way today reopens straight into its timer.
-  const [timerOn, setTimerOn] = useState(() => canStart && (autoStart || readSession(day.date, day.type) != null));
+  // A session left mid-way today reopens straight into its timer. "start=1" (Start flow, the live
+  // bar) starts one, but not once this session is logged: an old "done" notification still in the
+  // tray (it used to link here with start=1) must not begin a second one.
+  const [timerOn, setTimerOn] = useState(() => {
+    if (!canStart) return false;
+    if (readSession(day.date, day.type) != null) return true;
+    return autoStart && !day.logs.some((l) => l.type === day.type);
+  });
   const [logOpen, setLogOpen] = useState(false);
 
   useEffect(() => {

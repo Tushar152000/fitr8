@@ -1,11 +1,23 @@
 import { CalendarClock } from "lucide-react-native";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Text } from "@/components/ui";
+import { Button, FieldError, Text } from "@/components/ui";
 import { gutter, makeStyles, useColors } from "@/lib/theme";
 
 /** Welcome back, after saving: the goal date went by while away, so offer a new goal or keeping it. */
-export function GoalPassed({ onNewGoal, onKeepGoal }: { onNewGoal: () => void; onKeepGoal: () => void }) {
+export function GoalPassed({
+  onNewGoal,
+  onKeepGoal,
+  keeping = false,
+  error = null,
+}: {
+  onNewGoal: () => void;
+  onKeepGoal: () => void;
+  /** "Keep my goal" is opening the app. */
+  keeping?: boolean;
+  /** Opening the app failed; "Keep my goal" tries again. */
+  error?: string | null;
+}) {
   const insets = useSafeAreaInsets();
   const c = useColors();
   const styles = useStyles();
@@ -24,8 +36,9 @@ export function GoalPassed({ onNewGoal, onKeepGoal }: { onNewGoal: () => void; o
         </Text>
       </View>
       <View style={{ paddingHorizontal: gutter, gap: 10 }}>
+        {error && <FieldError>{error}</FieldError>}
         <Button onPress={onNewGoal}>Set a new goal</Button>
-        <Button variant="secondary" onPress={onKeepGoal}>
+        <Button variant="secondary" onPress={onKeepGoal} loading={keeping}>
           Keep my goal for now
         </Button>
       </View>
