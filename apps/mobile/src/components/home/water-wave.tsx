@@ -7,57 +7,57 @@ import Animated, {
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   type SharedValue,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
-import { bodyPath, SLOSH_REST, stepSlosh, tiltEdge, type Slosh } from "@/lib/water-physics";
+import {
+  fluidCreate,
+  fluidField,
+  fluidImpulse,
+  fluidPath,
+  fluidResize,
+  fluidSeed,
+  fluidStep,
+  fluidTowards,
+  type Fluid,
+} from "@/lib/water-fluid";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /**
- * Water filling a card from the bottom (Home hydration card). Redone 2026-12-01 (user: move like
- * real water in a container; the white line broke at full tilt): the surface is simulated every
- * frame (`lib/water-physics.ts`: tilt + a damped sloshing mode + a swell mode + ripples) and drawn
- * straight across the card, so it never shows an edge. The level springs to `level` (0..1 of
- * `height`), filling from empty on first render; `bump` (a counter) swells it when water is added;
- * `slosh` (a counter: a tap or a shake) rocks it; `deviceTilt` (degrees, raw from the
- * accelerometer) keeps it level with the ground, and quick moves make it slosh. Runs only while
- * the screen is focused. Reduce Motion: still, flat water at the level. No white line on the
- * surface any more (2026-12-02, user: "remove the white wave"): the two water layers alone.
- * 2026-12-04 (perf audit): the frame loop sleeps once the water has settled for a moment (the
- * level spring still draws), wakes on a tap, shake, glass, refill or a real change of tilt, and
- * doesn't run at all while `active` is false (Home showing another day).
- * 2026-12-04 (user: "water doesn't go upside down when the phone is upside down, make it complete
- * like a container"): the card is a closed box. `deviceTilt` is the full gravity angle (360°); the
- * drawn body turns toward it (`angle`, smoothed so a quick flip pours across rather than snapping)
- * and always rests on the side that's down, holding the same amount of water at any angle
- * (`bodyPath`). What the turn hasn't caught up with yet tilts the surface and feeds the slosh.
+ * Water in the Home hydration card. 2026-12-04 (user: "the water must be like the wavespeed.ai
+ * water simulator"): a real 2D liquid, a few hundred particles simulated every frame
+ * (`lib/water-fluid.ts`, Clavet's viscoelastic fluid). It lies on whichever side gravity points to
+ * (`deviceTilt`, the full angle, so upside down works), pours round as the phone turns, splashes
+ * off the walls and throws droplets. The amount follows `level` (0..1 of the card): water pours in
+ * from the top when it rises (a glass, or filling from empty on first show) and leaves from the
+ * surface when it falls. A tap or shake (`slosh`) throws it up. Drawn as two outlines traced from
+ * the particles: `back` a little fatter (a lighter rim along the surface), `front` on top.
+ *
+ * Runs only while focused and `active` (Home showing today); the frame loop sleeps once the water
+ * has been still for a moment and wakes on a tap, shake, level change or a real change of tilt.
+ * Reduce Motion: still water at the level, lying flat, no loop.
  */
-/** How fast (1/s) the water's body turns toward gravity. */
-const TURN_RATE = 5;
-/** The surface may lean at most this far (degrees) while the body catches up. */
-const MAX_LAG_DEG = 55;
+/** Still this long (s) → the frame loop sleeps. */
+const SLEEP_AFTER_S = 1.2;
+/** A tilt change this big (degrees) wakes it. */
+const WAKE_DEG = 1;
+/** Outline thresholds (share of the field deep inside the water): front, and the fatter back rim. */
+const FRONT_LEVEL = 0.45;
+const BACK_LEVEL = 0.3;
+
 /** −180..180 */
 function wrapDeg(d: number) {
   "worklet";
   return ((((d + 180) % 360) + 360) % 360) - 180;
 }
-/** Settled this long (s) → the frame loop sleeps. */
-const SLEEP_AFTER_S = 1.5;
-/** A roll change this big (degrees) wakes it. */
-const WAKE_DEG = 1;
-/** Wake the frame loop (a tap, shake, glass, refill or tilt) when it's allowed to run. */
-function wakeLoop(
-  frame: { setActive: (on: boolean) => void },
-  asleep: SharedValue<boolean>,
-  quiet: SharedValue<number>,
-  allowed: SharedValue<boolean>,
-) {
-  asleep.set(false);
-  quiet.set(0);
-  if (allowed.get()) frame.setActive(true);
+
+/** Gravity across the screen for a tilt angle (`useDeviceTilt`: 0 = down, + drops the right edge). */
+function gravityOf(deg: number): [number, number] {
+  "worklet";
+  const a = ((Number.isFinite(deg) ? deg : 0) * Math.PI) / 180;
+  return [-Math.sin(a), Math.cos(a)];
 }
 
 export function WaterWave({
@@ -75,90 +75,57 @@ export function WaterWave({
   width: number;
   height: number;
   level: number;
+  /** Water was added (a counter); the pour comes from the level change itself. */
   bump: number;
   /** Change it to fill again from empty. */
   replay?: number;
-  /** Change it to make the water slosh (tap / shake). */
+  /** Change it to make the water splash (tap / shake). */
   slosh?: number;
-  /** Degrees the water leans to stay level as the phone rolls (`useDeviceTilt`). */
+  /** Which way gravity points across the screen, degrees (`useDeviceTilt`). */
   deviceTilt?: SharedValue<number>;
-  /** Fill of the front water. */
+  /** Fill of the water. */
   front: string;
-  /** Fill of the back wave (shows only along the surface). */
+  /** Fill of the rim along the surface. */
   back: string;
   /** False while the card isn't on screen (Home showing another day): no frame loop. */
   active?: boolean;
 }) {
   const reduce = useReducedMotion();
   const focused = useIsFocused();
-  // Starts empty so the first render fills up to the level.
-  const h = useSharedValue(reduce ? level * height : 0);
-  const state = useSharedValue<Slosh>({ ...SLOSH_REST });
-  // Bumped every frame so the paths redraw.
+  const fluid = useSharedValue<Fluid>(fluidCreate());
+  const fill = useSharedValue(Math.max(0, Math.min(1, level)));
+  // Bumped whenever the outline should be redrawn.
   const tick = useSharedValue(0);
-  const w = useSharedValue(width);
-  const ht = useSharedValue(height);
-
-  useEffect(() => {
-    w.set(width);
-    ht.set(height);
-  }, [width, height, w, ht]);
-
-  useEffect(() => {
-    h.set(reduce ? level * height : withSpring(level * height, { damping: 14, stiffness: 90 }));
-  }, [level, height, reduce, h]);
-
-  // The frame loop: runs while the water moves, sleeps once it has settled (see SLEEP_AFTER_S).
-  const quiet = useSharedValue(0);
-  // The angle the water's body is drawn at (degrees, follows deviceTilt with some inertia).
-  const angle = useSharedValue(0);
   const asleep = useSharedValue(false);
   const restDeg = useSharedValue(0);
-  const running = !reduce && focused && active && width > 0;
-  // Whether the loop may run at all (focused, on screen, motion allowed), for wake-ups.
+  const running = !reduce && focused && active && width > 0 && height > 0;
   const allowed = useSharedValue(running);
+
   const frame = useFrameCallback((info) => {
     const dt = (info.timeSincePreviousFrame ?? 16) / 1000;
-    const width = w.get();
-    if (width <= 0) return;
     const deg = deviceTilt ? deviceTilt.get() : 0;
-    // The body turns toward gravity the short way round; the rest of the way is surface tilt.
-    const behind = wrapDeg(deg - angle.get());
-    angle.set(wrapDeg(angle.get() + behind * Math.min(1, dt * TURN_RATE)));
-    const lag = Math.max(-MAX_LAG_DEG, Math.min(MAX_LAG_DEG, wrapDeg(deg - angle.get())));
-    // The surface spans the card's diagonal at any angle (see bodyPath).
-    const span = Math.hypot(width, ht.get()) + 16;
-    // How far an edge may rise or fall; past the card the drawing is clipped anyway.
-    const limit = Math.min(ht.get(), width) * 0.5;
-    const target = tiltEdge(lag, span);
-    state.modify((s) => {
-      "worklet";
-      stepSlosh(s, target, dt, limit);
-      return s;
-    });
+    const [gx, gy] = gravityOf(deg);
+    // Mutated in place on the UI thread (hundreds of particles: no copies per frame); `tick` redraws.
+    const f = fluid.get();
+    if (!f.ready) return;
+    const pouring = fluidTowards(f, fill.get(), gx, gy, 4);
+    fluidStep(f, dt, gx, gy);
+    fluidField(f);
     tick.set(tick.get() + 1);
-    const s = state.get();
-    const calm =
-      Math.abs(s.ev) < 1 &&
-      Math.abs(s.mv) < 1 &&
-      Math.abs(s.e - s.t) < 0.5 &&
-      Math.abs(s.m) < 0.5 &&
-      Math.abs(target - s.t) < 0.5 &&
-      Math.abs(behind) < 0.5;
-    quiet.set(calm ? quiet.get() + dt : 0);
-    if (quiet.get() > SLEEP_AFTER_S && !asleep.get()) {
+    if (!pouring && f.calm > SLEEP_AFTER_S && !asleep.get()) {
       restDeg.set(deg);
       asleep.set(true); // the reaction below stops the loop
     }
   }, false);
 
+  const wake = () => {
+    asleep.set(false);
+    if (allowed.get()) frame.setActive(true);
+  };
   // Still asleep when this lands (a tap may have woken it meanwhile).
   const sleep = () => {
     if (asleep.get()) frame.setActive(false);
   };
-  const wake = () => wakeLoop(frame, asleep, quiet, allowed);
-
-  // Settled: stop the loop (from the JS side; the frame worklet only flags it).
   useAnimatedReaction(
     () => asleep.get(),
     (now, before) => {
@@ -166,75 +133,118 @@ export function WaterWave({
     },
   );
 
+  // Size: (re)build the fluid. Reduce Motion fills it at once and draws it still.
+  useEffect(() => {
+    if (!(width > 0) || !(height > 0)) return;
+    const still = reduce;
+    const target = Math.max(0, Math.min(1, level));
+    fluid.modify((f) => {
+      "worklet";
+      fluidResize(f, width, height);
+      if (still) {
+        fluidSeed(f, target, 0, 1);
+        fluidField(f);
+      }
+      return f;
+    });
+    tick.set(tick.get() + 1);
+    // Only the size and Reduce Motion rebuild; level changes pour (below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width, height, reduce]);
+
+  // Level: pour in or drain (or, with Reduce Motion, just redraw at the new level).
+  useEffect(() => {
+    const target = Math.max(0, Math.min(1, level));
+    fill.set(target);
+    if (reduce) {
+      fluid.modify((f) => {
+        "worklet";
+        if (f.ready) {
+          fluidSeed(f, target, 0, 1);
+          fluidField(f);
+        }
+        return f;
+      });
+      tick.set(tick.get() + 1);
+      return;
+    }
+    wake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level, reduce]);
+
   useEffect(() => {
     allowed.set(running);
     asleep.set(false);
-    quiet.set(0);
     frame.setActive(running);
-  }, [frame, running, allowed, asleep, quiet]);
+  }, [frame, running, allowed, asleep]);
 
-  // Asleep: a real change of roll (not sensor noise) wakes the water.
+  // Asleep: a real change of tilt (not sensor noise) wakes the water.
   useAnimatedReaction(
     () => (deviceTilt ? deviceTilt.get() : 0),
     (deg) => {
       if (asleep.get() && Math.abs(wrapDeg(deg - restDeg.get())) > WAKE_DEG) {
         asleep.set(false);
-        quiet.set(0);
         scheduleOnRN(wake);
       }
     },
   );
 
+  // Fill again from empty.
   useEffect(() => {
     if (reduce || replay === 0) return;
-    wakeLoop(frame, asleep, quiet, allowed);
-    h.set(0);
-    h.set(withSpring(level * height, { damping: 15, stiffness: 70 }));
-    // Only on replay; the level effect above follows later changes.
+    fluid.modify((f) => {
+      "worklet";
+      fluidSeed(f, 0, 0, 1);
+      return f;
+    });
+    wake();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replay]);
 
-  // A tap or shake pushes the water to one side; it rocks back and settles.
+  // A tap or shake throws the water up (against gravity) and a little sideways.
   useEffect(() => {
     if (reduce || slosh === 0) return;
     const dir = slosh % 2 === 0 ? 1 : -1;
-    wakeLoop(frame, asleep, quiet, allowed);
-    state.modify((s) => {
+    const deg = deviceTilt ? deviceTilt.get() : 0;
+    fluid.modify((f) => {
       "worklet";
-      s.ev += dir * Math.min(260, w.get() * 1.4);
-      s.mv -= 60;
-      return s;
+      const [gx, gy] = gravityOf(deg);
+      fluidImpulse(f, -gx * 650 + gy * dir * 260, -gy * 650 - gx * dir * 260);
+      return f;
     });
-  }, [slosh, reduce, state, w, frame, asleep, quiet, allowed]);
+    wake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slosh, reduce]);
 
-  // Pouring water in dips the middle, then it swells back up.
+  // Water added: a small kick on top of the pour, so the surface reacts at once.
   useEffect(() => {
     if (reduce || bump === 0) return;
-    wakeLoop(frame, asleep, quiet, allowed);
-    state.modify((s) => {
+    const deg = deviceTilt ? deviceTilt.get() : 0;
+    fluid.modify((f) => {
       "worklet";
-      s.mv += 140;
-      return s;
+      const [gx, gy] = gravityOf(deg);
+      fluidImpulse(f, gx * 120, gy * 120);
+      return f;
     });
-  }, [bump, reduce, state, frame, asleep, quiet, allowed]);
+    wake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bump, reduce]);
 
   const frontProps = useAnimatedProps(() => {
     tick.get();
-    const height = ht.get();
-    return { d: bodyPath(state.get(), w.get(), height, height > 0 ? h.get() / height : 0, angle.get(), 0) };
+    return { d: fluidPath(fluid.get(), FRONT_LEVEL) };
   });
   const backProps = useAnimatedProps(() => {
     tick.get();
-    const height = ht.get();
-    return { d: bodyPath(state.get(), w.get(), height, height > 0 ? h.get() / height : 0, angle.get(), 1) };
+    return { d: fluidPath(fluid.get(), BACK_LEVEL) };
   });
 
   if (width <= 0) return null;
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: "hidden" }]} pointerEvents="none">
       <Svg width={width} height={height}>
-        <AnimatedPath animatedProps={backProps} fill={back} />
-        <AnimatedPath animatedProps={frontProps} fill={front} />
+        <AnimatedPath animatedProps={backProps} fill={back} fillRule="evenodd" />
+        <AnimatedPath animatedProps={frontProps} fill={front} fillRule="evenodd" />
       </Svg>
     </View>
   );
