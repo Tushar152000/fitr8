@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { LogoMark } from "@/components/logo";
 import { Wordmark } from "@/components/wordmark";
 import { StoreBadges, StoreSoonBadges, storeLinks } from "@/components/store-links";
-import { PhoneShowcase } from "./phone-showcase";
+import { HeroPhone } from "./hero-phone";
 
 /** Where the QR code points: a store listing once live, else the website (it shows the badges). */
 const SITE = "https://www.fitr8.com";
@@ -10,7 +10,7 @@ const SITE = "https://www.fitr8.com";
 /**
  * The landing hero from the new Figma (2026-11-30): black (the frosted-glass nav is `GlassNav`,
  * fixed above the whole page), the QR code in lime corner brackets on the left, the phone
- * playing the app like a demo video in the middle (`PhoneShowcase`), the store badges on the right
+ * playing the app like a demo video in the middle (`HeroPhone`: a Three.js model, the CSS `PhoneShowcase` without WebGL), the store badges on the right
  * (until the app is live, `StoreSoonBadges`: badge-shaped "Coming soon to App Store / Google Play",
  * not the official artwork and not links, since Apple allows its badge only for available apps), and a
  * glowing perspective grid floor.
@@ -111,7 +111,7 @@ export async function HeroDark() {
           )}
         </div>
 
-        <PhoneShowcase />
+        <HeroPhone />
 
         <div className="flex flex-col items-center gap-3 lg:justify-self-center">
           {links.live ? (
