@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { BlogAuthorDto, BlogPostPageDto } from "@fitr8/contracts";
 import { blogGet, blogGetOr } from "@/lib/server/blog";
+import { OG_DEFAULTS } from "@/lib/seo";
 import { siteUrl } from "@/lib/site-url";
 import { BlogShell, Crumbs } from "../../_components/blog-shell";
 import { JsonLd } from "../../_components/json-ld";
-import { pageParam } from "../../_components/page-param";
+import { pageParam, requirePageInRange, unreachableList } from "../../_components/page-param";
 import { EmptyPosts, Pagination, PostGrid } from "../../_components/post-card";
 import { authorLinks } from "../../_components/author-box";
 
@@ -22,11 +23,12 @@ export async function generateMetadata({
     description,
     alternates: { canonical: siteUrl(`/blog/author/${r.data.slug}`) },
     openGraph: {
+      ...OG_DEFAULTS,
       type: "profile",
       url: siteUrl(`/blog/author/${r.data.slug}`),
       title,
       description,
-      images: r.data.avatarUrl ? [r.data.avatarUrl] : undefined,
+      images: r.data.avatarUrl ? [r.data.avatarUrl] : OG_DEFAULTS.images,
     },
   };
 }
@@ -39,14 +41,16 @@ export default async function AuthorPage({
   const page = pageParam(sp.page);
   const [author, list] = await Promise.all([
     blogGet<BlogAuthorDto>(`/authors/${encodeURIComponent(slug)}`),
-    blogGetOr<BlogPostPageDto>(`/posts?author=${encodeURIComponent(slug)}&page=${page}`, {
-      posts: [],
-      page,
-      pages: 1,
-      total: 0,
-    }),
+    blogGetOr<BlogPostPageDto>(
+      `/posts?author=${encodeURIComponent(slug)}&page=${page}`,
+      unreachableList(page),
+    ),
   ]);
-  if (!author.ok) notFound();
+  if (!author.ok) {
+    if (author.status === 404) notFound();
+    throw new Error(`Blog API answered ${author.status} for this author`);
+  }
+  requirePageInRange(page, list);
   const a = author.data;
   return (
     <BlogShell

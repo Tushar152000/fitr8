@@ -4,7 +4,7 @@ import type { MeDto } from "@fitr8/contracts";
 import { Crown, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { openLogin } from "@/components/login/login-dialog";
+import { openLogin, preloadLogin } from "@/components/login/login-dialog";
 import { apiUrl } from "@/lib/api-url";
 
 /**
@@ -18,7 +18,10 @@ export function NavAccount() {
   const [me, setMe] = useState<MeDto | null | undefined>(undefined);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -31,28 +34,54 @@ export function NavAccount() {
     };
   }, []);
 
-  // Close the menu on a click elsewhere or Esc.
+  // Close the menu on a click elsewhere; opening it focuses the first item (menu pattern).
   useEffect(() => {
     if (!menu) return;
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setMenu(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
     document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", esc);
-    };
+    menuItems(list.current)[0]?.focus();
+    return () => document.removeEventListener("pointerdown", away);
   }, [menu]);
 
+  /** WAI-ARIA menu keys: arrows/Home/End move, Esc closes back to the button, Tab leaves. */
+  function onMenuKey(e: React.KeyboardEvent) {
+    const all = menuItems(list.current);
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const go = (i: number) => {
+      e.preventDefault();
+      all[(i + all.length) % all.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(at + 1);
+    else if (e.key === "ArrowUp") go(at - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(all.length - 1);
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      setMenu(false);
+      trigger.current?.focus();
+    } else if (e.key === "Tab") setMenu(false);
+  }
+
+  // Reloads only once the session is really gone; a failed sign-out says so and stays signed in.
   async function logOut() {
     setBusy(true);
+    setFailed(false);
     try {
-      await fetch(apiUrl("/api/auth/signout"), { method: "POST", credentials: "include" });
-    } finally {
-      window.location.reload();
+      const res = await fetch(apiUrl("/api/auth/signout"), {
+        method: "POST",
+        credentials: "include",
+      });
+      if (res.ok) {
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // network error: shown below
     }
+    setBusy(false);
+    setFailed(true);
   }
 
   // Keeps the nav from shifting while the session is checked.
@@ -63,6 +92,8 @@ export function NavAccount() {
       <button
         type="button"
         onClick={() => openLogin()}
+        onPointerEnter={preloadLogin}
+        onFocus={preloadLogin}
         className="inline-flex h-10 shrink-0 items-center rounded-full border border-white/20 px-4 text-[14px] font-semibold whitespace-nowrap text-white/90 transition-colors hover:border-white/40 hover:text-white"
       >
         Log in
@@ -74,11 +105,18 @@ export function NavAccount() {
   return (
     <div ref={box} className="sm:relative">
       <button
+        ref={trigger}
         type="button"
         aria-haspopup="menu"
         aria-expanded={menu}
         aria-label={`Account: ${first}`}
         onClick={() => setMenu((m) => !m)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !menu) {
+            e.preventDefault();
+            setMenu(true);
+          }
+        }}
         className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 py-1 pr-3.5 pl-1 text-[14px] font-semibold text-white/90 transition-colors hover:border-white/40 hover:text-white"
       >
         {me.image ? (
@@ -93,7 +131,10 @@ export function NavAccount() {
       </button>
       {menu && (
         <div
+          ref={list}
           role="menu"
+          aria-label="Account"
+          onKeyDown={onMenuKey}
           className="absolute top-[calc(100%+8px)] right-0 z-10 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[rgba(20,20,20,0.96)] p-1.5 text-[14px] text-white shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)] backdrop-blur-xl"
         >
           {me.email && (
@@ -101,6 +142,7 @@ export function NavAccount() {
           )}
           <Link
             role="menuitem"
+            tabIndex={-1}
             href="/home"
             className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 hover:bg-white/10"
           >
@@ -109,6 +151,7 @@ export function NavAccount() {
           </Link>
           <Link
             role="menuitem"
+            tabIndex={-1}
             href="/premium"
             className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 hover:bg-white/10"
           >
@@ -117,6 +160,7 @@ export function NavAccount() {
           </Link>
           <button
             role="menuitem"
+            tabIndex={-1}
             type="button"
             onClick={logOut}
             disabled={busy}
@@ -125,8 +169,16 @@ export function NavAccount() {
             <LogOut className="size-4" aria-hidden />
             {busy ? "Logging out…" : "Log out"}
           </button>
+          {failed && (
+            <p role="alert" className="px-3 pt-1 pb-2 text-[12px] text-[#ff8a80]">
+              Couldn&apos;t log out. Check your connection and try again.
+            </p>
+          )}
         </div>
       )}
     </div>
   );
 }
+
+const menuItems = (menu: HTMLElement | null) =>
+  Array.from(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);

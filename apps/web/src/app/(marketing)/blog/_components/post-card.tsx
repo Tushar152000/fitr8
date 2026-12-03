@@ -23,7 +23,11 @@ export function PostCard({ post, large }: { post: BlogPostSummaryDto; large?: bo
           <img
             src={post.coverUrl}
             alt={post.coverAlt ?? ""}
+            width={1600}
+            height={900}
             loading={large ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={large ? "high" : undefined}
             className="size-full object-cover"
           />
         ) : (

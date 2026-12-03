@@ -1,16 +1,17 @@
-import Link from "next/link";
 import { marketingFontVars } from "@/lib/fitr8-fonts";
 import { GlassNav } from "./glass-nav";
-import { SiteFooter } from "./site-footer";
+import { StaticFooter } from "./site-footer-parts";
 import { StatusArt } from "./status-art";
-import { SupportChat } from "./support-chat";
+
+export { StatusButton } from "./status-button";
 
 /**
  * The 404 and error pages (2026-12-02, user: "perfectly aligned with the website, must not be
  * simple"; then "no ERROR 404 pill, make the cursor play, it must not look AI-made, no Jump-to
- * links"). Same dark theme, glass nav, footer and help chat as every marketing page (the root
- * not-found/error render outside the marketing layout, so this applies `site-dark` and the fonts
- * itself). The one idea: the code you can play with (`StatusArt`), over the hero's grid floor.
+ * links"). Same dark theme, glass nav and footer as every marketing page. Kept light (2026-12-04):
+ * the error boundaries ship with every route, so no help chat and a still footer (`StaticFooter`).
+ * The root not-found/error render outside the marketing layout, so this applies `site-dark` and the
+ * fonts itself. The one idea: the code you can play with (`StatusArt`), over the hero's grid floor.
  * Plain component: works in the server not-found and the client error boundaries alike.
  */
 export function StatusPage({
@@ -56,36 +57,8 @@ export function StatusPage({
           </div>
         </section>
       </main>
-      <SiteFooter />
-      <SupportChat />
+      <StaticFooter />
     </div>
-  );
-}
-
-/** The lime primary button and the outline one, as on the landing page. */
-export function StatusButton({
-  href,
-  onClick,
-  variant = "primary",
-  children,
-}: {
-  href?: string;
-  onClick?: () => void;
-  variant?: "primary" | "outline";
-  children: React.ReactNode;
-}) {
-  const cls =
-    variant === "primary"
-      ? "inline-flex h-12 items-center gap-2 rounded-full bg-[#d4f54a] px-6 text-[15px] font-semibold text-black transition-[filter,transform] hover:brightness-95 active:scale-[0.98]"
-      : "inline-flex h-12 items-center gap-2 rounded-full border border-white/15 px-6 text-[15px] font-semibold text-white transition-colors hover:border-white/40";
-  return href ? (
-    <Link href={href} className={cls}>
-      {children}
-    </Link>
-  ) : (
-    <button type="button" onClick={onClick} className={cls}>
-      {children}
-    </button>
   );
 }
 

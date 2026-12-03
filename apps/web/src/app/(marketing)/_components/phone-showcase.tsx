@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/cn";
+import { onScrollFrame, requestScrollFrame } from "@/lib/client/scroll-frame";
 
 /** A real screen recording of the app (dark mode, demo account): Home → Meals → Workout → Coach. */
 const VIDEO = "/landing/hero-demo.mp4";
@@ -43,14 +44,36 @@ export function PhoneShowcase() {
   const [playing, setPlaying] = useState(false);
   /** Autoplay was refused (iOS Low Power Mode, data saver): drop the video, keep the poster. */
   const [refused, setRefused] = useState(false);
+  /** The recording (~1.4 MB) is only added once the page has loaded and gone idle (2026-12-04). */
+  const [wantVideo, setWantVideo] = useState(false);
+
+  // The poster is the LCP image; the recording must not compete with it (it used to download in
+  // full at load). Once the page has loaded (poster included) and the browser is idle, the video
+  // is added. On Save-Data or a 2G/3G connection it never loads: the poster stays.
+  useEffect(() => {
+    if (reduced || slowConnection()) return;
+    let idle = 0;
+    const start = () => {
+      idle = window.requestIdleCallback
+        ? window.requestIdleCallback(() => setWantVideo(true), { timeout: 2000 })
+        : window.setTimeout(() => setWantVideo(true), 300);
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => {
+      window.removeEventListener("load", start);
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
+  }, [reduced]);
 
   // Autoplay can be refused; then the video element is removed altogether, because some browsers
   // (iOS Safari, Android Chrome) still paint their own play button over a paused video even when it
   // is transparent (2026-12-02, user: "control buttons show in the video").
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !wantVideo) return;
     video.current?.play().catch(() => setRefused(true));
-  }, [reduced]);
+  }, [reduced, wantVideo]);
 
   // Scroll: the camera pulls back as the page scrolls down: the phone turns side-on, sinks and
   // steps back (rAF-throttled). Only rotateY (2026-12-01): tipping on X or rolling on Z showed
@@ -58,46 +81,42 @@ export function PhoneShowcase() {
   // The phone follows with a little lag (eased toward the scroll position each frame), so scrolling
   // back up glides it home to its main pose instead of snapping; when it gets home after being
   // turned away, a band of light sweeps across the glass from the left (user request 2026-12-01).
+  // Runs in the page's shared scroll frame (all reads, then all writes; `requestScrollFrame` keeps
+  // it easing after the scroll stops).
   useEffect(() => {
     if (reduced) return;
-    let raf = 0;
     let current = Math.min(1, Math.max(0, window.scrollY / SCROLL_SPAN));
+    let target = current;
     let wentAway = current > 0.3;
-    const render = () => {
-      const el = scroller.current;
-      if (!el) return;
-      const e = current * current * (3 - 2 * current); // smoothstep, like a camera move
-      el.style.transform = `translateY(${e * 110}px) rotateY(${e * 32}deg) scale(${1 - e * 0.1})`;
-    };
-    const tick = () => {
-      raf = 0;
-      const target = Math.min(1, Math.max(0, window.scrollY / SCROLL_SPAN));
-      current += (target - current) * 0.09;
-      if (Math.abs(target - current) < 0.001) current = target;
-      render();
-      if (current > 0.3) wentAway = true;
-      if (wentAway && current < 0.02) {
-        wentAway = false;
-        sweep.current?.animate(
-          [
-            { transform: "translateX(-130%) skewX(-18deg)", opacity: 0 },
-            { opacity: 1, offset: 0.25 },
-            { transform: "translateX(230%) skewX(-18deg)", opacity: 0 },
-          ],
-          { duration: 1300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-        );
-      }
-      if (current !== target) raf = requestAnimationFrame(tick);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(tick);
-    };
-    render();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    let first = true;
+    return onScrollFrame({
+      read: () => {
+        target = Math.min(1, Math.max(0, window.scrollY / SCROLL_SPAN));
+      },
+      write: () => {
+        const el = scroller.current;
+        if (!el) return;
+        // The first run (on mount) places the phone where the page already is, without easing.
+        if (!first) current += (target - current) * 0.09;
+        first = false;
+        if (Math.abs(target - current) < 0.001) current = target;
+        const e = current * current * (3 - 2 * current); // smoothstep, like a camera move
+        el.style.transform = `translateY(${e * 110}px) rotateY(${e * 32}deg) scale(${1 - e * 0.1})`;
+        if (current > 0.3) wentAway = true;
+        if (wentAway && current < 0.02) {
+          wentAway = false;
+          sweep.current?.animate(
+            [
+              { transform: "translateX(-130%) skewX(-18deg)", opacity: 0 },
+              { opacity: 1, offset: 0.25 },
+              { transform: "translateX(230%) skewX(-18deg)", opacity: 0 },
+            ],
+            { duration: 1300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          );
+        }
+        if (current !== target) requestScrollFrame();
+      },
+    });
   }, [reduced]);
 
   // Pointer parallax: a gentle extra tilt toward the cursor.
@@ -150,11 +169,11 @@ export function PhoneShowcase() {
                   src={POSTER}
                   alt="FITR8 app demo: Home, Meals, Workout and the AI coach"
                   fill
-                  priority
+                  preload
                   sizes="290px"
                   className="object-cover object-top"
                 />
-                {!reduced && !refused && (
+                {!reduced && !refused && wantVideo && (
                   <video
                     ref={video}
                     src={VIDEO}
@@ -290,6 +309,14 @@ function Phone({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   );
+}
+
+/** Save-Data on, or a 2G/3G connection (Network Information API; Chromium only, else false). */
+function slowConnection(): boolean {
+  const c = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection;
+  return Boolean(c?.saveData) || /(^|-)(2g|3g)$/.test(c?.effectiveType ?? "");
 }
 
 const REDUCE = "(prefers-reduced-motion: reduce)";

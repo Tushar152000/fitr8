@@ -17,15 +17,20 @@ export type AdminAccess =
 
 /** Who is using the admin, deduped per request. Signed out → /admin/login; not staff → reason. */
 export const adminAccess = cache(async (): Promise<AdminAccess> => {
+  // Both calls at once (2026-12-04; they were one after the other). The staff call's outcome is
+  // captured, not thrown, so a signed-out visitor still goes to /admin/login from here.
+  const staff = adminServerApi<AdminMeDto>("/me").then(
+    (me) => ({ me }),
+    (err: unknown) => ({ err }),
+  );
   const user = await currentUser();
   if (!user) redirect("/admin/login");
-  try {
-    return { ok: true, me: await adminServerApi<AdminMeDto>("/me"), email: user.email ?? null };
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 403)
-      return { ok: false, reason: err.message, email: user.email ?? null };
-    throw err;
-  }
+  const result = await staff;
+  if ("me" in result) return { ok: true, me: result.me, email: user.email ?? null };
+  const { err } = result;
+  if (err instanceof ApiError && err.status === 403)
+    return { ok: false, reason: err.message, email: user.email ?? null };
+  throw err;
 });
 
 /**

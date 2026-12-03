@@ -1,15 +1,16 @@
 import { LEGAL_DOCS } from "@fitr8/contracts";
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { AnalyticsChoice } from "@/components/analytics";
 import { LegalDocPage } from "../_components/legal-doc";
 
 const doc = LEGAL_DOCS.privacy;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: `${doc.title} | FITR8`,
   description: doc.description,
-  alternates: { canonical: doc.path },
-};
+  path: doc.path,
+});
 
 /**
  * /privacy: the shared text in @fitr8/contracts `legal.ts` (the app shows the same), plus the

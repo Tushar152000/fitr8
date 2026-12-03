@@ -1,11 +1,14 @@
 "use client";
 
 import type { ProvidersDto } from "@fitr8/contracts";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AppleButton } from "@/app/login/apple-button";
-import { DevLogin } from "@/components/dev-login";
 import { GoogleMark } from "@/components/google-mark";
 import { apiUrl } from "@/lib/api-url";
+
+/** Local development only, so its code loads only when the API offers it (`providers.dev`). */
+const DevLogin = dynamic(() => import("@/components/dev-login").then((m) => m.DevLogin));
 
 /**
  * The sign-in choices, shared by /login and the login popup: Google, Apple (when the API offers it on

@@ -13,16 +13,18 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { pageMeta } from "@/lib/seo";
 import { PillWord } from "../_components/section-head";
 import { Rise } from "../_components/rise";
 import { SiteFooter } from "../_components/site-footer";
 import { GlassNav } from "../_components/glass-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "About us | FITR8",
   description:
     "FITR8 brings nutrition tracking, workout plans, an AI coach and progress tracking together in one app, built for how India eats and trains.",
-};
+  path: "/about",
+});
 
 const LIME = "#d4f54a";
 

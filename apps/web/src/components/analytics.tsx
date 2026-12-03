@@ -2,6 +2,7 @@
 
 import { GoogleAnalytics } from "@next/third-parties/google";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { GA_ID, setConsent, useConsent } from "@/lib/client/analytics";
 
 /**
@@ -13,8 +14,31 @@ export function Analytics() {
   if (!GA_ID || consent === undefined) return null;
   if (consent === "granted") return <GoogleAnalytics gaId={GA_ID} />;
   if (consent === "denied") return null;
+  return <ConsentBanner />;
+}
+
+/**
+ * The bottom banner. While it shows, `--consent-offset` on <html> holds its height plus a gap, so
+ * the help chat launcher (`support-chat.tsx`) sits above it instead of under it (2026-12-04).
+ */
+function ConsentBanner() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const sync = () => root.style.setProperty("--consent-offset", `${el.offsetHeight + 16}px`);
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    sync();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--consent-offset");
+    };
+  }, []);
   return (
     <div
+      ref={ref}
       role="region"
       aria-label="Analytics cookies"
       className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-[520px] rounded-card border border-line bg-surface p-4 shadow-[0_8px_32px_rgba(20,20,40,0.12)]"

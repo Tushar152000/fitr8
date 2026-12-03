@@ -5,6 +5,7 @@ import { LoginShowcase } from "@/components/login/login-showcase";
 import { marketingFontVars } from "@/lib/fitr8-fonts";
 import { currentUser } from "@/lib/server/api";
 import { signInProviders } from "@/lib/server/providers";
+import { safeNext } from "@/lib/safe-next";
 
 export const metadata = { title: "Log in or sign up | FITR8" };
 
@@ -17,8 +18,8 @@ export const metadata = { title: "Log in or sign up | FITR8" };
  */
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const [me, available, sp] = await Promise.all([currentUser(), signInProviders(), searchParams]);
-  // Where to land after sign-in. Same-site paths only: no "//" or "/\", which browsers resolve to another host.
-  const next = typeof sp.next === "string" && /^\/(?![/\\])/.test(sp.next) ? sp.next : "/home";
+  // Where to land after sign-in: a path on this site only (lib/safe-next.ts).
+  const next = safeNext(sp.next);
   if (me) redirect(next);
   // The API sends users back here with a short, user-facing reason (e.g. "Sign-in was cancelled").
   const error = typeof sp.error === "string" ? sp.error.slice(0, 200) : null;

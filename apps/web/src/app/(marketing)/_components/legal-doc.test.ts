@@ -88,7 +88,25 @@ describe("inAppLegalDoc", () => {
     expect(allText("terms").join("\n")).toMatch(/fitr8\.com\/premium/);
   });
 
+  it("no page in the app says Premium is sold on the website", () => {
+    for (const id of LEGAL_DOC_IDS) {
+      expect(textOf(inAppLegalDoc(LEGAL_DOCS[id]))).not.toMatch(
+        /fitr8\.com\/premium|(Premium|payments?|prices?)[^.]*\b(on|at) (our|the) website/i,
+      );
+    }
+  });
+
+  it("the in-app Privacy Policy names no payment provider or payment method", () => {
+    const privacy = textOf(inAppLegalDoc(LEGAL_DOCS.privacy));
+    expect(privacy).not.toMatch(/Razorpay|UPI AutoPay|If you buy/i);
+    expect(privacy).toMatch(/Payment provider/);
+    // The website keeps the full disclosure.
+    expect(allText("privacy").join("\n")).toMatch(/Razorpay/);
+  });
+
   it("leaves the other pages as they are", () => {
-    expect(inAppLegalDoc(LEGAL_DOCS.privacy)).toBe(LEGAL_DOCS.privacy);
+    expect(inAppLegalDoc(LEGAL_DOCS["community-guidelines"])).toBe(
+      LEGAL_DOCS["community-guidelines"],
+    );
   });
 });

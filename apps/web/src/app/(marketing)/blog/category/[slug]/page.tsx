@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { BlogCategoryDto, BlogPostPageDto } from "@fitr8/contracts";
 import { blogGet, blogGetOr } from "@/lib/server/blog";
+import { OG_DEFAULTS } from "@/lib/seo";
 import { siteUrl } from "@/lib/site-url";
 import { BlogShell, Crumbs } from "../../_components/blog-shell";
 import { JsonLd } from "../../_components/json-ld";
-import { pageParam } from "../../_components/page-param";
+import { pageParam, requirePageInRange, unreachableList } from "../../_components/page-param";
 import { EmptyPosts, Pagination, PostGrid } from "../../_components/post-card";
 import { TopicBar } from "../../_components/topic-bar";
 
@@ -26,7 +27,7 @@ export async function generateMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical: siteUrl(path) },
-    openGraph: { type: "website", url: siteUrl(path), title, description, siteName: "FITR8" },
+    openGraph: { ...OG_DEFAULTS, url: siteUrl(path), title, description },
   };
 }
 
@@ -38,15 +39,17 @@ export default async function CategoryPage({
   const page = pageParam(sp.page);
   const [cat, list, categories] = await Promise.all([
     blogGet<BlogCategoryDto>(`/categories/${encodeURIComponent(slug)}`),
-    blogGetOr<BlogPostPageDto>(`/posts?category=${encodeURIComponent(slug)}&page=${page}`, {
-      posts: [],
-      page,
-      pages: 1,
-      total: 0,
-    }),
+    blogGetOr<BlogPostPageDto>(
+      `/posts?category=${encodeURIComponent(slug)}&page=${page}`,
+      unreachableList(page),
+    ),
     blogGetOr<BlogCategoryDto[]>("/categories", []),
   ]);
-  if (!cat.ok) notFound();
+  if (!cat.ok) {
+    if (cat.status === 404) notFound();
+    throw new Error(`Blog API answered ${cat.status} for this category`);
+  }
+  requirePageInRange(page, list);
   const c = cat.data;
 
   return (

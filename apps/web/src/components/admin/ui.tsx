@@ -85,9 +85,12 @@ export function StatusBadge({ status }: { status: keyof typeof STATUS }) {
 /** "22 Nov 2026, 14:05" in the viewer's time. */
 export function formatWhen(iso: string | null | undefined) {
   if (!iso) return "—";
-  return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(iso),
-  );
+  return new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    // India time on the server (UTC on Vercel) and in the browser alike: right hours, no hydration mismatch.
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {

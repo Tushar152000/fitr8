@@ -12,9 +12,11 @@ export function RestoreAccount({ userId, deleteAfter }: { userId: string; delete
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(deleteAfter),
-  );
+  const when = new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(deleteAfter));
 
   async function restore() {
     if (!window.confirm("Restore this account? The person can sign in again.")) return;

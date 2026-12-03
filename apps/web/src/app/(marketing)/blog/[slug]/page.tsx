@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { BlogPostDto } from "@fitr8/contracts";
 import { Article } from "@/components/blog/article";
 import { blogGet } from "@/lib/server/blog";
+import { OG_IMAGE } from "@/lib/seo";
 import { siteUrl } from "@/lib/site-url";
 import { AuthorBox, authorLinks } from "../_components/author-box";
 import { BlogShell, Crumbs } from "../_components/blog-shell";
@@ -11,12 +12,14 @@ import { JsonLd } from "../_components/json-ld";
 import { PostGrid } from "../_components/post-card";
 import { ShareLinks } from "../_components/share-links";
 
-/** The post, a 308 to where it moved, or 404. */
+/** The post, a 308 to where it moved, 404, or an error (500) when the API is unavailable. */
 async function loadPost(slug: string): Promise<BlogPostDto> {
   const r = await blogGet<BlogPostDto>(`/posts/${encodeURIComponent(slug)}`);
   if (r.ok) return r.data;
   if (r.status === 404 && r.details?.redirectTo) permanentRedirect(r.details.redirectTo);
-  notFound();
+  if (r.status === 404) notFound();
+  // API down or erroring: a 500 (search engines retry it), never a 404 that drops the post.
+  throw new Error(`Blog API answered ${r.status} for /posts/${slug}`);
 }
 
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
@@ -46,13 +49,13 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
       authors: p.author ? [siteUrl(`/blog/author/${p.author.slug}`)] : undefined,
       section: p.category?.name,
       tags: p.tags.map((t) => t.name),
-      images: image ? [{ url: image, alt: p.coverAlt ?? p.title }] : undefined,
+      images: image ? [{ url: image, alt: p.coverAlt ?? p.title }] : [OG_IMAGE],
     },
     twitter: {
-      card: image ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title,
       description,
-      images: image ? [image] : undefined,
+      images: [image || OG_IMAGE.url],
     },
   };
 }

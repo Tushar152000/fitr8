@@ -70,9 +70,6 @@
 /* `inline`: the next/font variables are only set on the (marketing) and (welcome) layouts, so the
    utilities must resolve them on the element rather than at :root. */
 @theme inline {
-  --font-inter: var(--font-inter-var), system-ui, sans-serif;
-  --font-playfair: var(--font-playfair-var), Georgia, serif;
-  --font-roboto: var(--font-roboto-var), system-ui, sans-serif;
   --font-jakarta: var(--font-jakarta-var), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -391,21 +388,21 @@
    - hero-enter: once on load, the phone flies in from deep behind the screen with a fast spin and
      settles at its rest pose (-12deg), like a film title reveal.
    - hero-orbit: then a slow camera circling it (-12° ↔ 12°), floating, with a slight push-in.
-   - hero-glint: a band of light sweeps across the glass as it turns. */
+   - hero-glint: a band of light sweeps across the glass as it turns.
+   hero-enter never touches opacity (2026-12-04): the poster inside the phone is the page's LCP
+   image, and an element starting at opacity 0 doesn't count as painted until it fades in, which
+   pushed LCP past the 1.8 s animation. It arrives from deep behind the screen, small and blurred. */
 @keyframes hero-enter {
   0% {
-    opacity: 0;
-    filter: blur(10px);
+    filter: blur(12px);
     transform: translate3d(0, 60px, -700px) rotateY(-160deg) scale(0.7);
   }
   55% {
-    opacity: 1;
     filter: none;
     transform: translate3d(0, -10px, 40px) rotateY(8deg) scale(1.04);
   }
   /* filter: none (not blur(0)) at the end: any filter would flatten the phone's 3D edge. */
   100% {
-    opacity: 1;
     filter: none;
     transform: translate3d(0, 0, 0) rotateY(-12deg) scale(1);
   }

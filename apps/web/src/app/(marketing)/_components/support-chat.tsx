@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
-import { whatsappSupportUrl, type SupportChatReply } from "@fitr8/contracts";
+import type { SupportChatReply } from "@fitr8/contracts";
+import { whatsappSupportUrl } from "@/lib/contracts-lite";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { CONTACT_EMAIL } from "./contact";
 import {
@@ -150,7 +151,7 @@ export function SupportChat() {
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-label="Ask FITR8"
-          className="group fixed right-4 bottom-[calc(1.75rem+env(safe-area-inset-bottom))] z-40 flex items-center rounded-full border border-white/12 bg-[rgba(18,18,18,0.72)] p-1.5 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-[transform,border-color] duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fitr8 sm:right-6 sm:bottom-10"
+          className="group fixed right-4 bottom-[calc(1.75rem+env(safe-area-inset-bottom)+var(--consent-offset,0px))] z-40 flex items-center rounded-full border border-white/12 bg-[rgba(18,18,18,0.72)] p-1.5 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-[transform,border-color] duration-300 hover:-translate-y-0.5 hover:border-white/25 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fitr8 sm:right-6 sm:bottom-[calc(2.5rem+var(--consent-offset,0px))]"
         >
           {/* A frosted pill: the label, then a glowing lime orb with a slowly turning light ring
               and an online dot (2026-11-30 redesign for the dark site). */}
@@ -196,7 +197,7 @@ export function SupportChat() {
           aria-labelledby={`${id}-title`}
           onKeyDown={(e) => e.key === "Escape" && close()}
           className={cn(
-            "fixed right-4 bottom-[calc(1.75rem+env(safe-area-inset-bottom))] z-40 flex h-[min(560px,calc(100dvh-3.5rem))] w-[calc(100vw-2rem)] max-w-[380px] origin-bottom-right flex-col overflow-hidden rounded-[22px] bg-surface shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85),0_12px_28px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:right-6 sm:bottom-10",
+            "fixed right-4 bottom-[calc(1.75rem+env(safe-area-inset-bottom)+var(--consent-offset,0px))] z-40 flex h-[min(560px,calc(100dvh-3.5rem-var(--consent-offset,0px)))] w-[calc(100vw-2rem)] max-w-[380px] origin-bottom-right flex-col overflow-hidden rounded-[22px] bg-surface shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85),0_12px_28px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:right-6 sm:bottom-[calc(2.5rem+var(--consent-offset,0px))]",
             // Opens: grows out of the launcher's corner. Closes: sinks and fades, then unmounts.
             "transition-[opacity,transform] motion-reduce:transition-none",
             closing

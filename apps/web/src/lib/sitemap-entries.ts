@@ -17,6 +17,9 @@ export async function sitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const latest = blog.posts[0]?.updatedAt;
   return [
     { url: siteUrl("/"), changeFrequency: "weekly", priority: 1 },
+    { url: siteUrl("/premium"), changeFrequency: "monthly", priority: 0.8 },
+    { url: siteUrl("/about"), changeFrequency: "monthly", priority: 0.6 },
+    { url: siteUrl("/contact"), changeFrequency: "yearly", priority: 0.5 },
     { url: siteUrl("/blog"), lastModified: latest, changeFrequency: "daily", priority: 0.9 },
     ...blog.posts.map((p) => ({
       url: siteUrl(`/blog/${p.slug}`),

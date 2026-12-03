@@ -1,4 +1,4 @@
-import { SUPPORT_HISTORY_MAX, SUPPORT_MESSAGE_MAX } from "@fitr8/contracts";
+import { SUPPORT_HISTORY_MAX, SUPPORT_MESSAGE_MAX } from "@/lib/contracts-lite";
 
 export interface ChatMessage {
   role: "user" | "assistant";

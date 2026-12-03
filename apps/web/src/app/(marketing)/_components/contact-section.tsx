@@ -1,10 +1,10 @@
 "use client";
 
-import { CONTACT_MESSAGE_MAX, whatsappSupportUrl } from "@fitr8/contracts";
+import { CONTACT_MESSAGE_MAX, whatsappSupportUrl } from "@/lib/contracts-lite";
 import { ArrowRight, CircleCheck, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FieldError } from "@/components/ui/field-error";
 import { api, ApiError } from "@/lib/client/api";
 import { CONTACT_EMAIL, type ContactErrors, type ContactFields, validateContact } from "./contact";
@@ -15,15 +15,18 @@ const input =
   "w-full rounded-[12px] border border-white/10 bg-white/[0.04] px-4 text-base text-white outline-none transition-[border-color,background-color] duration-200 placeholder:text-white/30 hover:border-white/20 focus:border-[#d4f54a] focus:bg-white/[0.06] aria-invalid:border-caution";
 
 /**
- * The /contact page body (`initialMessage` comes from /contact?message=…, e.g. the help chat's "Talk to the team"): the email on the left, a short form on the right.
+ * The /contact page body: the email on the left, a short form on the right. With `prefill` (on
+ * /contact), `?message=…` fills the message box; it is read in the browser so /contact stays a
+ * static page (2026-12-04).
  * Send posts to POST /api/contact, which emails the team (Reply-To = the visitor); on success the
  * form is replaced by a thank-you card.
  */
 export function ContactSection({
-  initialMessage = "",
+  prefill = false,
   heading = "h1",
 }: {
-  initialMessage?: string;
+  /** Fill the message box from this page's `?message=`. */
+  prefill?: boolean;
   /** "h1" on /contact; "h2" where the form sits under the landing FAQ. */
   heading?: "h1" | "h2";
 }) {
@@ -32,12 +35,20 @@ export function ContactSection({
   const [fields, setFields] = useState<ContactFields>({
     name: "",
     email: "",
-    message: initialMessage.slice(0, CONTACT_MESSAGE_MAX),
+    message: "",
   });
   const [errors, setErrors] = useState<ContactErrors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [failure, setFailure] = useState<string | null>(null);
   const honeypot = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!prefill) return;
+    const message = new URLSearchParams(window.location.search).get("message");
+    if (!message) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is only known in the browser
+    setFields((f) => (f.message ? f : { ...f, message: message.slice(0, CONTACT_MESSAGE_MAX) }));
+  }, [prefill]);
 
   const set =
     (k: keyof ContactFields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {

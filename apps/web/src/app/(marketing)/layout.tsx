@@ -1,6 +1,10 @@
+import type { Viewport } from "next";
 import { marketingFontVars } from "@/lib/fitr8-fonts";
 import { LoginDialog } from "@/components/login/login-dialog";
 import { SupportChat } from "./_components/support-chat";
+
+/** The dark site: a black browser bar to match (the root's light one is for the app screens). */
+export const viewport: Viewport = { themeColor: "#000000" };
 
 /**
  * Public FITR8 marketing pages: full-width, no session required. Design: docs/WEBSITE.md.

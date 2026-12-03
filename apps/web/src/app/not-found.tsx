@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Home } from "lucide-react";
 import { StatusButton, StatusPage } from "./(marketing)/_components/status-page";
 
@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   title: "Page not found | FITR8",
   description: "This page doesn't exist. Head back to FITR8.",
 };
+
+/** Dark page: a black browser bar, like the marketing layout. */
+export const viewport: Viewport = { themeColor: "#000000" };
 
 /** Every unmatched URL and every `notFound()` (2026-12-02): the dark FITR8 404. */
 export default function NotFound() {

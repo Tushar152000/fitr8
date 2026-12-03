@@ -1,4 +1,4 @@
-import { WHATSAPP_ICON } from "@fitr8/contracts";
+import { WHATSAPP_ICON } from "@/lib/contracts-lite";
 
 /** The WhatsApp logo (brand green by default); decorative, so the link around it names the action. */
 export function WhatsAppIcon({

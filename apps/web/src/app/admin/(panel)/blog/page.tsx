@@ -66,6 +66,7 @@ export default async function AdminDashboard() {
                       new Intl.DateTimeFormat("en-IN", {
                         dateStyle: "medium",
                         timeStyle: "short",
+                        timeZone: "Asia/Kolkata",
                       }).format(new Date(p.publishedAt))}
                   </p>
                 </li>

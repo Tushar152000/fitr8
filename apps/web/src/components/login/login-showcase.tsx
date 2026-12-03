@@ -88,7 +88,7 @@ export function LoginShowcase({ className }: { className?: string }) {
                 alt=""
                 fill
                 sizes="(min-width: 768px) 440px, 100vw"
-                priority={i === 0}
+                preload={i === 0}
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-[rgba(39,48,0,0.6)]" />
@@ -113,7 +113,7 @@ export function LoginShowcase({ className }: { className?: string }) {
                   alt={`FITR8 app: ${slide.title}`}
                   fill
                   sizes="220px"
-                  priority={i === 0}
+                  preload={i === 0}
                 />
               </div>
             </div>

@@ -1,7 +1,14 @@
 "use client";
 
 import { Home, RotateCcw } from "lucide-react";
-import { StatusButton, StatusPage } from "./(marketing)/_components/status-page";
+import dynamic from "next/dynamic";
+import { StatusButton } from "./(marketing)/_components/status-button";
+
+// The error page's look (nav, playable code, footer) loads only when an error happens
+// (2026-12-04): this boundary is part of every route's bundle.
+const StatusPage = dynamic(() =>
+  import("./(marketing)/_components/status-page").then((m) => m.StatusPage),
+);
 
 /**
  * Anything that throws while rendering a page (2026-12-02): the dark FITR8 error page, with

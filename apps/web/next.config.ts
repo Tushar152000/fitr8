@@ -17,6 +17,20 @@ if (process.env.NODE_ENV !== "production" && existsSync(rootEnv)) {
 const devHosts =
   process.env.NODE_ENV === "development" ? ["*.trycloudflare.com", "192.168.*.*"] : [];
 
+// Security headers on every response (2026-12-04). No script-restricting Content-Security-Policy yet:
+// Razorpay Checkout, gtag and Google/Apple sign-in need a careful allow-list first (follow-up);
+// the CSP here only forbids framing. HSTS leaves out includeSubDomains until every fitr8.com host
+// is confirmed HTTPS-only. Camera/microphone/geolocation are off: the website never uses them (the
+// old camera screens under /log redirect to /home).
+const securityHeaders = [
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 // The web app is a pure client of @fitr8/api: no API routes, proxy or rewrites here. The browser
 // calls the API directly at NEXT_PUBLIC_API_URL (src/lib/api-url.ts); server rendering uses
 // API_INTERNAL_URL or the same address (src/lib/api-base.ts).
@@ -24,6 +38,9 @@ const nextConfig: NextConfig = {
   // Self-contained server in .next/standalone for the Docker image (apps/web/Dockerfile).
   output: "standalone",
   allowedDevOrigins: devHosts,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   experimental: {
     serverActions: { allowedOrigins: devHosts },
   },

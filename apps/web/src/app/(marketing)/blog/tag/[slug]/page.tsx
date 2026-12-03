@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { BlogPostPageDto, BlogTagDto } from "@fitr8/contracts";
 import { blogGet, blogGetOr } from "@/lib/server/blog";
+import { OG_DEFAULTS } from "@/lib/seo";
 import { siteUrl } from "@/lib/site-url";
 import { BlogShell, Crumbs } from "../../_components/blog-shell";
-import { pageParam } from "../../_components/page-param";
+import { pageParam, requirePageInRange, unreachableList } from "../../_components/page-param";
 import { EmptyPosts, Pagination, PostGrid } from "../../_components/post-card";
 
 export async function generateMetadata({
@@ -22,7 +23,7 @@ export async function generateMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical: siteUrl(path) },
-    openGraph: { type: "website", url: siteUrl(path), title, description, siteName: "FITR8" },
+    openGraph: { ...OG_DEFAULTS, url: siteUrl(path), title, description },
   };
 }
 
@@ -31,14 +32,16 @@ export default async function TagPage({ params, searchParams }: PageProps<"/blog
   const page = pageParam(sp.page);
   const [tag, list] = await Promise.all([
     blogGet<BlogTagDto>(`/tags/${encodeURIComponent(slug)}`),
-    blogGetOr<BlogPostPageDto>(`/posts?tag=${encodeURIComponent(slug)}&page=${page}`, {
-      posts: [],
-      page,
-      pages: 1,
-      total: 0,
-    }),
+    blogGetOr<BlogPostPageDto>(
+      `/posts?tag=${encodeURIComponent(slug)}&page=${page}`,
+      unreachableList(page),
+    ),
   ]);
-  if (!tag.ok) notFound();
+  if (!tag.ok) {
+    if (tag.status === 404) notFound();
+    throw new Error(`Blog API answered ${tag.status} for this tag`);
+  }
+  requirePageInRange(page, list);
   return (
     <BlogShell
       eyebrow={<Crumbs items={[{ href: "/blog", label: "Blog" }, { label: "Tag" }]} />}

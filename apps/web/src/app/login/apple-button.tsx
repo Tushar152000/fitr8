@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
+import { safeNext } from "@/lib/safe-next";
 
 type AppleAuth = {
   auth: {
@@ -84,7 +85,7 @@ export function AppleButton({
         },
         signInPath: "/login",
       });
-      window.location.assign(next);
+      window.location.assign(safeNext(next));
     } catch (err) {
       const code = (err as { error?: string } | null)?.error;
       if (code === "popup_closed_by_user" || code === "user_cancelled_authorize") {

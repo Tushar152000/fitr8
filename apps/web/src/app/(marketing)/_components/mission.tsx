@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { onScrollFrame } from "@/lib/client/scroll-frame";
 
 const HEADLINE = "Creating a future where eating well and training smart is";
 const ACCENT = "effortless.";
@@ -12,37 +13,30 @@ const LINES = 64;
 /**
  * The mission section under the hero (new Figma, 2026-11-30): a big headline that fills in word by
  * word as you scroll (dim → white, the last word lime), a short line under it, over thin lines
- * fanning out from the top like a curtain. Reduced motion: the headline shows filled.
+ * fanning out from the top like a curtain. Reduced motion: the headline shows filled. It is also
+ * rendered filled on the server (2026-12-04), so it is readable without JavaScript and before
+ * hydration; the scroll effect then dims the words not reached yet (the section starts below the
+ * hero, so that happens off screen).
  */
 export function Mission() {
   const ref = useRef<HTMLHeadingElement>(null);
-  const [filled, setFilled] = useState(0);
+  const [filled, setFilled] = useState(WORDS.length);
 
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0;
-    const apply = () => {
-      raf = 0;
-      const el = ref.current;
-      if (!el) return;
-      if (reduce) return setFilled(WORDS.length);
-      // From the headline entering the lower part of the screen to it reaching the upper third.
-      const r = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const p = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (vh * 0.55)));
-      setFilled(Math.round(p * WORDS.length));
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(apply);
-    };
-    apply();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let words = WORDS.length;
+    // In the page's shared scroll frame (reads, then writes).
+    return onScrollFrame({
+      read: () => {
+        // From the headline entering the lower part of the screen to it reaching the upper third.
+        const r = el.getBoundingClientRect();
+        const vh = window.innerHeight;
+        const p = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (vh * 0.55)));
+        words = Math.round(p * WORDS.length);
+      },
+      write: () => setFilled(words),
+    });
   }, []);
 
   return (

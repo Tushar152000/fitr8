@@ -29,6 +29,10 @@ export function Article({ post, children }: { post: ArticleData; children?: Reac
           <img
             src={post.coverUrl}
             alt={post.coverAlt ?? ""}
+            // Intrinsic 16:9 so the space is reserved before it loads; CSS sets the real size.
+            width={1600}
+            height={900}
+            decoding="async"
             className="mb-10 aspect-[16/9] w-full rounded-[20px] object-cover"
             fetchPriority="high"
           />
@@ -36,8 +40,13 @@ export function Article({ post, children }: { post: ArticleData; children?: Reac
         <div className="blog-prose" dangerouslySetInnerHTML={{ __html: post.contentHtml }} />
 
         {post.faq.length > 0 && (
-          <section aria-labelledby="faq" className="mt-14">
-            <h2 id="faq" className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">
+          // "post-faq", not "faq": the API gives body headings ids from their text, so a heading
+          // called "FAQ" in the post would clash (2026-12-04).
+          <section aria-labelledby="post-faq" className="mt-14">
+            <h2
+              id="post-faq"
+              className="text-[28px] leading-tight font-semibold tracking-[-0.02em]"
+            >
               Frequently asked questions
             </h2>
             <div className="mt-5 divide-y divide-line rounded-[20px] border border-line">

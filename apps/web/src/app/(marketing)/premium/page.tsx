@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { currentUser } from "@/lib/server/api";
 import { GlassNav } from "../_components/glass-nav";
 import { SiteFooter } from "../_components/site-footer";
 import { PremiumCheckout } from "./premium-checkout";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "FITR8 Premium | FITR8",
   description:
     "Photo, barcode and label scanning, the AI coach, personalised workouts and reports. ₹189 a month or ₹1,999 a year, 30 days free.",
-  alternates: { canonical: "/premium" },
-};
+  path: "/premium",
+});
 
 /**
  * /premium (2026-12-02, user: "Razorpay on the website only; users log in, pay, and it shows in the

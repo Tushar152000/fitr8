@@ -49,7 +49,7 @@ export function StatusArt({ code, plate }: { code: string; plate?: string }) {
                       alt=""
                       width={669}
                       height={720}
-                      priority
+                      preload
                       sizes="260px"
                       draggable={false}
                       className="absolute top-[-0.129em] left-[-0.004em] h-[0.921em] w-[0.856em] max-w-none drop-shadow-[0_24px_40px_rgba(0,0,0,0.6)]"

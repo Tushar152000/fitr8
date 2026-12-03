@@ -2,10 +2,21 @@
 
 import type { ProvidersDto } from "@fitr8/contracts";
 import { X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiUrl } from "@/lib/api-url";
-import { LoginOptions } from "./login-options";
-import { LoginShowcase } from "./login-showcase";
+import { safeNext } from "@/lib/safe-next";
+
+// The popup's insides load on first open (2026-12-04): every marketing page mounts the dialog, but
+// few visitors open it, so the slides and sign-in buttons stay out of the page's first download.
+const LoginOptions = dynamic(() => import("./login-options").then((m) => m.LoginOptions));
+const LoginShowcase = dynamic(() => import("./login-showcase").then((m) => m.LoginShowcase));
+
+/** Starts loading the popup's code early (pointer over / focus on a "Log in" button). */
+export function preloadLogin() {
+  void import("./login-options");
+  void import("./login-showcase");
+}
 
 /**
  * The login popup on every website page (2026-12-02, user: "the website has no log in / log out"):
@@ -26,7 +37,7 @@ function hereOrHome() {
 }
 
 export function openLogin(next?: string) {
-  const to = next && /^\/(?![/\\])/.test(next) ? next : hereOrHome();
+  const to = next ? safeNext(next, hereOrHome()) : hereOrHome();
   // A page without the popup (e.g. the 404 page outside the marketing layout): the full page instead.
   if (listeners.size === 0) {
     window.location.assign(

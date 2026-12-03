@@ -10,11 +10,12 @@ export { ApiError };
 /**
  * Calls @fitr8/api from a server component or server action as the signed-in user, by forwarding
  * the incoming request's cookie. Never cached. Redirects to /login on 401; otherwise throws ApiError
- * with the API's `{ error, details }` (status 0 when the API can't be reached).
+ * with the API's `{ error, details }` (status 0 when the API can't be reached). `signInPath: null`
+ * throws ApiError(401) instead of redirecting.
  */
 export async function serverApi<T>(
   path: string,
-  init?: RequestInit & { json?: unknown; signInPath?: string },
+  init?: RequestInit & { json?: unknown; signInPath?: string | null },
 ): Promise<T> {
   const incoming = await headers();
   const { json, signInPath = "/login", ...rest } = init ?? {};
@@ -40,7 +41,7 @@ export async function serverApi<T>(
   }
 
   // Outside any try/catch: redirect() works by throwing.
-  if (res.status === 401) redirect(signInPath);
+  if (res.status === 401 && signInPath !== null) redirect(signInPath);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as {
       error?: string;
@@ -85,9 +86,18 @@ export interface Viewer {
   timezone: string;
 }
 
-/** Signed-in user + profile for server components, deduped per request. Redirects to /login when signed out. */
-export const requireViewer = cache(async (): Promise<Viewer> => {
-  const me = await serverApi<MeDto>("/me");
+/**
+ * Signed-in user + profile for server components, deduped per request; null when signed out.
+ * Other API errors throw.
+ */
+export const viewerOrNull = cache(async (): Promise<Viewer | null> => {
+  let me: MeDto;
+  try {
+    me = await serverApi<MeDto>("/me", { signInPath: null });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return null;
+    throw err;
+  }
   return {
     userId: me.id,
     name: me.name ?? null,
@@ -98,6 +108,13 @@ export const requireViewer = cache(async (): Promise<Viewer> => {
     profile: me.profile,
     timezone: me.profile?.timezone ?? "Asia/Kolkata",
   };
+});
+
+/** Signed-in user + profile for server components, deduped per request. Redirects to /login when signed out. */
+export const requireViewer = cache(async (): Promise<Viewer> => {
+  const viewer = await viewerOrNull();
+  if (!viewer) redirect("/login");
+  return viewer;
 });
 
 /** Like requireViewer, but also sends users who haven't finished onboarding to /onboarding. */
