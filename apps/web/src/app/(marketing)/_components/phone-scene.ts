@@ -12,8 +12,8 @@ import { MARK_LIME, MARK_SQUARE, MARK_STROKE } from "@/components/logo";
  * USB-C port, and on the back a frosted glass plate, the triple-camera plateau and the FITR8 mark.
  *
  * `createPhoneStage` renders it into a canvas with the same motion the CSS phone had
- * (`phone-showcase.tsx`): a fly-in with a spin, a slow camera orbit, a pointer tilt, and on scroll
- * the phone turns round to show its back and sinks a little. Reduced motion: a still phone showing
+ * (`phone-showcase.tsx`): a fly-in with a short turn, a gentle sway, a pointer tilt, and on scroll
+ * the phone turns a little and sinks (all small: see `REST_Y`). Reduced motion: a still phone showing
  * the poster frame.
  */
 
@@ -314,14 +314,19 @@ function buildPhone(): PhoneModel {
   };
 }
 
-/** Where the phone rests, turned slightly away like the CSS version. */
-const REST_Y = deg(-14);
+/**
+ * Rotation is kept small (2026-12-04, user: "it rotates too much"): rests turned 8° away, sways
+ * ±5° around that, spins only 40° on the way in, turns 30° on scroll (no flip to the back).
+ */
+const REST_Y = deg(-8);
+const ENTER_TURN = deg(-40);
+const SWAY = deg(5);
 const ENTER_S = 1.8;
 const ORBIT_S = 14;
 /** How far down the page the scroll-driven turn plays out (px). */
 const SCROLL_SPAN = 700;
-/** On scroll the phone turns round to show its back. */
-const SCROLL_TURN = deg(165);
+/** On scroll the phone turns a little away as it sinks. */
+const SCROLL_TURN = deg(30);
 const FOV = 30;
 /** World units of height the canvas shows: the phone fills ~81% of it (2026-12-03, user: "scale up the mobile"). */
 const VIEW_H = PHONE.h / 0.81;
@@ -424,8 +429,8 @@ export function createPhoneStage(
     const r = canvas.getBoundingClientRect();
     const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
     const y = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
-    tilt.ty = x * deg(9);
-    tilt.tx = y * deg(4);
+    tilt.ty = x * deg(5);
+    tilt.tx = y * deg(2);
   };
   const onLeave = () => {
     tilt.tx = tilt.ty = 0;
@@ -466,7 +471,7 @@ export function createPhoneStage(
 
     const o = Math.max(0, t - ENTER_S);
     const phase = (o / ORBIT_S) * Math.PI * 2;
-    const orbit = deg(12) * (1 - Math.cos(phase));
+    const orbit = SWAY * Math.sin(phase);
     const float = Math.sin(phase * 2) * 0.12;
 
     scroll += (scrollTarget - scroll) * (1 - Math.exp(-dt * 5.5));
@@ -477,8 +482,8 @@ export function createPhoneStage(
     tilt.x += (tilt.tx - tilt.x) * k;
     tilt.y += (tilt.ty - tilt.y) * k;
 
-    const turn = REST_Y + away * deg(-170) + orbit + e * SCROLL_TURN + tilt.y;
-    g.rotation.set(tilt.x + deg(1.5) * Math.cos(phase), turn, 0);
+    const turn = REST_Y + away * ENTER_TURN + orbit + e * SCROLL_TURN + tilt.y;
+    g.rotation.set(tilt.x + deg(1) * Math.cos(phase), turn, 0);
     g.position.set(0, away * -3 + float - e * 1.4, away * -30);
     g.scale.setScalar((0.7 + 0.3 * ease) * (1 - e * 0.1));
   }
