@@ -257,8 +257,8 @@
   }
  },
  "web": {
-  "syncedAt": "2026-12-03T20:11:22.219Z",
-  "head": "d0a3cb2",
+  "syncedAt": "2026-12-04T18:12:49.068Z",
+  "head": "6cc610f",
   "files": {
    "apps/web/AGENTS.md": "8a38a9be445f",
    "apps/web/CLAUDE.md": "c140473a3a5f",
@@ -347,7 +347,7 @@
    "apps/web/src/app/(marketing)/_components/mission.tsx": "b529e2aa8024",
    "apps/web/src/app/(marketing)/_components/nav-account.tsx": "d532091da2ca",
    "apps/web/src/app/(marketing)/_components/phone-3d.tsx": "a5a281f82a89",
-   "apps/web/src/app/(marketing)/_components/phone-scene.ts": "1c2298fdccab",
+   "apps/web/src/app/(marketing)/_components/phone-scene.ts": "adb8fef0cb6b",
    "apps/web/src/app/(marketing)/_components/phone-showcase.tsx": "2f29e8c45265",
    "apps/web/src/app/(marketing)/_components/premium.tsx": "190645a018b3",
    "apps/web/src/app/(marketing)/_components/proof-carousel.tsx": "13b7af725fa4",
