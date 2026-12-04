@@ -12,6 +12,10 @@ const Phone3D = dynamic(() => import("./phone-3d"), { ssr: false });
  * otherwise the CSS phone (`PhoneShowcase`). The box keeps the CSS phone's footprint in the grid;
  * the canvas is larger than that (negative margins) so the phone has room to turn and sink without
  * being clipped, and it ignores the pointer so the QR card and badges beside it stay hoverable.
+ *
+ * `--pw` (the phone's width unit) differs by screen (2026-12-04, user: the phone was too big on a
+ * phone): below lg it is capped by the screen's width as well as its height, and the canvas's empty
+ * top and bottom are pulled in with negative margins, so the phone fits and the store badges show.
  */
 export function HeroPhone() {
   const webgl = useSyncExternalStore(noop, hasWebGL, () => true);
@@ -22,10 +26,7 @@ export function HeroPhone() {
   if (!webgl || failed) return <PhoneShowcase />;
 
   return (
-    <div
-      className="relative mx-auto h-[calc(var(--pw)*2.75)] w-[calc(var(--pw)*1.7)] max-w-full lg:-mx-[calc(var(--pw)*0.35)] lg:-my-[calc(var(--pw)*0.23)] lg:max-w-none"
-      style={{ "--pw": "clamp(210px, calc((100svh - 300px) / 2.2), 310px)" } as React.CSSProperties}
-    >
+    <div className="relative mx-auto my-[calc(-0.23*var(--pw))] h-[calc(var(--pw)*2.75)] w-[calc(var(--pw)*1.7)] max-w-full [--pw:clamp(160px,min(calc((100svh-360px)/2.6),calc((100vw-32px)/1.9)),240px)] lg:mx-[calc(-0.35*var(--pw))] lg:max-w-none lg:[--pw:clamp(210px,calc((100svh-300px)/2.2),310px)]">
       {/* Soft olive light behind the phone; flares up as the phone lands. */}
       <div
         aria-hidden
