@@ -77,7 +77,7 @@ export function TooFastPlan({
           </button>
           <Link
             href="/onboarding"
-            className="mx-auto flex min-h-11 items-center px-3 text-[15px] font-semibold text-ink-2 hover:text-fitr8-ink"
+            className="mx-auto flex min-h-11 items-center px-3 text-[15px] font-semibold text-ink-2 hover:text-white"
           >
             Change my goal
           </Link>
@@ -89,7 +89,7 @@ export function TooFastPlan({
           <TriangleAlert className="size-4" aria-hidden />
           Too fast to be safe
         </p>
-        <h1 className="mt-3 text-[30px] leading-[1.12] font-semibold tracking-[-0.025em] text-balance lg:text-[38px]">
+        <h1 className="mt-3 text-[30px] leading-[1.12] font-medium tracking-[-0.03em] text-balance lg:text-[38px]">
           {verb} {Math.abs(neededWeeklyKg).toFixed(1)} kg a week isn&apos;t safe
         </h1>
         <p className="mt-2 text-ink-2">

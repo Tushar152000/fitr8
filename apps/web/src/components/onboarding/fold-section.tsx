@@ -37,8 +37,8 @@ export function FoldSection({
     <section
       id={id}
       className={cn(
-        "scroll-mt-28 rounded-3xl bg-white shadow-[0_0_0_1px_var(--color-line)] transition-shadow duration-300",
-        open && "shadow-[0_0_0_1.5px_var(--color-fitr8)]",
+        "scroll-mt-28 rounded-3xl border border-white/[0.06] bg-surface transition-colors duration-300",
+        open && "border-fitr8/40",
       )}
     >
       <h2>
@@ -60,8 +60,8 @@ export function FoldSection({
               attention
                 ? "bg-caution-soft text-caution-text"
                 : done
-                  ? "bg-fitr8 text-white"
-                  : "bg-fitr8-lilac-soft text-fitr8",
+                  ? "bg-fitr8 text-on-brand"
+                  : "bg-fitr8/10 text-fitr8",
             )}
           >
             {attention ? (

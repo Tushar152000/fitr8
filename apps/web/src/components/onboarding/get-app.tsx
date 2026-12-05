@@ -12,8 +12,8 @@ export const APP_LINK = "fitlens://today";
 export function GetAppCard({ email }: { email?: string | null }) {
   if (!storeLinks().live) {
     return (
-      <div className="flex items-start gap-4 rounded-3xl bg-white p-5 shadow-hard">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-fitr8 text-white">
+      <div className="flex items-start gap-4 rounded-3xl border border-white/[0.06] bg-surface p-5">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-fitr8 text-on-brand">
           <BellRing className="size-6" aria-hidden />
         </span>
         <div>
@@ -23,7 +23,7 @@ export function GetAppCard({ email }: { email?: string | null }) {
             be waiting when you sign in
             {email ? (
               <>
-                . We’ll let you know at <b className="text-fitr8-ink">{email}</b> when it’s live.
+                . We’ll let you know at <b className="text-white">{email}</b> when it’s live.
               </>
             ) : (
               "."
@@ -35,7 +35,7 @@ export function GetAppCard({ email }: { email?: string | null }) {
   }
   return (
     <>
-      <div className="hidden rounded-3xl bg-white p-5 shadow-hard lg:block">
+      <div className="hidden rounded-3xl border border-white/[0.06] bg-surface p-5 lg:block">
         <p className="text-lg font-semibold">Get FITR8 on your phone</p>
         <p className="mt-1 text-sm text-ink-2">
           Sign in with the same account and your plan is there.

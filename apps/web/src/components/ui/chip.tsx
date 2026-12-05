@@ -17,7 +17,7 @@ export function Chip({ selected, tone = "light", className, children, ...props }
         ? "bg-white text-ink"
         : "bg-white/12 text-white/85 hover:bg-white/20"
       : selected
-        ? "bg-ink text-white"
+        ? "bg-ink text-surface" // surface: white in the app, near-black under .site-dark
         : "bg-chip text-ink-2 hover:text-ink";
   return (
     <button

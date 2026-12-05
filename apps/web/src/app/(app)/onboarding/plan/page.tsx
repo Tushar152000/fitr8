@@ -91,7 +91,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/onboarding/
           <CircleCheck className="size-4" aria-hidden />
           {pace.atTarget && !recomp ? "At your target weight" : "Realistic goal"}
         </p>
-        <h1 className="mt-3 text-[30px] leading-[1.12] font-semibold tracking-[-0.025em] lg:text-[38px]">
+        <h1 className="mt-3 text-[30px] leading-[1.12] font-medium tracking-[-0.03em] lg:text-[38px]">
           Your plan
         </h1>
         <p className="mt-2 text-ink-2">
@@ -102,7 +102,10 @@ export default async function PlanPage({ searchParams }: PageProps<"/onboarding/
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {targetCard}
         <div className="flex flex-col gap-3.5">
-          <section className="rounded-[20px] bg-white p-[18px]" aria-label="Now and goal">
+          <section
+            className="rounded-[20px] border border-white/[0.06] bg-surface p-[18px]"
+            aria-label="Now and goal"
+          >
             <div className="flex items-end justify-between">
               <div>
                 <p className="text-xs font-semibold text-ink-3">Now</p>
@@ -168,20 +171,26 @@ function TargetCard({ plan }: { plan: PlanDto }) {
   const adjustment = kcal - summary.plan.tdee;
   return (
     <section
-      className="rounded-3xl bg-fitr8-ink p-[22px] text-white shadow-[6px_6px_0_var(--color-fitr8-deep)]"
+      className="relative overflow-hidden rounded-3xl border border-fitr8/35 bg-[linear-gradient(160deg,#1e250a,#131510_55%,#0f0f0f)] p-[22px] text-white"
       aria-label="Daily target"
     >
-      <p className="text-[13px] font-semibold text-white/70">Daily target</p>
-      <p className="mt-1.5 text-[56px] leading-none font-semibold tracking-[-0.035em] tabular-nums lg:text-[60px]">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,rgba(212,245,74,0.18),transparent_70%)] blur-2xl"
+      />
+      <p className="relative text-[13px] font-semibold tracking-[0.08em] text-fitr8 uppercase">
+        Daily target
+      </p>
+      <p className="relative mt-1.5 text-[56px] leading-none font-semibold tracking-[-0.035em] tabular-nums lg:text-[60px]">
         {formatInt(kcal)} <span className="text-base tracking-normal text-white/70">kcal</span>
       </p>
-      <p className="mt-2 text-sm text-white/75 tabular-nums">
+      <p className="relative mt-2 text-sm text-white/70 tabular-nums">
         Maintenance {formatInt(summary.plan.tdee)} kcal
         {Math.abs(adjustment) >= 10 &&
           ` ${adjustment < 0 ? "−" : "+"} ${formatInt(Math.abs(adjustment))} kcal ${adjustment < 0 ? "deficit" : "surplus"}`}
       </p>
       <div
-        className="mt-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+        className="relative mt-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full"
         role="img"
         aria-label={`Split: protein ${Math.round((k.p / total) * 100)}%, carbs ${Math.round((k.c / total) * 100)}%, fat ${Math.round((k.f / total) * 100)}% of calories`}
       >
@@ -189,7 +198,7 @@ function TargetCard({ plan }: { plan: PlanDto }) {
         <span className="bg-carbs" style={{ width: `${(k.c / total) * 100}%` }} />
         <span className="bg-[#9d84d6]" style={{ width: `${(k.f / total) * 100}%` }} />
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-[13px]">
+      <dl className="relative mt-3 grid grid-cols-3 gap-2 text-[13px]">
         <Macro label="Protein" grams={proteinG} dot="bg-[#5fae88]" />
         <Macro label="Carbs" grams={carbsG} dot="bg-carbs" />
         <Macro label="Fat" grams={fatG} dot="bg-[#9d84d6]" />
@@ -212,7 +221,7 @@ function Macro({ label, grams, dot }: { label: string; grams: number; dot: strin
 
 function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="flex flex-col rounded-2xl bg-white p-3">
+    <div className="flex flex-col rounded-2xl border border-white/[0.06] bg-surface p-3">
       <span className="text-xs font-semibold text-ink-3">{label}</span>
       <span className="text-[22px] font-semibold tracking-[-0.02em] tabular-nums">{value}</span>
       <span className="text-xs text-ink-3">{sub}</span>
@@ -246,7 +255,7 @@ function ProjectionLine({ from, to }: { from: number; to: number }) {
         strokeDasharray="6 6"
         strokeLinecap="round"
       />
-      <circle cx={pad} cy={y1} r={5} className="fill-fitr8-ink" />
+      <circle cx={pad} cy={y1} r={5} className="fill-white" />
       <circle cx={w - pad} cy={y2} r={5} className="fill-fitr8" />
     </svg>
   );

@@ -67,7 +67,7 @@ export default async function GetTheAppPage({ searchParams }: PageProps<"/onboar
         {live ? "It’s waiting for you in the app." : "It’ll be waiting for you in the app."}
       </p>
       <div>
-        <h1 className="text-[30px] leading-[1.12] font-semibold tracking-[-0.025em] lg:text-[38px]">
+        <h1 className="text-[30px] leading-[1.12] font-medium tracking-[-0.03em] lg:text-[38px]">
           {live ? "Take FITR8 with you" : "Next: the FITR8 app"}
         </h1>
         <p className="mt-2 text-ink-2">
@@ -84,8 +84,11 @@ export default async function GetTheAppPage({ searchParams }: PageProps<"/onboar
 
         <ul className="grid gap-2.5">
           {PERKS.map(({ icon: Icon, title, sub }) => (
-            <li key={title} className="flex items-start gap-3 rounded-2xl bg-white p-3.5">
-              <span className="grid size-[38px] shrink-0 place-items-center rounded-[11px] bg-fitr8-lilac-soft text-fitr8">
+            <li
+              key={title}
+              className="flex items-start gap-3 rounded-2xl border border-white/[0.06] bg-surface p-3.5"
+            >
+              <span className="grid size-[38px] shrink-0 place-items-center rounded-[11px] bg-fitr8/10 text-fitr8">
                 <Icon className="size-[19px]" aria-hidden />
               </span>
               <span>

@@ -170,7 +170,7 @@ export function DangerZone() {
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             autoComplete="off"
-            className="mt-1.5 block w-full rounded-xl border border-line-strong px-3 py-2.5 font-semibold tracking-[0.15em] uppercase"
+            className="mt-1.5 block w-full rounded-xl border border-line-strong bg-surface px-3 py-2.5 font-semibold tracking-[0.15em] uppercase"
           />
         </label>
         {error && (
@@ -191,7 +191,7 @@ export function DangerZone() {
             type="button"
             onClick={() => void remove()}
             disabled={busy || typed.trim().toUpperCase() !== "DELETE"}
-            className="min-h-11 rounded-full bg-ink px-5 text-[15px] font-semibold text-white disabled:opacity-40"
+            className="min-h-11 rounded-full bg-ink px-5 text-[15px] font-semibold text-surface disabled:opacity-40"
           >
             {busy ? "Deleting…" : "Delete my account"}
           </button>

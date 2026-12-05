@@ -528,6 +528,12 @@
   --color-fitr8-soft: #161616;
   --color-fitr8-lilac-soft: #1c1c1c;
   --color-on-brand: #000000;
+  /* Status colours readable on black (the signed-in /home and onboarding, 2026-12-05). */
+  --color-protein: #5fae88;
+  --color-protein-soft: rgb(95 174 136 / 0.14);
+  --color-water: #5b9fd1;
+  --color-caution-text: #f2b67c;
+  --color-caution-soft: rgb(232 161 92 / 0.14);
   color-scheme: dark;
 }
 
