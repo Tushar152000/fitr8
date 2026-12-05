@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessFromEvent, dailyLimits, isPro, planOf } from "./index.js";
+import { accessFromEvent, bestAccess, dailyLimits, isPro, planOf, sourceOfStore } from "./index.js";
 
 const now = new Date("2026-10-14T10:00:00Z");
 const ms = (iso: string) => new Date(iso).getTime();
@@ -110,5 +110,47 @@ describe("accessFromEvent", () => {
         "pro",
       ),
     ).toBeNull();
+  });
+});
+
+describe("sourceOfStore", () => {
+  it("maps the website, test purchases and the stores", () => {
+    expect(sourceOfStore("RAZORPAY")).toBe("WEB");
+    expect(sourceOfStore("TEST")).toBe("TEST");
+    expect(sourceOfStore("APP_STORE")).toBe("STORE");
+    expect(sourceOfStore("PLAY_STORE")).toBe("STORE");
+    expect(sourceOfStore(null)).toBe("STORE");
+  });
+});
+
+describe("bestAccess", () => {
+  const now = new Date("2026-12-05T00:00:00Z");
+  const day = (n: number) => new Date(now.getTime() + n * 86_400_000);
+  const row = (id: string, proUntil: Date | null, lifetime = false) => ({ id, proUntil, lifetime });
+
+  it("is null without rows", () => {
+    expect(bestAccess([], now)).toBeNull();
+  });
+
+  it("prefers an active entitlement over an ended one, whatever the order", () => {
+    const ended = row("web", day(-1));
+    const active = row("store", day(10));
+    expect(bestAccess([ended, active], now)?.id).toBe("store");
+    expect(bestAccess([active, ended], now)?.id).toBe("store");
+  });
+
+  it("prefers lifetime, then the one that lasts longest", () => {
+    expect(bestAccess([row("a", day(300)), row("b", null, true)], now)?.id).toBe("b");
+    expect(bestAccess([row("a", day(30)), row("b", day(300))], now)?.id).toBe("b");
+    expect(bestAccess([row("a", day(300)), row("b", day(30))], now)?.id).toBe("a");
+  });
+
+  it("with none active, is the one that ended last", () => {
+    expect(bestAccess([row("a", day(-9)), row("b", day(-1)), row("c", null)], now)?.id).toBe("b");
+  });
+
+  it("an ended entitlement never makes the user Premium", () => {
+    expect(planOf(bestAccess([row("a", day(-1))], now), now)).toBe("FREE");
+    expect(planOf(bestAccess([row("a", day(-1)), row("b", day(1))], now), now)).toBe("PRO");
   });
 });

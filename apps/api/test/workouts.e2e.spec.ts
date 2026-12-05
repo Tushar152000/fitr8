@@ -4,7 +4,7 @@ import { createTestApp, onboard, type TestApp } from "./support/app.js";
 describe("workouts", () => {
   let t: TestApp;
   beforeAll(async () => {
-    // Logging sets every day is Premium (the free plan gets one sample session a week).
+    // Logging sets is Premium (every workout, since 2026-12-05).
     t = await createTestApp({ premium: true });
   });
   afterAll(() => t.close());
@@ -83,7 +83,7 @@ describe("workouts", () => {
     ).toBe(1);
   });
 
-  it("the free plan logs sets only on its weekly sample session", async () => {
+  it("the free plan can't log sets, even with its training week set up", async () => {
     const free = await t.signIn();
     await onboard(free.agent);
     await t.prisma.entitlement.deleteMany({ where: { userId: free.userId } });
@@ -92,7 +92,10 @@ describe("workouts", () => {
     const plan = await free.agent.post("/api/workouts/generate").expect(201);
     const slug = plan.body.plan.days[0].exercises[0].slug as string;
     const body = { planId: plan.body.id, exerciseSlug: slug, sets: [{ kg: 20, reps: 10 }] };
-    // No training week set up: no sample session to log.
+    await free.agent
+      .post("/api/training/profile")
+      .send({ types: ["gym"], daysPerWeek: 3, sessionMinutes: 45 })
+      .expect(200);
     const res = await free.agent.post("/api/workouts/logs").send(body).expect(402);
     expect(res.body.details).toMatchObject({ feature: "workouts" });
   });

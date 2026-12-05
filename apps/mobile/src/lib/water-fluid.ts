@@ -63,6 +63,47 @@ const CALM_SPEED = 30;
 /** Below this speed the water is settling: bleed off the last jitter so it comes to rest. */
 const SETTLE_SPEED = 45;
 
+// Helpers first: the worklets compiler turns each worklet into a const that captures the worklets it
+// calls when this module loads, so a worklet must be defined above every worklet that calls it.
+
+function add(f: Fluid, x: number, y: number, vx: number, vy: number) {
+  "worklet";
+  f.x.push(x);
+  f.y.push(y);
+  f.px.push(x);
+  f.py.push(y);
+  f.vx.push(vx);
+  f.vy.push(vy);
+  f.n = f.x.length;
+}
+
+function removeAt(f: Fluid, i: number) {
+  "worklet";
+  const last = f.n - 1;
+  f.x[i] = f.x[last]!;
+  f.y[i] = f.y[last]!;
+  f.px[i] = f.px[last]!;
+  f.py[i] = f.py[last]!;
+  f.vx[i] = f.vx[last]!;
+  f.vy[i] = f.vy[last]!;
+  f.x.pop();
+  f.y.pop();
+  f.px.pop();
+  f.py.pop();
+  f.vx.pop();
+  f.vy.pop();
+  f.n = f.x.length;
+}
+
+function clampInside(f: Fluid, i: number) {
+  "worklet";
+  const m = f.s * 0.5;
+  if (f.x[i]! < m) f.x[i] = m;
+  else if (f.x[i]! > f.w - m) f.x[i] = f.w - m;
+  if (f.y[i]! < m) f.y[i] = m;
+  else if (f.y[i]! > f.h - m) f.y[i] = f.h - m;
+}
+
 export function fluidCreate(): Fluid {
   "worklet";
   return {
@@ -151,35 +192,6 @@ export function fluidSeed(f: Fluid, fill: number, gx: number, gy: number) {
   f.calm = 0;
 }
 
-function add(f: Fluid, x: number, y: number, vx: number, vy: number) {
-  "worklet";
-  f.x.push(x);
-  f.y.push(y);
-  f.px.push(x);
-  f.py.push(y);
-  f.vx.push(vx);
-  f.vy.push(vy);
-  f.n = f.x.length;
-}
-
-function removeAt(f: Fluid, i: number) {
-  "worklet";
-  const last = f.n - 1;
-  f.x[i] = f.x[last]!;
-  f.y[i] = f.y[last]!;
-  f.px[i] = f.px[last]!;
-  f.py[i] = f.py[last]!;
-  f.vx[i] = f.vx[last]!;
-  f.vy[i] = f.vy[last]!;
-  f.x.pop();
-  f.y.pop();
-  f.px.pop();
-  f.py.pop();
-  f.vx.pop();
-  f.vy.pop();
-  f.n = f.x.length;
-}
-
 /**
  * Moves toward `fill` a few particles a frame: new water pours in from the top (against gravity),
  * removed water leaves from the surface. Returns true while it is still changing.
@@ -227,15 +239,6 @@ export function fluidImpulse(f: Fluid, ix: number, iy: number) {
     f.vy[i] = f.vy[i]! + iy * k;
   }
   f.calm = 0;
-}
-
-function clampInside(f: Fluid, i: number) {
-  "worklet";
-  const m = f.s * 0.5;
-  if (f.x[i]! < m) f.x[i] = m;
-  else if (f.x[i]! > f.w - m) f.x[i] = f.w - m;
-  if (f.y[i]! < m) f.y[i] = m;
-  else if (f.y[i]! > f.h - m) f.y[i] = f.h - m;
 }
 
 /**

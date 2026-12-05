@@ -12,7 +12,6 @@ import {
   adjustSession,
   buildWeek,
   doseFor,
-  freeSampleDate,
   EXERCISE_BY_SLUG,
   fuelStatus,
   nextTarget,
@@ -185,24 +184,16 @@ export class WorkoutsService {
   }
 
   /**
-   * POST /workouts/logs: save one exercise's sets for the user's today. The free plan gets one full
-   * sample session a week (product decision 2026-11-28, `freeSampleDate` of the training week):
-   * on any other day logging sets is Premium (402), so the free taste holds server-side too.
+   * POST /workouts/logs: save one exercise's sets for the user's today. Every workout is Premium
+   * (2026-12-05, no free sample session any more): the free plan gets 402, so the lock holds
+   * server-side too.
    */
   async log(userId: string, input: WorkoutLogInput) {
     const [today, { workouts: premium }] = await Promise.all([
       this.users.today(userId),
       this.billing.limits(userId),
     ]);
-    if (!premium) {
-      const planned = await this.planner.week(
-        userId,
-        weekStart(today),
-        this.context(userId, today),
-      );
-      if (!planned || freeSampleDate(planned.week.days) !== ymd(today))
-        throw proRequired("workouts", "Full workouts every day are part of FITR8 Premium.");
-    }
+    if (!premium) throw proRequired("workouts", "Workouts are part of FITR8 Premium.");
     return this.logExercise(userId, input, today);
   }
 

@@ -81,14 +81,12 @@ export function DayHero({
   today,
   restDay,
   preview = false,
-  sampleDate = null,
 }: {
   day: TrainingDayDto;
   today: string;
   restDay: RestDayCardio;
-  /** Free preview: gym sessions other than the week's sample explain Premium. */
+  /** Free preview: every session explains Premium instead of starting. */
   preview?: boolean;
-  sampleDate?: string | null;
 }) {
   const c = useColors();
   const styles = useStyles();
@@ -114,15 +112,10 @@ export function DayHero({
     );
   }
 
-  const sample = preview && day.date === sampleDate;
-  const base = dayAction(day, isToday);
-  // Free preview: the sample session runs in full; other gym sessions are part of Premium.
-  const action =
-    preview && day.type === "gym" && !sample
-      ? { label: "Part of Premium", onPress: () => openPremium("workouts") }
-      : base && sample && day.type === "gym"
-        ? { ...base, label: "Start free workout" }
-        : base;
+  // Free preview: every session is part of Premium (2026-12-05).
+  const action = preview
+    ? { label: "Part of Premium", onPress: () => openPremium("workouts") }
+    : dayAction(day, isToday);
   const logged = day.logs.length > 0;
   const chips: { icon: LucideIcon; text: string }[] = [{ icon: Flame, text: `${kcalText(day.kcal)} kcal` }];
   if (day.gym && day.gym.exercises > 0) chips.push({ icon: ListOrdered, text: `${day.gym.exercises} exercises` });
@@ -133,11 +126,7 @@ export function DayHero({
   return (
     <View style={styles.card}>
       <Glow tone="lime" opacity={0.7} left={6} bottom={-59} />
-      <Head
-        label={sample ? `${cardLabel(day, isToday)} · Free this week` : cardLabel(day, isToday)}
-        title={sessionHeadline(day)}
-        icon={Icon}
-      />
+      <Head label={cardLabel(day, isToday)} title={sessionHeadline(day)} icon={Icon} />
       <View style={styles.chips}>
         {chips.map((chip) => (
           <Chip key={chip.text} icon={chip.icon} text={chip.text} />

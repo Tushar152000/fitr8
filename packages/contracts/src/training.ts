@@ -196,10 +196,14 @@ export interface TrainingWeekDto {
    */
   restDay: RestDayCardio;
   /**
-   * Free plan (2026-11-28): true when this is the preview — current week only, gym days cut to
-   * their first two exercises (see `lockedExercises`), no recovery. False on Premium.
+   * Free plan: true when this is the preview — current week only, read-only (every session is
+   * Premium since 2026-12-05), gym days cut to their first two exercises (see `lockedExercises`),
+   * no recovery. False on Premium.
    */
   preview: boolean;
-  /** Free plan: the week's one full sample session (first non-rest day), else null. Null on Premium. */
+  /**
+   * Always null since 2026-12-05 (the free sample session is gone); kept so older app builds that
+   * read it treat every session as Premium.
+   */
   sampleDate: string | null;
 }

@@ -94,8 +94,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   /** A lifetime entitlement: the user has FITR8 Premium. */
   const premium = async (userId: string) => {
     await prisma.entitlement.upsert({
-      where: { userId },
-      create: { userId, lifetime: true, store: "TEST", syncedAt: new Date() },
+      where: { userId_source: { userId, source: "TEST" } },
+      create: { userId, source: "TEST", lifetime: true, store: "TEST", syncedAt: new Date() },
       update: { lifetime: true },
     });
   };

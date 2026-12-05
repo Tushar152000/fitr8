@@ -500,7 +500,6 @@ function Ready({ week }: { week: TrainingWeekDto }) {
   const c = useColors();
   const styles = useStyles();
   const reduce = useReducedMotion();
-  const sample = week.preview ? week.days.find((d) => d.date === week.sampleDate) : undefined;
   const dayIcon = (type: string): ComponentType<IconProps> =>
     type === "rest" ? Clock : (TYPE_ICON[type as TrainingType] ?? (type === "hiit" ? Activity : Dumbbell));
   return (
@@ -542,10 +541,10 @@ function Ready({ week }: { week: TrainingWeekDto }) {
           {week.coachNote}
         </Text>
       </Animated.View>
-      {sample && (
+      {week.preview && (
         <Animated.View entering={reduce ? undefined : FadeIn.delay(1100).duration(400)}>
           <Text variant="labelMedium" color={c.brandText} center>
-            {sample.weekday}&apos;s {sample.title.toLowerCase()} is free in full this week.
+            This is a preview. Starting and logging workouts is part of Premium.
           </Text>
         </Animated.View>
       )}

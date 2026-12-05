@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { AdminUserDetailDto, AdminUsersOverviewDto } from "@fitr8/contracts";
 import { ACTIVE_WINDOWS, dailyCounts, usersAdminCan } from "@fitr8/domain/users-admin";
+import { bestAccess } from "@fitr8/domain/billing";
 import { AppError, notFound } from "../../common/errors.js";
 import { UsersService } from "./users.service.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -41,9 +42,14 @@ export class UsersAdminService {
     const [users, onboarded, premium, day, week, month, webWeek, appWeek] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.profile.count({ where: { onboardedAt: { not: null } } }),
-      this.prisma.entitlement.count({
-        where: { OR: [{ lifetime: true }, { proUntil: { gt: now } }] },
-      }),
+      // People, not rows: someone can have Premium from the website and a store at once.
+      this.prisma.entitlement
+        .findMany({
+          where: { OR: [{ lifetime: true }, { proUntil: { gt: now } }] },
+          distinct: ["userId"],
+          select: { userId: true },
+        })
+        .then((rows) => rows.length),
       activeSince(ago(ACTIVE_WINDOWS.day)),
       activeSince(ago(ACTIVE_WINDOWS.week)),
       activeSince(ago(ACTIVE_WINDOWS.month)),
@@ -158,10 +164,12 @@ export class UsersAdminService {
         where: { userId: id },
         select: { onboardedAt: true, timezone: true },
       }),
-      this.prisma.entitlement.findUnique({
-        where: { userId: id },
-        select: { store: true, lifetime: true, proUntil: true, willRenew: true },
-      }),
+      this.prisma.entitlement
+        .findMany({
+          where: { userId: id },
+          select: { store: true, lifetime: true, proUntil: true, willRenew: true },
+        })
+        .then((rows) => bestAccess(rows, now)),
       this.prisma.goal.findFirst({
         where: { userId: id, status: "ACTIVE" },
         orderBy: { createdAt: "desc" },

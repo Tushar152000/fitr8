@@ -11,12 +11,37 @@ import { createTestApp, type TestApp } from "./support/app.js";
 const WEBHOOK_SECRET = "test-razorpay-webhook-secret";
 const TEAM = "team.member@test.fitlens";
 const DAY = 86_400_000;
+const STORE_HOOK_AUTH = "Bearer test-store-webhook";
+
+/** A RevenueCat (App Store / Google Play) event for this user, as its webhook sends it. */
+const storeEvent = (userId: string, type: string, over: Record<string, unknown> = {}) =>
+  t
+    .http()
+    .post("/api/billing/revenuecat")
+    .set("Authorization", STORE_HOOK_AUTH)
+    .send({
+      api_version: "1.0",
+      event: {
+        id: randomUUID(),
+        type,
+        app_user_id: userId,
+        entitlement_ids: ["pro"],
+        product_id: "fitr8_pro_monthly",
+        store: "PLAY_STORE",
+        environment: "SANDBOX",
+        event_timestamp_ms: Date.now(),
+        expiration_at_ms: Date.now() + 30 * DAY,
+        ...over,
+      },
+    })
+    .expect(200);
 
 let t: TestApp;
 beforeAll(async () => {
   t = await createTestApp({
     env: {
       RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      REVENUECAT_WEBHOOK_AUTH: STORE_HOOK_AUTH,
       BILLING_TEAM_EMAILS: `${TEAM};other@test.fitlens`,
     },
   });
@@ -242,11 +267,14 @@ describe("website Premium: trial, charges and lock", () => {
     });
     await t.prisma.entitlement.update({
       where: {
-        userId: (
-          await t.prisma.razorpaySubscription.findUniqueOrThrow({
-            where: { id: sub.subscriptionId },
-          })
-        ).userId,
+        userId_source: {
+          userId: (
+            await t.prisma.razorpaySubscription.findUniqueOrThrow({
+              where: { id: sub.subscriptionId },
+            })
+          ).userId,
+          source: "WEB",
+        },
       },
       data: { proUntil: new Date(Date.now() - 1000) },
     });
@@ -315,6 +343,49 @@ describe("website Premium: cancel and come back", () => {
       (await t.prisma.razorpaySubscription.findUniqueOrThrow({ where: { id: sub.subscriptionId } }))
         .status,
     ).toBe("cancelled");
+  });
+});
+
+describe("website and app Premium on one account", () => {
+  it("an app purchase never ends website Premium, and the website refuses to charge twice", async () => {
+    const { userId, agent } = await t.signIn();
+    // Premium bought in the app (Google Play), renewing.
+    await storeEvent(userId, "INITIAL_PURCHASE");
+    expect((await agent.get("/api/billing").expect(200)).body).toMatchObject({
+      plan: "PRO",
+      store: "PLAY_STORE",
+    });
+    // The website won't sell a second subscription.
+    const refused = await agent
+      .post("/api/billing/web/subscribe")
+      .send({ period: "month" })
+      .expect(409);
+    expect(refused.body).toMatchObject({
+      error: "You already have FITR8 Premium through Google Play.",
+      details: { store: "PLAY_STORE" },
+    });
+
+    // Cancelled in Google Play (ends in 10 days): the website plan starts charging when it ends.
+    const storeEnds = Date.now() + 10 * DAY;
+    await storeEvent(userId, "CANCELLATION", { expiration_at_ms: storeEnds });
+    const sub = await agent.post("/api/billing/web/subscribe").send({ period: "year" }).expect(201);
+    expect(sub.body).toMatchObject({ amountPaise: 0, trialDays: 0 });
+    const startAt = t.razorpay.subs.get(sub.body.subscriptionId)!.startAt!;
+    expect(Math.abs(startAt.getTime() - storeEnds)).toBeLessThan(60_000);
+  });
+
+  it("website Premium survives the store saying the app purchase ended", async () => {
+    const { userId, agent } = await t.signIn();
+    await checkout(agent, "month", (id) => {
+      t.razorpay.update(id, { status: "active", currentEnd: new Date(Date.now() + 40 * DAY) });
+      t.razorpay.pay(id, 18_900);
+    });
+    // A store purchase that later expires (refund): only the store's Premium ends.
+    await storeEvent(userId, "INITIAL_PURCHASE");
+    await storeEvent(userId, "EXPIRATION", { expiration_at_ms: Date.now() - 1000 });
+    const billing = (await agent.get("/api/billing").expect(200)).body;
+    expect(billing).toMatchObject({ plan: "PRO", store: "RAZORPAY", webStatus: "active" });
+    expect(await t.prisma.entitlement.count({ where: { userId } })).toBe(2);
   });
 });
 

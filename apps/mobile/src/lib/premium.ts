@@ -1,7 +1,7 @@
 import type { AnalyticsEvents, BillingDto, PremiumFeature, ProRequiredDetails } from "@fitr8/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { ApiError } from "./api";
 import { billingQuery } from "./queries";
 import { knownPlan } from "./known-plan";
@@ -14,11 +14,10 @@ export type { PremiumFeature };
  * the app only uses them to explain a Premium feature *before* a call that would fail, so a free user
  * taps it and sees what it does instead of an error.
  *
- * The app sells nothing (owner decision 2026-12-02, App Store 3.1.1 / 3.1.3 and Google Play payments
- * policy): Premium is bought outside the app and reaches it only through the server entitlement. So
- * no prices, no buy / trial / restore / manage-subscription actions and no text pointing to where
- * Premium is sold, anywhere in the app. The Premium screen (`app/pro.tsx`) is informational with a
- * neutral "Check again" (POST /api/billing/refresh).
+ * Premium is sold in the app through the App Store / Google Play (2026-12-05, `lib/purchases.ts`,
+ * the Premium screen `app/pro.tsx`) and also on the website; whatever was bought unlocks the account
+ * through the server entitlement. The app never mentions the website or its prices (App Store
+ * 3.1.1 / 3.1.3 anti-steering, Google Play payments policy): store prices only, from the store.
  */
 
 /** Is this feature outside the user's plan? `count` = how many they already have (reminders). */
@@ -143,4 +142,18 @@ export function handlePremiumError(err: unknown, context?: LogContext): boolean 
   if (!feature) return false;
   openPremium(feature, context);
   return true;
+}
+
+/**
+ * Every workout is Premium (2026-12-05): a screen that runs a session (focus mode, the briefing)
+ * swaps itself for the Premium screen when the plan says the Workout tab is locked. The server
+ * refuses logging anyway (402); this keeps a free user from going through a session first.
+ */
+export function useWorkoutsGate(): boolean {
+  const { locked } = usePremium();
+  const gated = locked("workouts");
+  useEffect(() => {
+    if (gated) router.replace({ pathname: "/pro", params: { source: "workout_tab" } });
+  }, [gated]);
+  return gated;
 }

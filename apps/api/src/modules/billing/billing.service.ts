@@ -8,6 +8,7 @@ import {
 import { Prisma } from "@fitr8/db";
 import {
   accessFromEvent,
+  bestAccess,
   dailyLimits,
   planOf,
   TEST_PURCHASE_DAYS,
@@ -69,15 +70,16 @@ export class BillingService {
   }
 
   /**
-   * The stored entitlement. Test-purchase rows (store TEST) count only while test purchases are on:
-   * once real payments are live, free Premium handed out while testing ends at once.
+   * The entitlement that decides the user's Premium (domain `bestAccess` over their sources: the
+   * website and the stores each keep a row). Test-purchase rows count only while test purchases are
+   * on: once real payments are live, free Premium handed out while testing ends at once.
    */
   private async entitlement(userId: string) {
-    const row = await this.prisma.entitlement.findUnique({
-      where: { userId },
+    const rows = await this.prisma.entitlement.findMany({
+      where: { userId, ...(this.testPurchases ? {} : { source: { not: "TEST" } }) },
       select: { proUntil: true, lifetime: true, willRenew: true, store: true, productId: true },
     });
-    return row?.store === "TEST" && !this.testPurchases ? null : row;
+    return bestAccess(rows);
   }
 
   async plan(userId: string): Promise<PlanName> {
@@ -145,8 +147,8 @@ export class BillingService {
       syncedAt: now,
     };
     await this.prisma.entitlement.upsert({
-      where: { userId },
-      create: { userId, ...data },
+      where: { userId_source: { userId, source: "TEST" } },
+      create: { userId, source: "TEST", ...data },
       update: data,
     });
     this.logger.log(`test purchase: ${period} for ${userId}`);
@@ -156,7 +158,7 @@ export class BillingService {
   /** DELETE /billing/test-purchase: end a test purchase (back to Free). Store purchases are untouched. */
   async endTestPurchase(userId: string): Promise<BillingDto> {
     if (!this.testPurchases) throw new AppError(404, "Test purchases are off.");
-    await this.prisma.entitlement.deleteMany({ where: { userId, store: "TEST" } });
+    await this.prisma.entitlement.deleteMany({ where: { userId, source: "TEST" } });
     return this.billing(userId);
   }
 
@@ -240,17 +242,22 @@ export class BillingService {
       const { productId, store, periodType, environment, ...change } = access;
       await this.apply(userId, change, now, { productId, store, periodType, environment });
     } else {
-      // No Pro at RevenueCat: end any access we stored (refund, expiry, transfer away).
+      // No Pro at RevenueCat: end the store access we stored (refund, expiry, transfer away). The
+      // website's Premium is its own row and stays.
       await this.prisma.entitlement.updateMany({
-        where: { userId },
+        where: { userId, source: "STORE" },
         data: { proUntil: null, lifetime: false, willRenew: false, syncedAt: now },
       });
     }
   }
 
-  /** Stores an access change unless a newer one is already stored. Unknown users are ignored. */
+  /**
+   * Stores a store (RevenueCat) access change unless a newer one is already stored. Only the
+   * user's STORE row: website Premium is never touched. Unknown users are ignored.
+   */
   private async apply(userId: string, change: AccessChange, at: Date, meta: Meta) {
-    const current = await this.prisma.entitlement.findUnique({ where: { userId } });
+    const key = { userId, source: "STORE" };
+    const current = await this.prisma.entitlement.findUnique({ where: { userId_source: key } });
     if (current && current.syncedAt > at) return;
     const data = {
       proUntil: change.proUntil,
@@ -264,8 +271,8 @@ export class BillingService {
     };
     try {
       await this.prisma.entitlement.upsert({
-        where: { userId },
-        create: { userId, ...data },
+        where: { userId_source: key },
+        create: { ...key, ...data },
         update: data,
       });
     } catch (err) {

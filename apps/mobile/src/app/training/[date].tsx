@@ -17,6 +17,7 @@ import { StepList } from "@/components/workout/step-list";
 import { track } from "@/lib/analytics";
 import { weekdayName } from "@/lib/dates";
 import { recentDays } from "@/lib/meal-param";
+import { openPremium } from "@/lib/premium";
 import { trainingWeekQuery } from "@/lib/queries";
 import { DAY_LABEL, EFFORT_LABEL, kcalText, SESSION_VERB } from "@/lib/training";
 import { makeStyles, radius, useColors } from "@/lib/theme";
@@ -43,16 +44,27 @@ export default function TrainingDayScreen() {
         <QueryError error={week.error ?? new Error("That day isn't in your plan.")} onRetry={() => week.refetch()} />
       </Screen>
     );
-  return <DayDetail day={day} today={week.data.today} autoStart={start === "1"} />;
+  return <DayDetail day={day} today={week.data.today} autoStart={start === "1"} preview={week.data.preview} />;
 }
 
-function DayDetail({ day, today, autoStart }: { day: TrainingDayDto; today: string; autoStart: boolean }) {
+function DayDetail({
+  day,
+  today,
+  autoStart,
+  preview,
+}: {
+  day: TrainingDayDto;
+  today: string;
+  autoStart: boolean;
+  /** Free plan: every session is part of Premium (2026-12-05), so no timer and no logging. */
+  preview: boolean;
+}) {
   const c = useColors();
   const styles = useStyles();
   const verbs = SESSION_VERB[day.type];
   // Sessions can be done and logged today or on the last 7 days (the API's window).
-  const loggable = recentDays().includes(day.date);
-  const canStart = Boolean(verbs) && day.date === today && day.blocks.length > 0;
+  const loggable = !preview && recentDays().includes(day.date);
+  const canStart = !preview && Boolean(verbs) && day.date === today && day.blocks.length > 0;
   // A session left mid-way today reopens straight into its timer. "start=1" (Start flow, the live
   // bar) starts one, but not once this session is logged: an old "done" notification still in the
   // tray (it used to link here with start=1) must not begin a second one.
@@ -113,7 +125,9 @@ function DayDetail({ day, today, autoStart }: { day: TrainingDayDto; today: stri
             // Slide to start, like answering a call (2026-11-28).
             <SlideToStart label={`Slide to ${verbs.start.toLowerCase()}`} onComplete={() => setTimerOn(true)} />
           )}
-          {loggable ? (
+          {preview ? (
+            <Button onPress={() => openPremium("workouts")}>Part of Premium</Button>
+          ) : loggable ? (
             <Button variant="secondary" onPress={() => setLogOpen(true)}>
               {day.logs.length ? "Change what you logged" : verbs.did}
             </Button>

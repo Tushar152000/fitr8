@@ -142,7 +142,7 @@ model User {
   razorpaySubscriptions RazorpaySubscription[]
   coachChats        CoachConversation[]
   coachMemories     CoachMemory[]
-  entitlement       Entitlement?
+  entitlements      Entitlement[]
   savedMeals        SavedMeal[]
   reminders         Reminder[]
   staffMember       StaffMember?
@@ -941,8 +941,12 @@ model SupportQuestion {
 }
 
 /// FITR8 Pro access from RevenueCat, one row per user who has ever subscribed. Owned by `billing`.
+/// Premium per user and source (2026-12-05): the website (Razorpay) and the stores (RevenueCat) each
+/// write their own row, so one never overwrites the other. The user is Premium when any row is.
 model Entitlement {
-  userId      String    @id
+  userId      String
+  /// STORE (App Store / Google Play through RevenueCat), WEB (Razorpay) or TEST (test purchases)
+  source      String
   /// Pro until this moment (store expiry, or the billing grace period). Ignored when `lifetime`.
   proUntil    DateTime?
   lifetime    Boolean   @default(false)
@@ -960,6 +964,8 @@ model Entitlement {
   updatedAt   DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, source])
 
   @@map("entitlements")
 }

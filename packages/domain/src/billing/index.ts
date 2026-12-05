@@ -19,6 +19,47 @@ export function isPro(access: ProAccess | null | undefined, now = new Date()): b
 export const planOf = (access: ProAccess | null | undefined, now = new Date()): Plan =>
   isPro(access, now) ? "PRO" : "FREE";
 
+/**
+ * Where a user's Premium comes from (2026-12-05): each source keeps its own entitlement, so the
+ * website and the stores never overwrite each other. STORE = App Store / Google Play (RevenueCat),
+ * WEB = the website (Razorpay), TEST = one-tap test purchases (development only).
+ */
+export type EntitlementSource = "STORE" | "WEB" | "TEST";
+
+/** The source a stored `store` value belongs to (RAZORPAY → WEB, TEST → TEST, any store → STORE). */
+export function sourceOfStore(store: string | null | undefined): EntitlementSource {
+  if (store === "RAZORPAY") return "WEB";
+  if (store === "TEST") return "TEST";
+  return "STORE";
+}
+
+/**
+ * The entitlement that decides a user's Premium when they have several: lifetime first, then the
+ * active one that lasts longest. With none active, the one that ended last (for "Premium ended" /
+ * "a payment is due"). Null for no rows.
+ */
+export function bestAccess<T extends ProAccess>(rows: readonly T[], now = new Date()): T | null {
+  const until = (r: T) => r.proUntil?.getTime() ?? -Infinity;
+  let best: T | null = null;
+  for (const r of rows) {
+    if (!best) {
+      best = r;
+      continue;
+    }
+    const [a, b] = [isPro(r, now), isPro(best, now)];
+    if (a !== b) {
+      if (a) best = r;
+      continue;
+    }
+    if (r.lifetime !== best.lifetime) {
+      if (r.lifetime) best = r;
+      continue;
+    }
+    if (until(r) > until(best)) best = r;
+  }
+  return best;
+}
+
 // ── Limits ─────────────────────────────────────────────────────────────────
 
 /** Premium features a free user can hit; the app opens the Premium screen for each (docs/PREMIUM.md). */
