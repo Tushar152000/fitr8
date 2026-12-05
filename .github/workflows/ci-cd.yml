@@ -256,7 +256,6 @@ jobs:
           service_account: ${{ vars.GCP_DEPLOYER_SA }}
       - uses: google-github-actions/setup-gcloud@v3
       # Runs inside Google next to the database (Cloud SQL socket), so the database has no public access.
-      # Seeding foods/exercises is a separate, manual step (docs/RELEASE.md).
       - name: prisma migrate deploy
         run: >-
           gcloud run jobs deploy fitlens-migrate
@@ -267,6 +266,15 @@ jobs:
           --set-secrets=DATABASE_URL=DATABASE_URL:latest
           --max-retries=0 --task-timeout=10m
           --execute-now --wait
+      # Reference data from the repo on every deploy (idempotent upserts: foods, exercises, coach
+      # knowledge notes, the website help bot's FAQ), so content edits go live with the code. Without
+      # this the help bot answered nothing in production (its FAQ was never seeded). User data untouched.
+      - name: prisma db seed
+        run: >-
+          gcloud run jobs execute fitlens-migrate
+          --project="${{ vars.GCP_PROJECT_ID }}" --region="${{ vars.GCP_REGION }}"
+          --args=npx,prisma,db,seed
+          --wait
 
   api:
     name: "Deploy: API (Cloud Run)"
@@ -295,7 +303,13 @@ jobs:
         env:
           AI_PROVIDER: ${{ vars.AI_PROVIDER || 'openai' }}
           APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
-          REVENUECAT: ${{ vars.REVENUECAT_ENABLED }}
+          # In-app Premium (docs/STORE.md): App Store needs its three APPLE_IAP_* secrets and the
+          # app's numeric Apple ID; Google Play reads with the runtime service account (invited in
+          # Play Console) and receives Pub/Sub pushes signed as GOOGLE_RTDN_SERVICE_ACCOUNT.
+          APP_STORE_IAP: ${{ vars.APP_STORE_IAP_ENABLED }}
+          APPLE_APP_APPLE_ID: ${{ vars.APPLE_APP_APPLE_ID }}
+          GOOGLE_PLAY: ${{ vars.GOOGLE_PLAY_ENABLED }}
+          GOOGLE_RTDN_SERVICE_ACCOUNT: ${{ vars.GOOGLE_RTDN_SERVICE_ACCOUNT }}
           # Website Premium (Razorpay): its three secrets must exist in Secret Manager.
           RAZORPAY: ${{ vars.RAZORPAY_ENABLED }}
           # Sign in with Apple on the website (Services ID, e.g. com.fitr8.web); needs the Apple key.
@@ -337,9 +351,17 @@ jobs:
             secrets+=",RAZORPAY_KEY_ID=RAZORPAY_KEY_ID:latest,RAZORPAY_KEY_SECRET=RAZORPAY_KEY_SECRET:latest"
             secrets+=",RAZORPAY_WEBHOOK_SECRET=RAZORPAY_WEBHOOK_SECRET:latest"
           fi
-          if [ "$REVENUECAT" = true ]; then
-            secrets+=",REVENUECAT_WEBHOOK_AUTH=REVENUECAT_WEBHOOK_AUTH:latest"
-            secrets+=",REVENUECAT_SECRET_KEY=REVENUECAT_SECRET_KEY:latest"
+          if [ "$APP_STORE_IAP" = true ]; then
+            envs+=",APPLE_APP_APPLE_ID=$APPLE_APP_APPLE_ID"
+            secrets+=",APPLE_IAP_KEY_ID=APPLE_IAP_KEY_ID:latest,APPLE_IAP_ISSUER_ID=APPLE_IAP_ISSUER_ID:latest"
+            secrets+=",APPLE_IAP_PRIVATE_KEY=APPLE_IAP_PRIVATE_KEY:latest"
+          fi
+          if [ "$GOOGLE_PLAY" = true ]; then
+            envs+=",GOOGLE_PLAY_CREDENTIALS=metadata"
+            if [ -n "$GOOGLE_RTDN_SERVICE_ACCOUNT" ]; then
+              envs+=",GOOGLE_RTDN_AUDIENCE=${{ vars.API_PUBLIC_URL }}/api/billing/google"
+              envs+=",GOOGLE_RTDN_SERVICE_ACCOUNT=$GOOGLE_RTDN_SERVICE_ACCOUNT"
+            fi
           fi
           # Website contact form email (Gmail SMTP with an app password).
           if [ -n "$SMTP_USER" ]; then
@@ -516,7 +538,7 @@ jobs:
       - if: steps.changed.outputs.app == 'true'
         run: pnpm install --frozen-lockfile && pnpm turbo run build --filter=@fitr8/contracts
 
-      # --environment loads the EAS environment variables (RevenueCat keys, API URL) into the bundle,
+      # --environment loads the EAS environment variables (API URL) into the bundle,
       # exactly as a store build of that profile would. The commit message goes in through env, never
       # pasted into the script (quotes broke it; inlined text is a script-injection risk).
       - name: Publish update
@@ -533,7 +555,7 @@ jobs:
   # Run from Actions → CI/CD → Run workflow → "Store build". Needed when native code changed (a new
   # Expo module, permission or SDK): bump `version` in apps/mobile/app.json first, since OTA updates
   # only reach builds with the same runtime version. Needs: secret EXPO_TOKEN; EAS environment
-  # variables per profile (EXPO_PUBLIC_REVENUECAT_*); store credentials and submit settings in EAS.
+  # variables per profile; store credentials and submit settings in EAS.
   store-build:
     name: "Store build (${{ inputs.store_build }}, ${{ inputs.store_profile }})"
     needs: check

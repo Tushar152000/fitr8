@@ -73,7 +73,7 @@ The seed loads two sets of generic foods (packaged foods come from the barcode s
 
 ## 3. First deploy and seed
 
-Push to `main` (or run **Deploy** manually). The workflow creates the job and service on first run. Then seed foods and exercises (idempotent upserts; run it again after a release that changes `packages/db/prisma/seed.ts`, `prisma/data/indb.json` or `prisma/data/knowledge/`):
+Push to `main` (or run **Deploy** manually). The workflow creates the job and service on first run, and since 2026-12-05 runs the seed after every migration (step "prisma db seed": foods, exercises, coach notes, help-bot FAQ; idempotent upserts). To seed by hand:
 
 ```bash
 gcloud run jobs execute fitlens-migrate --project=fitlens-prod --region=asia-south1 --args=npx,prisma,db,seed --wait
