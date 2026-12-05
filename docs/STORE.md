@@ -69,7 +69,7 @@ that lack the native code and can crash them. 0.2.0 added `react-native-purchase
 - **Apple:** reviewers can tap **Continue with Apple** with their own Apple ID and complete
   onboarding. Add to Review Notes: "Sign in with Apple or Google. After a 4-step onboarding the
   app shows today's targets. Photo meal scanning needs a real meal photo; typing a meal (e.g. '2
-  roti, 1 bowl dal') works without one. Photo, barcode and label scanning and the AI coach are FITR8 Premium features; free accounts see what they do but can't use them."
+  roti, 1 bowl dal') works without one. Photo, barcode and label scanning, the AI coach and workouts are FITR8 Premium features; free accounts see what they do and can buy Premium (monthly or yearly auto-renewing subscription, 30-day free trial) from any locked feature or Profile → Get Premium. Sandbox purchases work; Restore is on the Premium screen."
 - **Google Play (App access):** create a Google account just for reviewers (e.g.
   `fitr8.review@gmail.com`, no 2-step verification, strong password), sign in once in the app and
   finish onboarding, then enter its email and password under App content → App access with the
@@ -100,7 +100,7 @@ that lack the native code and can crash them. 0.2.0 added `react-native-purchase
 
 ## 7. Privacy answers (from what the code collects)
 
-Keep this table aligned with `/privacy`. Nothing is used for tracking or advertising; nothing is sold. AI requests may be processed by the configured OpenAI or Anthropic provider. When subscriptions are enabled, RevenueCat and the relevant app store process purchase-related identifiers and subscription status. The in-product CSV export currently covers confirmed meal items and weigh-ins only; it is not a complete account export.
+Keep this table aligned with `/privacy`. Nothing is used for tracking or advertising; nothing is sold. AI requests may be processed by the configured OpenAI or Anthropic provider. In-app subscriptions (since 2026-12-05): RevenueCat and the App Store / Google Play process purchase identifiers and subscription status, linked to the FITR8 account ID. Apple App Privacy: add **Purchases → Purchase History**, linked to the user, purpose **App Functionality**. Play Data safety: **Financial info → Purchase history**, collected, app functionality, not shared for advertising. The in-product CSV export currently covers confirmed meal items and weigh-ins only; it is not a complete account export.
 
 | Data                                                                                     | Collected                                                                                                                                                                | Linked to user | Purpose                               |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------------------------------------- |

@@ -1,14 +1,14 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
 import { CompareTable } from "@/components/premium/info/compare-table";
 import { FEATURES } from "@/components/premium/info/data";
 import { FeatureList } from "@/components/premium/info/feature-list";
 import { PremiumHero } from "@/components/premium/info/hero";
-import { Button, PageHeader, Screen, Text } from "@/components/ui";
+import { PlanPicker } from "@/components/premium/info/plan-picker";
+import { CheckFooter, PurchaseFooter } from "@/components/premium/info/purchase-footer";
+import { PageHeader, Screen } from "@/components/ui";
 import { track } from "@/lib/analytics";
 import type { PremiumSource } from "@/lib/premium";
-import { useColors } from "@/lib/theme";
 import { usePremiumScreen } from "@/lib/use-premium-screen";
 
 const SOURCES: PremiumSource[] = [
@@ -24,18 +24,14 @@ const SOURCES: PremiumSource[] = [
 ];
 
 /**
- * The Premium screen: informational only. The app sells nothing (owner decision 2026-12-02; App
- * Store 3.1.1 / 3.1.3, Google Play payments policy; see lib/premium.ts), so there are no prices, no
- * buy / trial / restore buttons and nothing that says where Premium is sold. It shows what Premium
- * adds (a preview of the feature the person came for, `?source=`), the features and the Free vs
- * Premium table, the account's plan and a neutral "Check again" that re-reads the server
- * (POST /api/billing/refresh): Premium on the account closes the screen and unlocks the feature.
- *
- * Never blocks: back and "Close" return to where the user was. Already Premium (a stale link, a
- * reload): usePremiumScreen leaves, back or to Profile.
+ * The Premium screen (docs/PREMIUM.md). It shows what Premium adds (a preview of the feature the
+ * person came for, `?source=`), and, in a build with store billing, sells it through the App Store /
+ * Google Play (2026-12-05): the plan picker (yearly first), one buy button with the store's terms,
+ * Restore, Terms, Privacy and an always-visible "Not now". Without store billing it only explains
+ * Premium and offers "Check again". Never blocks: back and "Not now" return to where the user was.
+ * Already Premium (a stale link, a purchase that just went through): usePremiumScreen leaves.
  */
 export default function ProScreen() {
-  const c = useColors();
   const params = useLocalSearchParams<{ source?: string }>();
   const source: PremiumSource = SOURCES.includes(params.source as PremiumSource)
     ? (params.source as PremiumSource)
@@ -51,35 +47,23 @@ export default function ProScreen() {
 
   if (screen.premium) return null;
 
-  const status =
-    screen.billing?.webStatus === "due" ? "Premium is paused: a payment is due." : "Your account is on the free plan.";
-
   return (
-    <Screen
-      footer={
-        <View style={{ gap: 8 }}>
-          <Text variant="labelMedium" color={c.ink2} center accessibilityLiveRegion="polite">
-            {screen.note ?? status}
-          </Text>
-          <Button height={50} variant="secondary" onPress={screen.check} loading={screen.checking}>
-            Check again
-          </Button>
-          <Text
-            variant="captionStrong"
-            color={c.ink2}
-            center
-            onPress={screen.close}
-            accessibilityRole="button"
-            suppressHighlighting
-            style={{ paddingVertical: 6 }}
-          >
-            Close
-          </Text>
-        </View>
-      }
-    >
+    <Screen footer={screen.sells ? <PurchaseFooter screen={screen} /> : <CheckFooter screen={screen} />}>
       <PageHeader eyebrow="FITR8" title="Premium" onBack={screen.close} />
       <PremiumHero source={source} />
+      {screen.sells && (
+        <PlanPicker
+          loading={screen.loadingPrices}
+          picked={screen.picked}
+          disabled={screen.busy !== null || screen.pending}
+          onPick={screen.pick}
+          saving={screen.saving}
+          perDayUnder={screen.perDayUnder}
+          perMonth={screen.perMonth}
+          yearPrice={screen.yearPrice}
+          monthPrice={screen.monthPrice}
+        />
+      )}
       <FeatureList
         open={open}
         onExpand={(key) => {

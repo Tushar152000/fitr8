@@ -1,19 +1,20 @@
 import type { BillingDto } from "@fitr8/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Crown } from "lucide-react-native";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { MovingGradient, PillButton, ProgressFill, StatusPill, Text } from "@/components/ui";
 import { openPremiumScreen } from "@/lib/premium";
+import { manageSubscriptionUrl, purchasesAvailable, thisStore } from "@/lib/purchases";
 import { threeLetterMonths } from "@/lib/profile-summary";
 import { billingQuery, usageQuery } from "@/lib/queries";
 import { makeStyles, radius, useColors } from "@/lib/theme";
 
 /**
- * Frame 8's plan card under the header (white card, Elevation/Card). Status only: the app sells
- * nothing (lib/premium.ts), so there is no upgrade, trial, restore or manage-subscription action and
- * no price. Free: crown tile, "Free plan", which features are Premium and "About Premium" (the
- * informational screen, with "Check again"). Premium: crown tile + "Fitr8 Premium" + an "Active" tag,
- * a neutral status line from `webStatus` / `proUntil`, the plan and today's photo scans.
+ * Frame 8's plan card under the header (white card, Elevation/Card). Free: crown tile, "Free plan",
+ * which features are Premium and "Get Premium" (the Premium screen; "About Premium" in a build that
+ * doesn't sell). Premium: crown tile + "Fitr8 Premium" + an "Active" tag, the status line, the plan,
+ * today's photo scans and, for Premium bought in this phone's store, "Manage subscription" (the
+ * store's own page; the stores require it to be easy to find). Nothing points to the website.
  * `pro` (from /api/me) is only the fallback until GET /api/billing has loaded.
  */
 export function PlanCard({ pro }: { pro: boolean }) {
@@ -63,8 +64,8 @@ function FreeCard({ billing }: { billing: BillingDto | undefined }) {
         </Text>
       )}
       <PillButton
-        variant="soft"
-        label="About Premium"
+        variant={purchasesAvailable ? "primary" : "soft"}
+        label={purchasesAvailable ? "Get Premium" : "About Premium"}
         onPress={() => openPremiumScreen("profile")}
         style={styles.action}
       />
@@ -130,6 +131,14 @@ function PremiumCard({ billing: b }: { billing: BillingDto | undefined }) {
             </View>
           )}
         </View>
+      )}
+      {b?.store === thisStore && (
+        <PillButton
+          variant="soft"
+          label="Manage subscription"
+          onPress={() => void Linking.openURL(manageSubscriptionUrl).catch(() => undefined)}
+          style={styles.action}
+        />
       )}
     </View>
   );

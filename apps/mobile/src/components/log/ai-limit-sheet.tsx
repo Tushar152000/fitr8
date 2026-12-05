@@ -10,7 +10,7 @@ export type ScanUsage = UsageDto;
 
 /**
  * Design 9c: shown on HTTP 429 from a photo scan. Typing a meal is always free. Free plan: what
- * Premium includes, as information only (the app sells nothing, lib/premium.ts).
+ * Premium includes, (the Premium screen sells it, lib/premium.ts).
  */
 export function AiLimitSheet({
   open,

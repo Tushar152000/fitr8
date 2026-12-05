@@ -1,12 +1,18 @@
 # FITR8 Premium
 
-Decided 2026-11-19 (replaces the 2026-10-13 plan of ₹199/month). **Since 2026-12-02 Premium is
-bought only on the website** (fitr8.com/premium, Razorpay subscriptions: UPI AutoPay or card) and
-unlocks in the app through the user's account. The phone app sells nothing: no prices, no buy
-buttons, no links or text pointing to the website (Apple 3.1.1 / 3.1.3 and Google Play payments
-policy). Review risk on iOS: Apple's 3.1.3(b) expects web-bought items to also be offered as in-app
-purchases for non-reader apps; if App Review objects, add Apple IAP on iPhone (RevenueCat code is
-still in the API).
+Decided 2026-11-19 (replaces the 2026-10-13 plan of ₹199/month). **Since 2026-12-05 Premium is sold
+in two places** (reverses the 2026-12-02 "the app sells nothing"):
+
+- **The website** (fitr8.com/premium, Razorpay subscriptions: UPI AutoPay or card): ₹189/month,
+  ₹1,999/year. About 2.4% in fees.
+- **The phone app** (App Store / Google Play through RevenueCat): ₹219/month, ₹2,299/year, set in the
+  store consoles. The stores take 15% (Apple Small Business Program, Google Play subscriptions), so
+  the higher price keeps about the same per sale.
+
+Whatever is bought unlocks the same FITR8 account everywhere. The app never mentions the website or
+its prices (Apple 3.1.1 / 3.1.3, Google Play payments policy); the website and emails may say the
+web price is lower. No dark patterns: "Not now" is always visible, cancelling is the store's own
+page (Apple 3.1.2 and 5.6, Google Play subscriptions policy, India's 2023 Dark Patterns Guidelines).
 
 ## Plans (what users see)
 
@@ -20,7 +26,7 @@ Essential fitness tracking for everyone.
 - **Reminders:** water and meal reminders, plus up to 3 of your own
 - **Health apps:** connect Apple Health or Health Connect (steps, heart rate, BMI, SpO2, sleep, recovery)
 
-### FITR8 Premium · ₹189/month or ₹1,999/year
+### FITR8 Premium · ₹189/month or ₹1,999/year on the website; ₹219 / ₹2,299 in the app
 
 More intelligence. Better guidance. Smarter fitness. Everything in Free, plus:
 
@@ -38,31 +44,43 @@ Cancel anytime; trial eligibility and renewal terms apply.
 
 ## Rules (what the code enforces)
 
-| What                                        | Free                                                                                   | Premium                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------- |
-| AI photo scans (meal + label)               | none                                                                                   | 10 a day                    |
-| Barcode scanning                            | none                                                                                   | ✓                           |
-| AI Coach messages                           | none                                                                                   | 40 a day                    |
-| Workout tab (weekly plan, runs, yoga, logs) | preview: this week, first 2 exercises per gym day, 1 full sample session, free logging | ✓                           |
-| Custom reminders                            | 3                                                                                      | unlimited (fair-use cap 50) |
-| Weekly / monthly reports                    | basic week view                                                                        | detailed                    |
-| Data export                                 | by email on request (free copy of all data, a user right)                              | CSV download in the app     |
-| Health app connection                       | ✓                                                                                      | ✓ + insights                |
+| What                                        | Free                                                                                | Premium                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------- |
+| AI photo scans (meal + label)               | none                                                                                | 10 a day                    |
+| Barcode scanning                            | none                                                                                | ✓                           |
+| AI Coach messages                           | none                                                                                | 40 a day                    |
+| Workout tab (weekly plan, runs, yoga, logs) | read-only preview: this week, first 2 exercises per gym day; no starting or logging | ✓                           |
+| Custom reminders                            | 3                                                                                   | unlimited (fair-use cap 50) |
+| Weekly / monthly reports                    | basic week view                                                                     | detailed                    |
+| Data export                                 | by email on request (free copy of all data, a user right)                           | CSV download in the app     |
+| Health app connection                       | ✓                                                                                   | ✓ + insights                |
 
 - **Every Premium feature opens the same Premium info screen** in the app when a free user taps it
   (barcode, photo scan, coach, workout plan, 4th reminder, insights, reports): what Premium
   includes, nothing to buy. Bought on the website, it unlocks in the app at once.
 - **No first-login paywall** in the app (since 2026-12-02).
-- **Profile:** the plan and its state; no upgrade or manage buttons in the app. Managing and
-  cancelling is on the website's `/premium`.
+- **Profile:** the plan and its state. Free: "Get Premium" (the Premium screen). Premium bought in
+  this phone's store: "Manage subscription" (the store's page). Website Premium: no link (it's
+  managed on the website, which the app never points to).
+- **One Premium per account, from any source (2026-12-05):** `entitlements` has one row per user
+  and source (`STORE` = RevenueCat, `WEB` = Razorpay, `TEST`); each source writes only its own row,
+  so a store refund never ends website Premium and the other way round. The plan is the best row
+  (`bestAccess`: active first, lifetime, then the one lasting longest).
+- **No double charges:** the app hides buying while the account is Premium (any source); the
+  website refuses a new subscription (409 "You already have FITR8 Premium through Google Play.")
+  while app Premium still renews, and when it's ending the website plan's first charge is the day
+  it ends. Deleting the account cancels website subscriptions; the app tells a store subscriber to
+  cancel in the store first (only Apple / Google can).
 - **Daily limits (2026-12-04):** a "day" is a usage window (`usage_windows`, `UsageWindowsService`)
   that opens with the first scan or message and resets at the user's next local midnight as it was
   when the window opened. Changing timezone (welcome back, onboarding, `PATCH /profile/timezone`)
   or deleting chats never resets it. A use is reserved atomically before the AI runs (parallel
   requests can't pass the limit); a scan is given back when the photo isn't food or a label, or
   when our read fails. `GET /usage` and the coach's "messages left" read the window.
-- **Free workout sample:** logging gym sets (`POST /workouts/logs`) on any day other than the
-  week's sample session is Premium (402); `GET /workouts/today` stays readable for the Today card.
+- **Every workout is Premium (2026-12-05):** free users see this week's plan as a read-only preview;
+  starting or logging any session (`POST /workouts/logs`, `POST /training/logs`) is Premium (402),
+  and the app shows "Part of Premium" instead of Start. No free sample session any more.
+  `GET /workouts/today` stays readable for the Today card.
 - **Always on:** the rules above apply to every user in every environment; there is no switch. Rules
   and tests: `packages/domain/src/billing` (`dailyLimits`, `isPro`, `accessFromEvent`).
 
@@ -116,7 +134,8 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
 - `/api/me.plan`, `/api/billing` (adds `webStatus`: trial | active | cancelling | due | ended),
   `/api/usage`, and every quota read the same entitlement. A Premium feature on the free plan
   returns **402** `{ reason: "pro_required", feature }`.
-- RevenueCat (store billing) code stays in the API, unused, in case Apple requires IAP on iPhone.
+- Store purchases: RevenueCat webhook `POST /api/billing/revenuecat` and `POST /api/billing/refresh`
+  (re-reads RevenueCat with `REVENUECAT_SECRET_KEY`) write the `STORE` row (`BillingService.apply`).
 
 ## Not built yet (to tackle one by one)
 
@@ -125,8 +144,7 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
 - [x] **Free taste of the Workout tab** (2026-11-28, replaces the locked 16a screen): free users set
       up training and see this week as a preview (`TrainingWeekDto.preview`): every day's title,
       minutes and status; gym days list their first 2 exercises (`lockedExercises` counts the rest);
-      the week's first non-rest day (`sampleDate`) is sent in full; no recovery. They can log and
-      undo their own sessions. Other weeks return 402 `workouts`. Rules in `@fitr8/domain/training`
+      no recovery. Since 2026-12-05 no sample session and no logging (every workout is Premium). Other weeks return 402 `workouts`. Rules in `@fitr8/domain/training`
       `free-preview.ts`.
 - [ ] **Log your own workout** for free users: pick exercises and enter sets, without the Premium plan.
 - [ ] **Workout history** screen (unlimited, all past sessions).
@@ -138,17 +156,25 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
 
 ## App
 
-- The app never sells: Premium features show a lock and open an informational Premium screen
-  (what Premium includes, "Check again" → `POST /api/billing/refresh`). No prices, no buy or trial
-  buttons, no store purchase, no restore, no website link. No first-login paywall.
-- Premium bought on the website shows when the app returns to the foreground (billing refetch) or
-  on Home pull-to-refresh. Profile shows the plan and its state (trial until, renews on, Premium
-  until, payment due) without saying where to manage it.
-- `react-native-purchases` stays installed but is never initialised (removing a native module needs
-  a store build).
-- **Store consoles:** nothing to set up. No subscriptions or in-app products in App Store Connect
-  or Play Console. Android builds block `com.android.vending.BILLING` (`app.json`
-  `blockedPermissions`, 2026-12-04) so the dormant SDK doesn't make Play see a billing app.
+- **Premium screen** (`app/pro.tsx`, `lib/use-premium-screen.ts`, `components/premium/info/`): what
+  Premium adds (the feature the user tapped first), the plan picker (yearly picked first, with its
+  per-month price and saving), one button ("Start your 30-day free trial" or "Get Premium · price"),
+  the terms the stores require under it (price, period, trial, auto-renewal, where to cancel),
+  then Restore · Terms · Privacy · Not now. Prices come from the store (RevenueCat offering
+  `default`), never from code.
+- **After paying:** the app asks the API to re-read the store (`POST /api/billing/refresh`, up to 4
+  tries over ~10 s) and unlocks only when the server says Premium. A charge the server hasn't seen
+  yet shows "Payment received. Premium is turning on" and swaps Buy for "Check again", so nobody pays
+  twice. Pending payments (Ask to Buy, a Google Play UPI / cash payment) show a waiting note.
+- **Purchases that finish later** (renewals, approvals, the app closed mid-purchase): `lib/purchases.ts`
+  checks RevenueCat on every app start and listens for updates; if the store says Premium but the
+  plan says Free, it asks the server to re-read and refetches everything gated.
+- **Sign-out** logs the purchaser out of RevenueCat so the next person on the phone doesn't inherit
+  Premium. **Restore** re-links the store account's purchase to the signed-in FITR8 account.
+- **Builds without store keys** (Expo Go, web preview): no buying; the Premium screen shows the
+  plan and "Check again".
+- **Android:** the Google Play billing permission is no longer blocked (`app.json`, 2026-12-05):
+  Google Play purchases need a **new Android store build**. iPhone builds already include the SDK.
 
 ## Setup (once, by you)
 
@@ -169,29 +195,33 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
    Razorpay test mode locally (`rzp_test_…` keys in `.env`; production refuses test keys).
 6. **Optional:** `BILLING_TEAM_EMAILS` env to change the ₹1 accounts.
 
-### Store billing (not used since 2026-12-02)
+### In-app purchase (App Store / Google Play, since 2026-12-05)
 
-The RevenueCat + App Store / Google Play setup below is kept for reference, in case Apple requires
-in-app purchase on iPhone.
-
-1. **Stores** (after the app exists in each store):
-   - App Store Connect → Subscriptions → group "FITR8 Premium" → `fitr8_pro_monthly` (₹189) and
-     `fitr8_pro_yearly` (₹1,999), each with a 30-day free-trial introductory offer. Paid Apps
-     agreement, tax and banking must be complete.
-   - Play Console → Monetize → Subscriptions → same two ids, base plans monthly / yearly, a 30-day
-     free-trial offer.
-2. **RevenueCat** (app.revenuecat.com): project FITR8 → add the iOS app (`com.fitr8.app`, App Store
-   Connect API key / in-app purchase key) and the Android app (Play service-account JSON) →
-   entitlement **`pro`** with both products → offering **`default`** with a Monthly and an Annual
-   package.
-3. **Webhook**: Integrations → Webhooks → URL `https://www.fitr8.com/api/billing/revenuecat`,
-   Authorization header value = a long random string.
-4. **API** (Cloud Run console, secrets via Secret Manager): `REVENUECAT_WEBHOOK_AUTH` (that string),
-   `REVENUECAT_SECRET_KEY` (RevenueCat → API keys → secret `sk_…`), optionally
-   `REVENUECAT_ENTITLEMENT` if not `pro`; GitHub variable `REVENUECAT_ENABLED=true` mounts them.
-5. **App** (EAS environment variables, then a new build): `EXPO_PUBLIC_REVENUECAT_IOS_KEY`
-   (`appl_…`) and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (`goog_…`); these public SDK keys are safe in
-   the app.
-6. Test with a sandbox / licence-tester account: buy, cancel, restore; check `GET /api/billing`.
-7. Deploy: test purchases switch off and real purchases take over. Test-Premium users keep Premium
-   until their 30/365 days end.
+1. **Apple:** join the **App Store Small Business Program** (15% instead of 30%). Paid Apps
+   agreement, tax and banking complete. App Store Connect → the app → Subscriptions → group
+   "FITR8 Premium" → `fitr8_pro_monthly` (₹219) and `fitr8_pro_yearly` (₹2,299), each with a
+   **30-day free trial** introductory offer, a display name, description and a review screenshot
+   of the Premium screen. Submit them **with** the app version that sells them.
+2. **Google:** Play Console → Monetize → Subscriptions → the same two ids, base plans monthly /
+   yearly (₹219 / ₹2,299), a 30-day free-trial offer. Payments profile complete.
+3. **RevenueCat** (app.revenuecat.com): project FITR8 → iOS app (`com.fitr8.app`, App Store Connect
+   in-app purchase key) and Android app (Play service-account JSON) → entitlement **`pro`** with both
+   products → offering **`default`** with a Monthly and an Annual package.
+4. **Webhook:** RevenueCat → Integrations → Webhooks → URL `https://api.fitr8.com/api/billing/revenuecat`,
+   Authorization header = a long random string.
+5. **API secrets** (Secret Manager, `infra/gcp/setup.sh`): `REVENUECAT_WEBHOOK_AUTH` (that string)
+   and `REVENUECAT_SECRET_KEY` (RevenueCat → API keys → secret `sk_…`; **required**: the app's
+   "Payment received → Premium on" check re-reads RevenueCat with it). GitHub variable
+   `REVENUECAT_ENABLED=true` mounts them.
+6. **App keys** (EAS environment variables for `preview` and `production`):
+   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` (`appl_…`), `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (`goog_…`).
+   Public SDK keys, safe in the app. Then a **new Android store build** (billing permission) and an
+   OTA update or build for iPhone.
+7. **Team testing (₹0, instead of the website's ₹1):** iPhone: TestFlight builds buy in Apple's
+   sandbox (no money, renewals every few minutes). Android: Play Console → Settings → License
+   testing → add the team Gmail addresses; their purchases are free test purchases. Test: buy
+   monthly, buy yearly, cancel, restore on a second phone, sign out and in as another account,
+   website + app on one account (website must refuse), refund.
+8. **App Review:** give the reviewer a free demo account (docs/STORE.md); sandbox purchases work
+   for them. The Premium screen must show price, period, trial and renewal before the button
+   (it does), and link Terms (EULA) and Privacy (it does).

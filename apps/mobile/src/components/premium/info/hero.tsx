@@ -33,7 +33,7 @@ const PREVIEW_TITLE: Record<Focus, string> = {
 /**
  * The Premium screen's first block: what Premium adds, a living preview of the feature the person
  * came for (photo scan, coach chat or the workout week, from `source`), then three lines with that
- * feature first. Informational only (lib/premium.ts: the app sells nothing). Plain theme surface, so
+ * feature first. Plain theme surface, so
  * it reads calm in light and dark.
  */
 export function PremiumHero({ source }: { source: PremiumSource }) {

@@ -80,4 +80,12 @@ Open (verified by audit, not fixed):
 - Fixed 2026-12-04 (API): daily limits in `usage_windows` (no reset by chat delete / timezone, atomic), count caps serialized, /training/week and photo-meal perf, gzip (api.md "Launch audit fixes").
 - Fixed 2026-12-04 (app, web): see mobile.md / web.md "Launch audit" sections (launch prefetch, 850 ms cover, precise refetch, water wave sleeps, 3 day pages, coach FlatList, timezone foreground sync `lib/use-timezone-sync.ts` → PATCH /api/profile/timezone; web: Zod off the landing, -32% landing JS, hero video deferred, LCP, SEO, security headers).
 - Still open: DB tier db-f1-micro + pool 5 vs Cloud Run concurrency 40 (owner excluded instance size 2026-12-04); script Content-Security-Policy (needs allow-list for Razorpay, gtag, Google/Apple sign-in); HSTS includeSubDomains/preload once all hosts are HTTPS-only; a Zod-free `@fitr8/contracts/constants` export would let web drop `lib/contracts-lite.ts`.
-- New behaviour to watch: free users get 402 on POST /api/workouts/logs except on the week's sample day; POST /welcome-back is 409 unless a welcome-back is pending; HEIC uploads refused (app sends JPEG); signed-out web app pages redirect client-side (200 shell) to keep `?next`; hero no longer fades in (visual check).
+- New behaviour to watch: free users get 402 on POST /api/workouts/logs and POST /api/training/logs (every workout Premium since 2026-12-05); POST /welcome-back is 409 unless a welcome-back is pending; HEIC uploads refused (app sends JPEG); signed-out web app pages redirect client-side (200 shell) to keep `?next`; hero no longer fades in (visual check).
+
+## In-app Premium (2026-12-05, unverified on devices)
+
+- Google Play purchases need a new Android store build: `com.android.vending.BILLING` was blocked in `apps/mobile/app.json` until 2026-12-05. Older Android builds can't load store plans; /pro falls back to "Check again" (no crash).
+- `REVENUECAT_SECRET_KEY` must be set in production: the app's post-purchase check (`POST /api/billing/refresh`) re-reads RevenueCat with it. Without it Premium waits for the webhook and the app shows "Payment received… turning on" until then.
+- iOS: Terms/Privacy on /pro use `showLegal` (push) from a `presentation: "modal"` screen; confirm the legal page shows above the modal, not under it.
+- Store products (₹219 / ₹2,299, 30-day trial, entitlement `pro`, offering `default`) and Apple Small Business Program are owner setup (docs/PREMIUM.md "In-app purchase"); none exist yet.
+- A website subscription that is `due` (payment failed, Razorpay retrying) plus a new in-app purchase could charge twice if Razorpay's retry later succeeds; not guarded.

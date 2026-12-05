@@ -1,9 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { Sheet } from "@/components/sheet";
 import { Button, Chip, FieldError, MenuGroup, MenuRow, Text, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
+import { billingQuery } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { fonts, makeStyles, radius, useColors } from "@/lib/theme";
 import { ACCOUNT_DELETE_GRACE_DAYS, type DeleteReason } from "@fitr8/contracts";
@@ -18,6 +20,12 @@ const LEAVE_REASONS: { value: DeleteReason; label: string }[] = [
   { value: "other_app", label: "Using another app" },
   { value: "other", label: "Something else" },
 ];
+
+/** A store's own subscriptions page (the one that billed it, whatever phone this is). */
+const storeManageUrl = (store: string) =>
+  store === "APP_STORE"
+    ? "https://apps.apple.com/account/subscriptions"
+    : "https://play.google.com/store/account/subscriptions";
 
 /** The day the account is erased if deleted now ("1 Jan 2027"). */
 const eraseDate = () =>
@@ -40,6 +48,12 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
   const c = useColors();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
+  const billing = useQuery(billingQuery).data;
+  // Premium bought in the App Store / Google Play that will renew: the store must cancel it.
+  const storeRenews =
+    billing?.plan === "PRO" && billing.willRenew && (billing.store === "APP_STORE" || billing.store === "PLAY_STORE")
+      ? billing.store
+      : null;
   const [step, setStep] = useState<"why" | "confirm">("why");
   const [reasons, setReasons] = useState<DeleteReason[]>([]);
   const [feedback, setFeedback] = useState("");
@@ -96,9 +110,25 @@ export function DangerZone({ onDeleted, onSignOut }: { onDeleted: () => void; on
               briefly unavailable). Copies in encrypted backups expire on their own. Food data you added from nutrition
               labels stays, with nothing linking it to you.
             </Text>
-            <Text size={13} color={c.ink3}>
-              Deleting your account also ends Premium on it, so nothing more is charged.
-            </Text>
+            {storeRenews ? (
+              // Apple / Google bill this subscription: deleting the account can't stop it.
+              <View style={{ gap: 8 }}>
+                <Text size={13} color={c.ink2}>
+                  Your Premium subscription is billed by {storeRenews === "APP_STORE" ? "Apple" : "Google Play"}.
+                  Deleting your account doesn&apos;t cancel it: cancel it there first so you aren&apos;t charged again.
+                </Text>
+                <Button
+                  variant="secondary"
+                  onPress={() => void Linking.openURL(storeManageUrl(storeRenews)).catch(() => undefined)}
+                >
+                  Manage subscription
+                </Button>
+              </View>
+            ) : (
+              <Text size={13} color={c.ink3}>
+                Deleting your account also ends Premium on it, so nothing more is charged.
+              </Text>
+            )}
             <View style={{ gap: 8 }}>
               <Text weight={600}>Why are you leaving? (optional)</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

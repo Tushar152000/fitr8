@@ -10,6 +10,7 @@ import { API_URL } from "./config";
 import { billingQuery, dayQuery, waterQuery } from "./queries";
 import { queryClient } from "./query";
 import { writeConversationId } from "./coach-store";
+import { forgetPurchaser, identifyPurchaser } from "./purchases";
 import { cancelCustomReminders, cancelRoutineReminders, cancelWaterReminders } from "./reminders";
 import { readToken, writeToken } from "./token-store";
 import type { Me } from "./types";
@@ -69,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAnalyticsUser(null);
     setKnownPlan(null);
     await Promise.all([
+      // The next person on this phone must not inherit this account's store purchases.
+      forgetPurchaser().catch(() => undefined),
       cancelWaterReminders().catch(() => undefined),
       cancelCustomReminders().catch(() => undefined),
       cancelRoutineReminders().catch(() => undefined),
@@ -86,6 +89,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState({ status: "signedIn", me });
       setKnownPlan(me.plan);
       setAnalyticsUser(me.id);
+      // Ties store purchases to this account; never blocks the app if RevenueCat is unreachable.
+      identifyPurchaser(me.id).catch(() => undefined);
     } catch (err) {
       // Offline at launch: keep the token and let the user retry rather than signing them out.
       if (err instanceof ApiError && err.status === 401) await clear();
