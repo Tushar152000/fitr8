@@ -89,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState({ status: "signedIn", me });
       setKnownPlan(me.plan);
       setAnalyticsUser(me.id);
-      // Ties store purchases to this account; never blocks the app if RevenueCat is unreachable.
+      // Sends store purchases the server may not know yet; never blocks the app if the store is unreachable.
       identifyPurchaser(me.id).catch(() => undefined);
     } catch (err) {
       // Offline at launch: keep the token and let the user retry rather than signing them out.

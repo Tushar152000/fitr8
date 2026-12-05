@@ -5,8 +5,8 @@ in two places** (reverses the 2026-12-02 "the app sells nothing"):
 
 - **The website** (fitr8.com/premium, Razorpay subscriptions: UPI AutoPay or card): ₹189/month,
   ₹1,999/year. About 2.4% in fees.
-- **The phone app** (App Store / Google Play through RevenueCat): ₹219/month, ₹2,299/year, set in the
-  store consoles. The stores take 15% (Apple Small Business Program, Google Play subscriptions), so
+- **The phone app** (straight through the App Store and Google Play, no middleman since 2026-12-06):
+  ₹219/month, ₹2,299/year, set in the store consoles. The stores take 15% (Apple Small Business Program, Google Play subscriptions), so
   the higher price keeps about the same per sale.
 
 Whatever is bought unlocks the same FITR8 account everywhere. The app never mentions the website or
@@ -63,7 +63,7 @@ Cancel anytime; trial eligibility and renewal terms apply.
   this phone's store: "Manage subscription" (the store's page). Website Premium: no link (it's
   managed on the website, which the app never points to).
 - **One Premium per account, from any source (2026-12-05):** `entitlements` has one row per user
-  and source (`STORE` = RevenueCat, `WEB` = Razorpay, `TEST`); each source writes only its own row,
+  and source (`STORE` = App Store / Google Play, `WEB` = Razorpay, `TEST`); each source writes only its own row,
   so a store refund never ends website Premium and the other way round. The plan is the best row
   (`bestAccess`: active first, lifetime, then the one lasting longest).
 - **No double charges:** the app hides buying while the account is Premium (any source); the
@@ -82,7 +82,8 @@ Cancel anytime; trial eligibility and renewal terms apply.
   and the app shows "Part of Premium" instead of Start. No free sample session any more.
   `GET /workouts/today` stays readable for the Today card.
 - **Always on:** the rules above apply to every user in every environment; there is no switch. Rules
-  and tests: `packages/domain/src/billing` (`dailyLimits`, `isPro`, `accessFromEvent`).
+  and tests: `packages/domain/src/billing` (`dailyLimits`, `isPro`, `bestAccess`, `appleState`,
+  `googleState`).
 
 ## Buying (website, Razorpay)
 
@@ -134,8 +135,68 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
 - `/api/me.plan`, `/api/billing` (adds `webStatus`: trial | active | cancelling | due | ended),
   `/api/usage`, and every quota read the same entitlement. A Premium feature on the free plan
   returns **402** `{ reason: "pro_required", feature }`.
-- Store purchases: RevenueCat webhook `POST /api/billing/revenuecat` and `POST /api/billing/refresh`
-  (re-reads RevenueCat with `REVENUECAT_SECRET_KEY`) write the `STORE` row (`BillingService.apply`).
+- Store purchases: see "Buying (app)" below; they write the `STORE` row.
+
+## Buying (app: App Store and Google Play, direct, 2026-12-06)
+
+No RevenueCat or other middleman: the app uses StoreKit 2 / Google Play Billing (expo-iap), the API
+uses Apple's App Store Server API + Server Notifications V2 (`@apple/app-store-server-library`) and
+the Google Play Developer API + real-time developer notifications (Pub/Sub push).
+
+```
+App: GET /api/billing/store → {ios, android, accountToken}   (sells only if the API can check this store)
+     requestPurchase(appAccountToken / obfuscatedAccountId = accountToken)
+     every purchase event → POST /api/billing/store/purchase {platform, signedTransaction | purchaseToken}
+     → 200 {status, billing}: finishTransaction (not while PENDING); 409/422: finish; 5xx/offline: keep it,
+       sent again on the next launch (iOS replays unfinished transactions; Android: unacknowledged)
+API: verify (Apple JWS chain to Apple Root CA G3, bundle id, app Apple ID) → re-read the store
+     (App Store Server API Get All Subscription Statuses / subscriptionsv2.get) → store_subscriptions
+     → acknowledge (Google, once paid) → entitlements STORE row
+Apple → POST /api/billing/apple {signedPayload}     (signed; dedupe notificationUUID; 5xx → Apple retries)
+Google → Pub/Sub push → POST /api/billing/google    (Google-signed ID token: audience + service account;
+     dedupe messageId; other package / garbage acked; 5xx → redelivered)
+App open: GET /api/billing re-reads due rows (period over, unacknowledged, > 3 h old; waits ≤ 1.5 s)
+Worker (hourly): the same for all users (up to 1,000 rows) + Google voided purchases (refunds, chargebacks)
+```
+
+- **The store is the only truth.** Every nudge (the app, a notification, a due date, the sweep)
+  re-reads the subscription from the store's API, so order, duplicates and missed notifications
+  don't matter; a slower, older read never overwrites a newer one (`storeUpdatedAt`).
+- **States** (domain `StoreStatus`, `store.ts`): ACTIVE (paid or trial; `willRenew`), GRACE (charge
+  failed, Premium kept until the store's grace period ends), BILLING_RETRY / ON_HOLD (still failing:
+  Premium off, back when a charge succeeds), PAUSED (Google), PENDING (payment not through: nothing
+  until it is), EXPIRED, REVOKED (refund / chargeback: off at once; Apple refund reversal brings it
+  back), REPLACED (Google: a plan change or resubscribe made a new purchase token). Turn on **Billing
+  grace period** in both consoles (the 2026-12-05 default: grace keeps Premium).
+- **Ownership:** every purchase carries the account's token (`store_account_tokens`, a random UUID:
+  Apple `appAccountToken`, Google `obfuscatedAccountId`; no personal data). The account named by the
+  token owns the subscription; without one (offer codes, bought outside the app) it stays with its
+  owner, else goes to the first account that sends it; Google plan changes inherit from the linked
+  purchase. Another account sending it gets **409** "belongs to another FITR8 account": one store
+  subscription unlocks one account, never shared or silently moved. Resubscribing from another
+  account (a new token on the latest transaction) moves it to the account that paid. A **closed**
+  account (deletion requested, inside its 30 days) owns nothing: the next account to send the
+  purchase (Restore, or a new purchase) takes it at once; if nobody does, the rows stay with the
+  closed account, so a support restore gets them back. Erasing an account frees its subscriptions.
+- **Sandbox** purchases (TestFlight, App Review, Play license testers) are accepted in production,
+  as Apple requires for review; rows record `environment`.
+- **No double charges:** the app hides buying while Premium; when store Premium turns on, website
+  subscriptions stuck retrying a failed charge are cancelled (`WebBillingService.endRetrying`). The
+  other way round, the website refuses to subscribe (409, `details.storeStatus`) while a store
+  subscription can still charge by itself: BILLING_RETRY / ON_HOLD ("waiting on a payment: update
+  it in the store or cancel there"), PAUSED, PENDING. Once it is EXPIRED / REVOKED the website sells.
+- **Missed notifications:** a live row not read for 3 h is re-read by the hourly sweep, so a refund
+  whose notification never arrived ends Premium within about 4 h (Google refunds also come from the
+  voided-purchases list each sweep).
+- **Plan changes:** in the store's own subscription page ("Manage subscription"). Apple: both
+  products in one group (upgrade at once, downgrade at renewal: `nextPeriod`). Google: one product
+  `fitr8_pro`, base plans `monthly` / `yearly`, so Play's page can switch.
+- Code: `apps/api/src/modules/billing/store-billing.service.ts` (owns `store_subscriptions`,
+  `store_account_tokens`), `store-notifications.service.ts`, `store-sweep.service.ts`, ports
+  `apple-store.ts`, `google-play.ts`, `pubsub-push.ts` (fakes in `apps/api/test/support/`).
+  Tests: `apps/api/test/store-billing.e2e.spec.ts` (every state and ownership case),
+  `apple-store.spec.ts` (Apple's verifier against a test CA with Apple's OIDs), `google-play.spec.ts`,
+  `packages/domain/src/billing/store.test.ts`.
 
 ## Not built yet (to tackle one by one)
 
@@ -160,21 +221,25 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
   Premium adds (the feature the user tapped first), the plan picker (yearly picked first, with its
   per-month price and saving), one button ("Start your 30-day free trial" or "Get Premium · price"),
   the terms the stores require under it (price, period, trial, auto-renewal, where to cancel),
-  then Restore · Terms · Privacy · Not now. Prices come from the store (RevenueCat offering
-  `default`), never from code.
-- **After paying:** the app asks the API to re-read the store (`POST /api/billing/refresh`, up to 4
-  tries over ~10 s) and unlocks only when the server says Premium. A charge the server hasn't seen
-  yet shows "Payment received. Premium is turning on" and swaps Buy for "Check again", so nobody pays
-  twice. Pending payments (Ask to Buy, a Google Play UPI / cash payment) show a waiting note.
-- **Purchases that finish later** (renewals, approvals, the app closed mid-purchase): `lib/purchases.ts`
-  checks RevenueCat on every app start and listens for updates; if the store says Premium but the
-  plan says Free, it asks the server to re-read and refetches everything gated.
-- **Sign-out** logs the purchaser out of RevenueCat so the next person on the phone doesn't inherit
-  Premium. **Restore** re-links the store account's purchase to the signed-in FITR8 account.
-- **Builds without store keys** (Expo Go, web preview): no buying; the Premium screen shows the
-  plan and "Check again".
-- **Android:** the Google Play billing permission is no longer blocked (`app.json`, 2026-12-05):
-  Google Play purchases need a **new Android store build**. iPhone builds already include the SDK.
+  then Restore · Terms · Privacy · Not now. Prices and the trial come from the store (StoreKit /
+  Play Billing), never from code; the trial shows only when this store account can still get it.
+- **Buying** (`lib/purchases.ts`): the purchase goes to the server and the screen unlocks only when
+  the server says Premium. A charge the server hasn't confirmed yet shows "Payment received. Premium
+  is turning on" and swaps Buy for "Check again", so nobody pays twice. Pending payments (Ask to Buy,
+  a Google Play UPI / cash payment) show a waiting note. A store account whose subscription belongs to
+  another FITR8 account gets "belongs to another FITR8 account".
+- **Purchases that finish later** (renewals, approvals, the app closed mid-purchase): one listener for
+  the app's life sends every purchase event to the server; after sign-in the app sends what the store
+  holds that the server may not know (unacknowledged Google purchases; everything when the server
+  says Free). Signed out, purchases are neither sent nor finished.
+- **Restore** asks the store for this store account's purchases and sends them.
+- **Profile:** a store payment problem shows on the plan card (grace: "Payment problem: update it in
+  … to keep Premium"; on hold / retrying / paused / pending) with "Manage subscription".
+- **Builds without the store module** (Expo Go, web preview) or while the API can't check this store:
+  no buying; the Premium screen shows the plan and "Check again".
+- **Native change (2026-12-06):** expo-iap (StoreKit 2 / Play Billing 8) needs new store builds; the
+  app version is 0.7.0 so OTA updates never reach older binaries. Android is pinned to Google Play
+  (`app.json` expo-iap `android.store: "play"`).
 
 ## Setup (once, by you)
 
@@ -195,33 +260,40 @@ App / site open: GET /api/billing re-reads any subscription that is due (trial o
    Razorpay test mode locally (`rzp_test_…` keys in `.env`; production refuses test keys).
 6. **Optional:** `BILLING_TEAM_EMAILS` env to change the ₹1 accounts.
 
-### In-app purchase (App Store / Google Play, since 2026-12-05)
+### In-app purchase (App Store / Google Play, direct since 2026-12-06)
+
+Full click-by-click steps: docs/STORE.md "In-app purchases".
 
 1. **Apple:** join the **App Store Small Business Program** (15% instead of 30%). Paid Apps
    agreement, tax and banking complete. App Store Connect → the app → Subscriptions → group
    "FITR8 Premium" → `fitr8_pro_monthly` (₹219) and `fitr8_pro_yearly` (₹2,299), each with a
    **30-day free trial** introductory offer, a display name, description and a review screenshot
-   of the Premium screen. Submit them **with** the app version that sells them.
-2. **Google:** Play Console → Monetize → Subscriptions → the same two ids, base plans monthly /
-   yearly (₹219 / ₹2,299), a 30-day free-trial offer. Payments profile complete.
-3. **RevenueCat** (app.revenuecat.com): project FITR8 → iOS app (`com.fitr8.app`, App Store Connect
-   in-app purchase key) and Android app (Play service-account JSON) → entitlement **`pro`** with both
-   products → offering **`default`** with a Monthly and an Annual package.
-4. **Webhook:** RevenueCat → Integrations → Webhooks → URL `https://api.fitr8.com/api/billing/revenuecat`,
-   Authorization header = a long random string.
-5. **API secrets** (Secret Manager, `infra/gcp/setup.sh`): `REVENUECAT_WEBHOOK_AUTH` (that string)
-   and `REVENUECAT_SECRET_KEY` (RevenueCat → API keys → secret `sk_…`; **required**: the app's
-   "Payment received → Premium on" check re-reads RevenueCat with it). GitHub variable
-   `REVENUECAT_ENABLED=true` mounts them.
-6. **App keys** (EAS environment variables for `preview` and `production`):
-   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` (`appl_…`), `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (`goog_…`).
-   Public SDK keys, safe in the app. Then a **new Android store build** (billing permission) and an
-   OTA update or build for iPhone.
+   of the Premium screen; **Billing grace period** on (16 days). Submit them **with** the app version
+   that sells them.
+2. **Apple keys:** Users and Access → Integrations → **In-App Purchase** key → download the `.p8`
+   (once), note the key id and issuer id; App Information → **Apple ID** (a number). Run
+   `infra/gcp/setup.sh` (asks for them; secrets `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`,
+   `APPLE_IAP_PRIVATE_KEY`; repo variables `APPLE_APP_APPLE_ID`, `APP_STORE_IAP_ENABLED=true`).
+3. **Apple notifications:** App Information → App Store Server Notifications → **Version 2**,
+   Production and Sandbox URL `https://api.fitr8.com/api/billing/apple`.
+4. **Google:** Play Console → Monetize → Subscriptions → product **`fitr8_pro`** with base plans
+   **`monthly`** (₹219, auto-renewing, 1 month) and **`yearly`** (₹2,299, 1 year), each with a
+   30-day free-trial offer (eligibility: new customer acquisition); **grace period** on. Payments
+   profile complete.
+5. **Google keys and notifications:** `GOOGLE_PLAY=1 infra/gcp/setup.sh` creates the Pub/Sub topic
+   `play-rtdn`, its push subscription to `https://api.fitr8.com/api/billing/google` (signed as
+   `play-rtdn@<project>`) and sets `GOOGLE_PLAY_ENABLED=true`. Then Play Console → Monetization setup
+   → real-time developer notifications → topic `projects/fitlens-prod/topics/play-rtdn` → "Send test
+   notification"; Users and permissions → invite the API's service account
+   (`fitlens-api@fitlens-prod.iam.gserviceaccount.com`) with "View financial data" and "Manage orders
+   and subscriptions".
+6. **Builds:** new iOS and Android store builds of 0.7.0 (expo-iap). The app sells only once the API
+   says the store is connected, so builds can ship before the keys.
 7. **Team testing (₹0, instead of the website's ₹1):** iPhone: TestFlight builds buy in Apple's
    sandbox (no money, renewals every few minutes). Android: Play Console → Settings → License
    testing → add the team Gmail addresses; their purchases are free test purchases. Test: buy
-   monthly, buy yearly, cancel, restore on a second phone, sign out and in as another account,
-   website + app on one account (website must refuse), refund.
+   monthly, buy yearly, cancel, restore on a second phone, sign out and in as another account (409),
+   website + app on one account (website must refuse), refund, a declined card (grace → hold).
 8. **App Review:** give the reviewer a free demo account (docs/STORE.md); sandbox purchases work
    for them. The Premium screen must show price, period, trial and renewal before the button
    (it does), and link Terms (EULA) and Privacy (it does).

@@ -2,7 +2,7 @@
   "expo": {
     "name": "FITR8",
     "slug": "fitlens",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fitlens",
@@ -131,7 +131,8 @@
       "expo-image",
       "expo-sharing",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      ["expo-iap", { "android": { "store": "play" } }]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -11,7 +11,7 @@ No. FITR8 does not sell personal data or use it for targeted advertising.
 Keywords: privacy, sell data, share data
 
 ## Which companies process my data?
-Service providers help run FITR8, including AI providers (Google Gemini for reading meals, Anthropic or OpenAI for labels and the coach), Google for sign-in and analytics, and the app stores and RevenueCat for subscriptions. The Privacy Policy lists them.
+Service providers help run FITR8, including AI providers (Google Gemini for reading meals, Anthropic or OpenAI for labels and the coach), Google for sign-in and analytics, and Apple and Google for app subscriptions and Razorpay for website payments. The Privacy Policy lists them.
 
 ## How do I export my data?
 In the app go to Profile, then Settings, then Privacy & data, then "Export my data". The CSV download is part of FITR8 Premium and covers your confirmed meals, weigh-ins and body measurements. On any plan you can email us for a free copy of all your data.

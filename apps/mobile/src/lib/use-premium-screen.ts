@@ -13,18 +13,18 @@ import { buyPlan, proPlans, purchasesAvailable, restorePurchases, type Period } 
 import { billingQuery } from "@/lib/queries";
 import { showToast } from "@/lib/toast";
 
-/** After the store charges, how long we wait for the server to see it (its webhook can lag). */
-const CONFIRM_DELAYS_MS = [0, 1500, 3000, 5000];
+/** After an unconfirmed charge, how often "Check again" style re-reads try in the background. */
+const CONFIRM_DELAYS_MS = [0, 3000, 8000];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * State and actions of the Premium screen (`app/pro.tsx`, docs/PREMIUM.md). In a build with store
- * billing (RevenueCat keys) it sells Premium through the App Store / Google Play (2026-12-05): the
- * store's plans and prices, yearly picked first, buy, restore. The server is the only source of
- * truth: after a purchase the screen asks it to re-read the store (POST /api/billing/refresh) and
- * unlocks only when it says Premium; a charge the server hasn't seen yet never shows an error that
- * would invite a second purchase. Without store billing (Expo Go, web preview) the screen only
- * explains Premium and offers "Check again". Premium bought anywhere unlocks the same account.
+ * State and actions of the Premium screen (`app/pro.tsx`, docs/PREMIUM.md). In a build with the
+ * store module, and while the API can check this store, it sells Premium straight through the App
+ * Store / Google Play (2026-12-06): the store's plans and prices, yearly picked first, buy, restore.
+ * The server is the only source of truth: a purchase unlocks only when the server confirmed it
+ * (lib/purchases.ts); a charge the server hasn't confirmed yet never shows an error that would invite
+ * a second purchase. Otherwise (Expo Go, web preview, store not connected) the screen only explains
+ * Premium and offers "Check again". Premium bought anywhere unlocks the same account.
  */
 export function usePremiumScreen(source: PremiumSource) {
   const queryClient = useQueryClient();
@@ -49,10 +49,10 @@ export function usePremiumScreen(source: PremiumSource) {
   const plan = picked === "year" ? (yearly ?? monthly) : (monthly ?? yearly);
   const sells = purchasesAvailable && (plans.isPending || Boolean(plans.data?.length));
   const loadingPrices = purchasesAvailable && plans.isPending;
-  const currency = (yearly ?? monthly)?.pkg.product.currencyCode ?? "INR";
-  const perMonth = yearly ? money(yearly.pkg.product.price / 12, currency) : null;
-  const perDayUnder = yearly ? money(Math.ceil(yearly.pkg.product.price / 365), currency) : null;
-  const yearSaving = yearly && monthly ? monthly.pkg.product.price * 12 - yearly.pkg.product.price : 0;
+  const currency = (yearly ?? monthly)?.currency ?? "INR";
+  const perMonth = yearly?.amount ? money(yearly.amount / 12, currency) : null;
+  const perDayUnder = yearly?.amount ? money(Math.ceil(yearly.amount / 365), currency) : null;
+  const yearSaving = yearly?.amount && monthly?.amount ? monthly.amount * 12 - yearly.amount : 0;
   const saving = yearSaving > 0 ? money(yearSaving, currency) : null;
   const trialDays = plan?.trialDays ?? null;
   const planName = plan?.period === "year" ? "yearly" : "monthly";
@@ -120,47 +120,68 @@ export function usePremiumScreen(source: PremiumSource) {
     setNote(null);
     track("purchase_started", { plan: planName, source });
     try {
-      const result = await buyPlan(plan);
-      if (result === "cancelled") {
-        track("purchase_cancelled", { plan: planName, source });
-        return;
+      const outcome = await buyPlan(plan);
+      switch (outcome) {
+        case "cancelled":
+          track("purchase_cancelled", { plan: planName, source });
+          return;
+        case "bought": {
+          track("purchase_succeeded", { plan: planName, source });
+          showToast("Welcome to Premium");
+          close();
+          const now = queryClient.getQueryData<BillingDto>(billingQuery.queryKey);
+          if (now) await unlocked(now);
+          return;
+        }
+        case "pending":
+          setPending(true);
+          setNote(`Your payment is waiting for approval in ${storeName}. Premium turns on as soon as it goes through.`);
+          return;
+        case "unconfirmed": {
+          // Charged, but the server hasn't confirmed yet: no error, no second purchase.
+          track("purchase_succeeded", { plan: planName, source });
+          setPending(true);
+          setNote("Payment received. Premium is turning on; this can take a minute.");
+          const now = await confirm();
+          if (now?.plan === "PRO") {
+            showToast("Welcome to Premium");
+            close();
+            await unlocked(now);
+          }
+          return;
+        }
+        case "elsewhere":
+          setError(
+            `This ${storeName} subscription belongs to another FITR8 account. Sign in to that account to use it.`,
+          );
+          return;
+        case "owned":
+          await restore(true);
+          return;
+        default:
+          track("purchase_failed", { plan: planName, source, error_code: "store" });
+          setError("The purchase didn't go through. You haven't been charged. Try again.");
       }
-      if (result === "pending") {
-        setPending(true);
-        setNote(`Your payment is waiting for approval in ${storeName}. Premium turns on as soon as it goes through.`);
-        return;
-      }
-      track("purchase_succeeded", { plan: planName, source });
-      const now = await confirm();
-      if (now?.plan === "PRO") {
-        showToast("Welcome to Premium");
-        close();
-        await unlocked(now);
-        return;
-      }
-      // Charged, but the server hasn't seen it yet: no error, no second purchase.
-      setPending(true);
-      setNote("Payment received. Premium is turning on; this can take a minute.");
     } catch (err) {
       track("purchase_failed", {
         plan: planName,
         source,
         error_code: err instanceof Error && err.name ? err.name : "error",
       });
-      setError(errorMessage(err, `The purchase didn't go through. You haven't been charged. Try again.`));
+      setError(errorMessage(err, "The purchase didn't go through. You haven't been charged. Try again."));
     } finally {
-      setBusy(null);
+      setBusy((b) => (b === "buy" ? null : b));
     }
   }
 
-  /** "Restore purchases" (store) and "Check again" (any Premium on the account) in one. */
-  async function restore() {
-    if (busy) return;
+  /** "Restore": links this store account's subscription to the account, then re-reads Premium. */
+  async function restore(fromBuy = false) {
+    if (busy && !fromBuy) return;
     setBusy("restore");
     setError(null);
     setNote(null);
     try {
-      await restorePurchases();
+      const found = await restorePurchases();
       const now = await confirm([0]);
       if (now?.plan === "PRO") {
         showToast("Premium is on");
@@ -169,7 +190,11 @@ export function usePremiumScreen(source: PremiumSource) {
         return;
       }
       if (now) queryClient.setQueryData(billingQuery.queryKey, now);
-      setNote(`No FITR8 Premium found for this account or this ${storeName} account.`);
+      if (found === "elsewhere") {
+        setError(`This ${storeName} subscription belongs to another FITR8 account. Sign in to that account to use it.`);
+      } else {
+        setNote(`No FITR8 Premium found for this account or this ${storeName} account.`);
+      }
     } catch (err) {
       setError(errorMessage(err, "Couldn't restore right now. Check your connection and try again."));
     } finally {
@@ -230,7 +255,7 @@ export function usePremiumScreen(source: PremiumSource) {
     error,
     close,
     buy,
-    restore,
+    restore: () => restore(),
     check,
     pick,
   };

@@ -1,10 +1,10 @@
 import type { BillingDto } from "@fitr8/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Crown } from "lucide-react-native";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { MovingGradient, PillButton, ProgressFill, StatusPill, Text } from "@/components/ui";
 import { openPremiumScreen } from "@/lib/premium";
-import { manageSubscriptionUrl, purchasesAvailable, thisStore } from "@/lib/purchases";
+import { manageSubscription, purchasesAvailable, thisStore } from "@/lib/purchases";
 import { threeLetterMonths } from "@/lib/profile-summary";
 import { billingQuery, usageQuery } from "@/lib/queries";
 import { makeStyles, radius, useColors } from "@/lib/theme";
@@ -39,9 +39,57 @@ function CrownTile() {
   );
 }
 
+/** "the App Store" / "Google Play" for the store that bills this account's store subscription. */
+const storeName = (store: string | null | undefined) => (store === "APP_STORE" ? "the App Store" : "Google Play");
+
+/**
+ * A store subscription that gives no Premium right now but isn't over: what to tell the user, and
+ * whether the fix is in the store (not a new purchase, which the store would refuse anyway).
+ */
+function storeIssue(b: BillingDto | undefined): string | null {
+  if (!b || (b.store !== "APP_STORE" && b.store !== "PLAY_STORE")) return null;
+  switch (b.storeStatus) {
+    case "BILLING_RETRY":
+    case "ON_HOLD":
+      return `Premium is paused: the payment didn't go through. Update your payment method in ${storeName(b.store)}.`;
+    case "PAUSED":
+      return "Premium is paused until your subscription resumes in Google Play.";
+    case "PENDING":
+      return `Your payment is still processing in ${storeName(b.store)}. Premium turns on when it goes through.`;
+    default:
+      return null;
+  }
+}
+
 function FreeCard({ billing }: { billing: BillingDto | undefined }) {
   const c = useColors();
   const styles = useStyles();
+  const issue = storeIssue(billing);
+  if (issue) {
+    return (
+      <View style={styles.card}>
+        <View style={styles.head}>
+          <CrownTile />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="heading3" color={c.ink} accessibilityRole="header">
+              Fitr8 Premium
+            </Text>
+            <Text variant="labelRegular" color={c.ink2} style={{ lineHeight: 18 }}>
+              {issue}
+            </Text>
+          </View>
+        </View>
+        {billing?.store === thisStore && (
+          <PillButton
+            variant="primary"
+            label="Manage subscription"
+            onPress={() => void manageSubscription()}
+            style={styles.action}
+          />
+        )}
+      </View>
+    );
+  }
   const due = billing?.webStatus === "due";
   return (
     <View style={styles.card}>
@@ -79,6 +127,9 @@ const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", y
 function premiumStatus(b: BillingDto | undefined, formatDate: (iso: string) => string): string {
   if (!b || b.lifetime || !b.proUntil) return "Premium";
   const until = formatDate(b.proUntil);
+  if (b.storeStatus === "GRACE") {
+    return `Payment problem: update it in ${storeName(b.store)} by ${until} to keep Premium`;
+  }
   switch (b.webStatus) {
     case "trial":
       return `Free trial until ${until}`;
@@ -136,7 +187,7 @@ function PremiumCard({ billing: b }: { billing: BillingDto | undefined }) {
         <PillButton
           variant="soft"
           label="Manage subscription"
-          onPress={() => void Linking.openURL(manageSubscriptionUrl).catch(() => undefined)}
+          onPress={() => void manageSubscription()}
           style={styles.action}
         />
       )}

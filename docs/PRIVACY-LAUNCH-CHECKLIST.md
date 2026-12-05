@@ -48,7 +48,7 @@ For each open item, record **owner**, **evidence** (test, screenshot, console li
 
 - Sign-in uses Google and Apple; accounts are database-backed.
 - Meal, label and profile photos are stored through the S3-compatible storage adapter (Cloudflare R2 in production).
-- Barcode lookups use Open Food Facts. Subscriptions run through RevenueCat when configured.
+- Barcode lookups use Open Food Facts. In-app subscriptions are checked directly with Apple and Google (no third party); website payments run through Razorpay.
 - Google Analytics: web GA4 loads only after cookie-banner consent and only when `GA_MEASUREMENT_ID` in `apps/web/src/lib/ga-id.ts` is set; the app uses Firebase Analytics without the advertising ID. Events never carry health values (`packages/contracts/src/analytics.ts`). No advertising SDKs.
 - Auth-event cleanup keeps sign-in events for 90 days. This is not a general retention or backup schedule.
 

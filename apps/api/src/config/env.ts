@@ -139,12 +139,34 @@ export const EnvSchema = z
 
     /** Premium photo scans (meals and labels) per user per local day: fair use (docs/PREMIUM.md). */
     AI_PRO_DAILY_LIMIT: z.coerce.number().int().positive().default(10),
-    /** Exact Authorization header value set on the RevenueCat webhook. */
-    REVENUECAT_WEBHOOK_AUTH: optional,
-    /** RevenueCat secret API key (sk_…): reads a customer's current state after a webhook or purchase. */
-    REVENUECAT_SECRET_KEY: optional,
-    /** RevenueCat entitlement identifier that means FITR8 Pro. */
-    REVENUECAT_ENTITLEMENT: z.string().default("pro"),
+    /**
+     * In-app Premium through the App Store (docs/STORE.md, 2026-12-06). The In-App Purchase key
+     * (App Store Connect → Users and Access → Integrations → In-App Purchase) turns it on: key id,
+     * issuer id and the .p8 contents (`\n` escapes accepted). APPLE_APP_APPLE_ID (App Information →
+     * Apple ID, a number) is needed to verify production data.
+     */
+    APPLE_BUNDLE_ID: z.string().default("com.fitr8.app"),
+    APPLE_APP_APPLE_ID: z.preprocess(
+      emptyAsUndefined,
+      z.coerce.number().int().positive().optional(),
+    ),
+    APPLE_IAP_KEY_ID: optional,
+    APPLE_IAP_ISSUER_ID: optional,
+    APPLE_IAP_PRIVATE_KEY: optional,
+    /**
+     * In-app Premium through Google Play. GOOGLE_PLAY_CREDENTIALS turns it on: a service account JSON
+     * key with Play Console access, or `metadata` to use the Cloud Run service's own account (invited
+     * in Play Console → Users and permissions).
+     */
+    GOOGLE_PLAY_PACKAGE: z.string().default("com.fitr8.app"),
+    GOOGLE_PLAY_CREDENTIALS: optional,
+    /**
+     * Google Play real-time notifications arrive by Pub/Sub push with a Google-signed token: the
+     * audience set on the push subscription and the service account it signs as. Both unset = the
+     * endpoint answers 503 (purchases are then kept current by re-reads only).
+     */
+    GOOGLE_RTDN_AUDIENCE: optional,
+    GOOGLE_RTDN_SERVICE_ACCOUNT: optional,
 
     /**
      * Website Premium (Razorpay subscriptions, docs/PREMIUM.md). Key id + secret (Dashboard →
@@ -272,6 +294,30 @@ export const EnvSchema = z
         code: "custom",
         path: ["RAZORPAY_KEY_ID"],
         message: "production takes live Razorpay keys (rzp_live_…), not test keys",
+      });
+    }
+    const appleIap = [env.APPLE_IAP_KEY_ID, env.APPLE_IAP_ISSUER_ID, env.APPLE_IAP_PRIVATE_KEY];
+    if (appleIap.some(Boolean) && !appleIap.every(Boolean)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["APPLE_IAP_PRIVATE_KEY"],
+        message:
+          "set APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID and APPLE_IAP_PRIVATE_KEY together (or none)",
+      });
+    }
+    if (appleIap.every(Boolean) && isDeployed(env) && !env.APPLE_APP_APPLE_ID) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["APPLE_APP_APPLE_ID"],
+        message:
+          "required with App Store purchases on: production App Store data is checked against it",
+      });
+    }
+    if (Boolean(env.GOOGLE_RTDN_AUDIENCE) !== Boolean(env.GOOGLE_RTDN_SERVICE_ACCOUNT)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_RTDN_SERVICE_ACCOUNT"],
+        message: "set GOOGLE_RTDN_AUDIENCE and GOOGLE_RTDN_SERVICE_ACCOUNT together (or none)",
       });
     }
     const smtp = [env.SMTP_HOST, env.SMTP_USER, env.SMTP_PASS];

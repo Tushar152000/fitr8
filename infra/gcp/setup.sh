@@ -4,7 +4,7 @@
 #   PROJECT_ID=fitlens-prod PUBLIC_URL=https://www.fitr8.com infra/gcp/setup.sh
 #
 # Also sets up the API's own domain (api.<site>, through infra/gcp/api-domain.sh), optional Sign in
-# with Apple and RevenueCat secrets, and every GitHub repository variable the Deploy workflow reads.
+# with Apple secrets, in-app Premium (App Store key, Google Play notifications), and every GitHub repository variable the Deploy workflow reads.
 # Check the result with infra/release-check.sh. Full release runbook: docs/RELEASE.md.
 #
 # Creates: Artifact Registry repo, Cloud SQL Postgres, Secret Manager secrets, a runtime service account for
@@ -19,8 +19,10 @@
 #
 # Optional (Enter skips at the prompt; re-run later to add): APPLE_TEAM_ID, APPLE_KEY_ID,
 # APPLE_PRIVATE_KEY_FILE (path to the AuthKey_<id>.p8), RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET (website
-# Premium payments; the webhook secret is generated), REVENUECAT_SECRET_KEY (enables RevenueCat; the
-# webhook password is generated), SMTP_PASS (Gmail app password for the website contact form; also set
+# Premium payments; the webhook secret is generated), APPLE_IAP_KEY_ID + APPLE_IAP_ISSUER_ID +
+# APPLE_IAP_PRIVATE_KEY_FILE (App Store In-App Purchase key, docs/STORE.md) with APPLE_APP_APPLE_ID (the
+# app's numeric Apple ID), GOOGLE_PLAY=1 (Google Play: Pub/Sub topic and push subscription for real-time
+# notifications; then invite the runtime service account in Play Console), SMTP_PASS (Gmail app password for the website contact form; also set
 # the repo variable SMTP_USER). Read it back with: gcloud secrets versions access latest --secret=<name>
 #
 # Optional overrides: REGION (asia-south1), GITHUB_REPO, SQL_TIER (db-custom-1-3840: 1 dedicated vCPU,
@@ -82,7 +84,7 @@ PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(project
 step "APIs"
 gcloud services enable run.googleapis.com sqladmin.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com iam.googleapis.com iamcredentials.googleapis.com \
-  sts.googleapis.com
+  sts.googleapis.com pubsub.googleapis.com androidpublisher.googleapis.com
 
 step "Service accounts"
 exists gcloud iam service-accounts describe "$RUNTIME_SA" ||
@@ -201,13 +203,65 @@ fi
 step "Gemini for meal photos and typed meals (optional; set repo variable GEMINI_PHOTOS_ENABLED=true to use it)"
 ask_optional_secret GEMINI_API_KEY "Gemini API key (from Google AI Studio)"
 
-step "RevenueCat / FITR8 Pro (optional)"
-ask_optional_secret REVENUECAT_SECRET_KEY "RevenueCat secret API key (sk_...)"
-if secret_exists REVENUECAT_SECRET_KEY && ! secret_exists REVENUECAT_WEBHOOK_AUTH; then
-  # The Authorization header RevenueCat sends with each webhook: paste it into RevenueCat once.
-  put_secret REVENUECAT_WEBHOOK_AUTH "$(openssl rand -hex 32)"
-  echo "  RevenueCat → Integrations → Webhooks → Authorization header: read it with"
-  echo "  gcloud secrets versions access latest --secret=REVENUECAT_WEBHOOK_AUTH --project=$PROJECT_ID"
+step "In-app Premium: App Store (optional; docs/STORE.md)"
+# App Store Connect → Users and Access → Integrations → In-App Purchase: key id, issuer id, .p8 file.
+ask_optional_secret APPLE_IAP_KEY_ID "App Store In-App Purchase key id"
+ask_optional_secret APPLE_IAP_ISSUER_ID "App Store Connect issuer id"
+if ! secret_exists APPLE_IAP_PRIVATE_KEY; then
+  iap_key_file="${APPLE_IAP_PRIVATE_KEY_FILE:-}"
+  [ -n "$iap_key_file" ] || read -r -p "Path to the In-App Purchase key SubscriptionKey_<id>.p8 (Enter skips): " iap_key_file
+  if [ -n "$iap_key_file" ]; then
+    [ -f "$iap_key_file" ] || die "no such file: $iap_key_file"
+    gcloud secrets create APPLE_IAP_PRIVATE_KEY --replication-policy=automatic --data-file="$iap_key_file" >/dev/null
+    echo "secret APPLE_IAP_PRIVATE_KEY stored"
+  else
+    echo "secret APPLE_IAP_PRIVATE_KEY skipped"
+  fi
+else
+  echo "secret APPLE_IAP_PRIVATE_KEY exists"
+fi
+APPLE_APP_APPLE_ID="${APPLE_APP_APPLE_ID:-}"
+# A re-run keeps the value already on the repository.
+if [ -z "$APPLE_APP_APPLE_ID" ] && command -v gh >/dev/null; then
+  APPLE_APP_APPLE_ID="$(gh variable get APPLE_APP_APPLE_ID --repo "$GITHUB_REPO" 2>/dev/null || true)"
+fi
+if [ -z "$APPLE_APP_APPLE_ID" ] && secret_exists APPLE_IAP_KEY_ID; then
+  read -r -p "The app's Apple ID (App Store Connect → App Information, a number; Enter skips): " APPLE_APP_APPLE_ID
+fi
+if secret_exists APPLE_IAP_KEY_ID; then
+  echo "  App Store Connect → App Information → App Store Server Notifications: Version 2,"
+  echo "  Production and Sandbox URL https://$API_DOMAIN/api/billing/apple"
+fi
+
+step "In-app Premium: Google Play (optional; GOOGLE_PLAY=1)"
+RTDN_SA="play-rtdn@$PROJECT_ID.iam.gserviceaccount.com"
+if [ "${GOOGLE_PLAY:-}" = 1 ]; then
+  # Google Play publishes real-time notifications to this topic; Pub/Sub pushes them to the API with
+  # an ID token signed as RTDN_SA, which the API checks (audience = the endpoint URL).
+  exists gcloud pubsub topics describe play-rtdn || gcloud pubsub topics create play-rtdn
+  gcloud pubsub topics add-iam-policy-binding play-rtdn \
+    --member=serviceAccount:google-play-developer-notifications@system.gserviceaccount.com \
+    --role=roles/pubsub.publisher >/dev/null
+  exists gcloud iam service-accounts describe "$RTDN_SA" ||
+    gcloud iam service-accounts create play-rtdn --display-name="Google Play notifications push (Pub/Sub)"
+  gcloud iam service-accounts add-iam-policy-binding "$RTDN_SA" \
+    --member="serviceAccount:service-$PROJECT_NUMBER@gcp-sa-pubsub.iam.gserviceaccount.com" \
+    --role=roles/iam.serviceAccountTokenCreator >/dev/null
+  exists gcloud pubsub subscriptions describe play-rtdn-push ||
+    gcloud pubsub subscriptions create play-rtdn-push --topic=play-rtdn \
+      --push-endpoint="https://$API_DOMAIN/api/billing/google" \
+      --push-auth-service-account="$RTDN_SA" \
+      --push-auth-token-audience="https://$API_DOMAIN/api/billing/google" \
+      --ack-deadline=60 --message-retention-duration=7d \
+      --min-retry-delay=10s --max-retry-delay=600s
+  GOOGLE_PLAY_ON=true
+  echo "  Play Console → Monetize → Monetization setup → Real-time developer notifications:"
+  echo "  topic projects/$PROJECT_ID/topics/play-rtdn (then 'Send test notification')."
+  echo "  Play Console → Users and permissions → Invite $RUNTIME_SA with 'View financial data' and"
+  echo "  'Manage orders and subscriptions' for the FITR8 app."
+else
+  GOOGLE_PLAY_ON=false
+  exists gcloud pubsub subscriptions describe play-rtdn-push && GOOGLE_PLAY_ON=true
 fi
 
 step "FITR8 Premium payments on the website: Razorpay (required to sell Premium)"
@@ -229,12 +283,13 @@ APPLE_ON=false
 secret_exists APPLE_TEAM_ID && secret_exists APPLE_KEY_ID && secret_exists APPLE_PRIVATE_KEY && APPLE_ON=true
 RAZORPAY_ON=false
 secret_exists RAZORPAY_KEY_ID && secret_exists RAZORPAY_KEY_SECRET && secret_exists RAZORPAY_WEBHOOK_SECRET && RAZORPAY_ON=true
-REVENUECAT_ON=false
-secret_exists REVENUECAT_SECRET_KEY && secret_exists REVENUECAT_WEBHOOK_AUTH && REVENUECAT_ON=true
+APP_STORE_IAP_ON=false
+secret_exists APPLE_IAP_KEY_ID && secret_exists APPLE_IAP_ISSUER_ID && secret_exists APPLE_IAP_PRIVATE_KEY &&
+  [ -n "$APPLE_APP_APPLE_ID" ] && APP_STORE_IAP_ON=true
 
 step "IAM"
 SECRETS=(DATABASE_URL AUTH_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET "$AI_KEY" S3_ENDPOINT S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY)
-OPTIONAL_SECRETS=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY REVENUECAT_SECRET_KEY REVENUECAT_WEBHOOK_AUTH SMTP_PASS GEMINI_API_KEY RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET)
+OPTIONAL_SECRETS=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY APPLE_IAP_KEY_ID APPLE_IAP_ISSUER_ID APPLE_IAP_PRIVATE_KEY SMTP_PASS GEMINI_API_KEY RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET)
 for s in "${SECRETS[@]}" "${OPTIONAL_SECRETS[@]}"; do
   secret_exists "$s" || continue
   gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$RUNTIME_SA" \
@@ -282,7 +337,10 @@ VARS=(
   "AI_PROVIDER=$AI_PROVIDER"
   "API_MIN_INSTANCES=$API_MIN_INSTANCES"
   "APPLE_CLIENT_ID=$([ "$APPLE_ON" = true ] && echo com.fitr8.app)"
-  "REVENUECAT_ENABLED=$REVENUECAT_ON"
+  "APP_STORE_IAP_ENABLED=$APP_STORE_IAP_ON"
+  "APPLE_APP_APPLE_ID=$APPLE_APP_APPLE_ID"
+  "GOOGLE_PLAY_ENABLED=$GOOGLE_PLAY_ON"
+  "GOOGLE_RTDN_SERVICE_ACCOUNT=$([ "$GOOGLE_PLAY_ON" = true ] && echo "$RTDN_SA")"
   "RAZORPAY_ENABLED=$RAZORPAY_ON"
 )
 # Variables need admin on the repository; without it, print them for a repo admin (infra/owner-setup.sh

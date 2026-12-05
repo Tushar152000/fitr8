@@ -89,6 +89,27 @@ export class WebBillingService {
     return trialEligible(await this.subscriptions(userId), team);
   }
 
+  /**
+   * Ends the user's website subscriptions whose charge failed and is still being retried (Razorpay
+   * pending, halted, paused), so they never charge later: before a new website subscription, and
+   * when Premium bought in the app turns on. Throws 502 when Razorpay can't be reached.
+   */
+  async endRetrying(userId: string, now = new Date(), loaded?: UserSubs) {
+    if (!this.enabled) return;
+    const subs = loaded ?? (await this.subscriptions(userId));
+    for (const s of subs.filter((h) => ["pending", "halted", "paused"].includes(h.status))) {
+      try {
+        await this.razorpay.cancelSubscription(s.id, false);
+      } catch (err) {
+        if (!(err instanceof RazorpayError && err.status === 400)) throw unavailable(err);
+      }
+      await this.prisma.razorpaySubscription.update({
+        where: { id: s.id },
+        data: { status: "cancelled", cancelAtPeriodEnd: true, endedAt: now },
+      });
+    }
+  }
+
   // ── Checkout ───────────────────────────────────────────────────────────
 
   /**
@@ -122,20 +143,29 @@ export class WebBillingService {
         store: store.store,
       });
     }
+    // A store subscription that gives no Premium right now but will charge again by itself (a failed
+    // renewal still retrying, paused, or a first payment still processing): paying here too would
+    // mean paying twice once the store's charge goes through. The fix is in the store.
+    const retrying = await this.prisma.storeSubscription.findFirst({
+      where: { userId, status: { in: ["BILLING_RETRY", "ON_HOLD", "PAUSED", "PENDING"] } },
+      select: { store: true, status: true },
+    });
+    if (retrying) {
+      const where = storeName(retrying.store);
+      throw new AppError(
+        409,
+        retrying.status === "PENDING"
+          ? `Your FITR8 Premium payment in ${where} is still processing. Premium turns on when it goes through.`
+          : retrying.status === "PAUSED"
+            ? `Your FITR8 Premium from ${where} is paused. Resume it in ${where}, or cancel it there before subscribing here.`
+            : `Your FITR8 Premium from ${where} is waiting on a payment. Update your payment method in ${where}, or cancel it there before subscribing here.`,
+        { store: retrying.store, storeStatus: retrying.status },
+      );
+    }
 
     // A subscription whose charge failed (still retrying) would charge again later: end it first,
     // so paying again never means paying twice.
-    for (const s of history.filter((h) => ["pending", "halted", "paused"].includes(h.status))) {
-      try {
-        await this.razorpay.cancelSubscription(s.id, false);
-      } catch (err) {
-        if (!(err instanceof RazorpayError && err.status === 400)) throw unavailable(err);
-      }
-      await this.prisma.razorpaySubscription.update({
-        where: { id: s.id },
-        data: { status: "cancelled", cancelAtPeriodEnd: true, endedAt: now },
-      });
-    }
+    await this.endRetrying(userId, now, history);
 
     // Premium that's ending: the new plan's first charge is when it ends (no gap, no double pay).
     const ends = [current.proUntil, storeActive ? store.proUntil : null].filter(

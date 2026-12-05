@@ -85,7 +85,8 @@ Open (verified by audit, not fixed):
 ## In-app Premium (2026-12-05, unverified on devices)
 
 - Google Play purchases need a new Android store build: `com.android.vending.BILLING` was blocked in `apps/mobile/app.json` until 2026-12-05. Older Android builds can't load store plans; /pro falls back to "Check again" (no crash).
-- `REVENUECAT_SECRET_KEY` must be set in production: the app's post-purchase check (`POST /api/billing/refresh`) re-reads RevenueCat with it. Without it Premium waits for the webhook and the app shows "Payment received… turning on" until then.
+- **In-app purchases need console setup + 0.7.0 store builds (2026-12-06).** Code complete and tested against fakes and Apple's real verifier (test CA); never yet run against Apple/Google sandbox. Until `APP_STORE_IAP_ENABLED` / `GOOGLE_PLAY_ENABLED` are on, the app sells nothing (safe). After setup, run docs/STORE.md §9 test plan on devices. Play service-account permissions can take ~24 h (reads 403 → 503 "can't reach Google Play").
+- Store notifications depend on the API being reachable; missed ones are repaired by GET /billing re-reads and the hourly sweep (`StoreSweepService` runs only where `runsHousekeeping`: prod API has no REDIS_URL, so the API runs it; if a worker + Redis is added, the worker must have the store env too).
+- Apple OCSP online checks are on when deployed (`onlineChecks: isDeployed`): an OCSP outage makes verification "unavailable" (503, retried), never a false grant.
 - iOS: Terms/Privacy on /pro use `showLegal` (push) from a `presentation: "modal"` screen; confirm the legal page shows above the modal, not under it.
 - Store products (₹219 / ₹2,299, 30-day trial, entitlement `pro`, offering `default`) and Apple Small Business Program are owner setup (docs/PREMIUM.md "In-app purchase"); none exist yet.
-- A website subscription that is `due` (payment failed, Razorpay retrying) plus a new in-app purchase could charge twice if Razorpay's retry later succeeds; not guarded.

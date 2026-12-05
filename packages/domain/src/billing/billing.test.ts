@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessFromEvent, bestAccess, dailyLimits, isPro, planOf, sourceOfStore } from "./index.js";
+import { bestAccess, dailyLimits, isPro, planOf, sourceOfStore } from "./index.js";
 
 const now = new Date("2026-10-14T10:00:00Z");
 const ms = (iso: string) => new Date(iso).getTime();
@@ -37,79 +37,6 @@ describe("dailyLimits", () => {
       workouts: false,
       dataExport: false,
     });
-  });
-});
-
-describe("accessFromEvent", () => {
-  const exp = ms("2026-11-14T10:00:00Z");
-
-  it("grants access until expiry on purchases, renewals and extensions", () => {
-    for (const type of [
-      "INITIAL_PURCHASE",
-      "RENEWAL",
-      "UNCANCELLATION",
-      "PRODUCT_CHANGE",
-      "SUBSCRIPTION_EXTENDED",
-    ]) {
-      expect(
-        accessFromEvent({ type, expiration_at_ms: exp, entitlement_ids: ["pro"] }, "pro"),
-      ).toEqual({
-        proUntil: new Date(exp),
-        lifetime: false,
-        willRenew: true,
-      });
-    }
-  });
-
-  it("treats a non-expiring one-off purchase as lifetime", () => {
-    expect(
-      accessFromEvent({ type: "NON_RENEWING_PURCHASE", expiration_at_ms: null }, "pro"),
-    ).toEqual({
-      proUntil: null,
-      lifetime: true,
-      willRenew: false,
-    });
-  });
-
-  it("keeps access to the end of the period on cancellation, and ends it on expiration", () => {
-    expect(accessFromEvent({ type: "CANCELLATION", expiration_at_ms: exp }, "pro")).toMatchObject({
-      proUntil: new Date(exp),
-      willRenew: false,
-    });
-    const ended = accessFromEvent(
-      { type: "EXPIRATION", expiration_at_ms: ms("2026-10-14T09:00:00Z") },
-      "pro",
-    );
-    expect(isPro(ended, now)).toBe(false);
-    expect(isPro(accessFromEvent({ type: "EXPIRATION" }, "pro"), now)).toBe(false);
-  });
-
-  it("keeps access through the grace period on a billing issue", () => {
-    const grace = ms("2026-10-20T00:00:00Z");
-    expect(
-      accessFromEvent(
-        {
-          type: "BILLING_ISSUE",
-          expiration_at_ms: ms("2026-10-13T00:00:00Z"),
-          grace_period_expiration_at_ms: grace,
-        },
-        "pro",
-      )?.proUntil,
-    ).toEqual(new Date(grace));
-  });
-
-  it("ignores test, transfer and pause events, and other entitlements", () => {
-    expect(accessFromEvent({ type: "TEST" }, "pro")).toBeNull();
-    expect(accessFromEvent({ type: "TRANSFER" }, "pro")).toBeNull();
-    expect(
-      accessFromEvent({ type: "SUBSCRIPTION_PAUSED", expiration_at_ms: exp }, "pro"),
-    ).toBeNull();
-    expect(
-      accessFromEvent(
-        { type: "INITIAL_PURCHASE", expiration_at_ms: exp, entitlement_ids: ["other"] },
-        "pro",
-      ),
-    ).toBeNull();
   });
 });
 

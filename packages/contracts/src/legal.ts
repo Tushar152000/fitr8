@@ -51,7 +51,7 @@ export interface LegalDoc {
 }
 
 const EMAIL = `[${LEGAL_CONTACT_EMAIL}](mailto:${LEGAL_CONTACT_EMAIL})`;
-const UPDATED = "5 December 2026";
+const UPDATED = "6 December 2026";
 
 // ── Privacy Policy ─────────────────────────────────────────────────────────
 
@@ -217,7 +217,7 @@ const privacy: LegalDoc = {
             "**Vercel:** website hosting.",
             "**Google and Apple:** sign-in.",
             "**Razorpay:** processes FITR8 Premium payments (UPI AutoPay, cards) as a regulated payment aggregator, and keeps the payment records the law requires.",
-            "**Apple, Google and RevenueCat:** Premium bought in the app is paid to Apple (App Store) or Google (Google Play); RevenueCat tells us which FITR8 account holds that subscription and its status. They receive your FITR8 account ID, never your health data.",
+            "**Apple and Google:** Premium bought in the app is paid to Apple (App Store) or Google (Google Play). We check each purchase with them and they tell us when it renews, ends or is refunded; we keep the store's purchase ID, the plan, its dates and its status. Each purchase carries a random code (not your name or email) so the store can tell us which FITR8 account it belongs to. They never receive your health data.",
             "**OpenAI:** the AI features described above.",
             "**Google Analytics and Firebase Analytics:** usage analytics, as described above.",
             "**Open Food Facts and other product databases:** we send the barcode number only, never who scanned it.",
@@ -387,7 +387,7 @@ const terms: LegalDoc = {
             "**Cancelling:** cancel any time on fitr8.com/premium while signed in. Nothing more is charged after you cancel, and Premium stays on until the end of the period you paid for. You can also revoke the AutoPay mandate in your UPI app or bank; that stops renewals too.",
             "**Refunds:** payments are for the period that starts with them, so we don’t refund part-used periods. If you were charged twice, charged after cancelling, or charged in error, email askfitr8@gmail.com within 30 days and we will refund it to the original payment method (banks usually take 5–7 working days). Nothing here limits refunds the law gives you.",
             "**Deleting your account cancels a website subscription:** no further payments are taken. Time already paid for is not refunded. A subscription bought in the App Store or Google Play is billed by Apple or Google, so cancel it in their subscription settings: deleting your FITR8 account can't stop it.",
-            "**New phone:** sign in with the same FITR8 account and Premium is there. For Premium bought in the app, “Restore” on the Premium screen links your App Store or Google Play purchase to your FITR8 account again.",
+            "**New phone:** sign in with the same FITR8 account and Premium is there. For Premium bought in the app, “Restore” on the Premium screen links your App Store or Google Play purchase to your FITR8 account again. A subscription bought in the app belongs to the FITR8 account it was bought from and can't unlock a second account at the same time.",
             "**Price changes:** if the price of your subscription changes, we tell you in advance and, where required, ask for your agreement before charging the new price.",
           ],
         },
