@@ -13,27 +13,26 @@ import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import {
   fluidCreate,
-  fluidField,
   fluidImpulse,
-  fluidPath,
+  fluidRender,
   fluidResize,
   fluidSeed,
   fluidStep,
-  fluidTowards,
   type Fluid,
 } from "@/lib/water-fluid";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /**
- * Water in the Home hydration card. 2026-12-04 (user: "the water must be like the wavespeed.ai
- * water simulator"): a real 2D liquid, a few hundred particles simulated every frame
- * (`lib/water-fluid.ts`, Clavet's viscoelastic fluid). It lies on whichever side gravity points to
- * (`deviceTilt`, the full angle, so upside down works), pours round as the phone turns, splashes
- * off the walls and throws droplets. The amount follows `level` (0..1 of the card): water pours in
- * from the top when it rises (a glass, or filling from empty on first show) and leaves from the
- * surface when it falls. A tap or shake (`slosh`) throws it up. Drawn as two outlines traced from
- * the particles: `back` a little fatter (a lighter rim along the surface), `front` on top.
+ * Water in the Home hydration card. 2026-12-05 (user: "fix water hydration physics and particle
+ * is not so real"): one continuous body of water with a smooth surface (`lib/water-fluid.ts`:
+ * an exact-volume body that turns toward gravity plus shallow-water waves on its surface, fixed
+ * timestep). It lies on whichever side gravity points to (`deviceTilt`, the full angle, so upside
+ * down works), swings round as the phone turns and sloshes with a real period. The amount follows
+ * `level` (0..1 of the card): it rises smoothly with a jet pouring in (also when it fills from
+ * empty on first show) and falls smoothly when a glass is taken off. A tap or shake (`slosh`)
+ * throws it toward a wall. Drawn as: `back` (the surface lifted a few px: a lighter rim), `front`
+ * (the water), a thin shine line just under the surface, and the pour jet.
  *
  * Runs only while focused and `active` (Home showing today); the frame loop sleeps once the water
  * has been still for a moment and wakes on a tap, shake, level change or a real change of tilt.
@@ -43,21 +42,14 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 const SLEEP_AFTER_S = 1.2;
 /** A tilt change this big (degrees) wakes it. */
 const WAKE_DEG = 1;
-/** Outline thresholds (share of the field deep inside the water): front, and the fatter back rim. */
-const FRONT_LEVEL = 0.45;
-const BACK_LEVEL = 0.3;
+/** The highlight line under the surface. */
+const SHINE = "#ffffff";
+const SHINE_OPACITY = 0.3;
 
 /** −180..180 */
 function wrapDeg(d: number) {
   "worklet";
   return ((((d + 180) % 360) + 360) % 360) - 180;
-}
-
-/** Gravity across the screen for a tilt angle (`useDeviceTilt`: 0 = down, + drops the right edge). */
-function gravityOf(deg: number): [number, number] {
-  "worklet";
-  const a = ((Number.isFinite(deg) ? deg : 0) * Math.PI) / 180;
-  return [-Math.sin(a), Math.cos(a)];
 }
 
 export function WaterWave({
@@ -104,15 +96,14 @@ export function WaterWave({
   const frame = useFrameCallback((info) => {
     const dt = (info.timeSincePreviousFrame ?? 16) / 1000;
     const deg = deviceTilt ? deviceTilt.get() : 0;
-    const [gx, gy] = gravityOf(deg);
-    // Mutated in place on the UI thread (hundreds of particles: no copies per frame); `tick` redraws.
+    // Mutated in place on the UI thread (no copies per frame); `tick` redraws.
     const f = fluid.get();
     if (!f.ready) return;
-    const pouring = fluidTowards(f, fill.get(), gx, gy, 4);
-    fluidStep(f, dt, gx, gy);
-    fluidField(f);
+    f.target = fill.get();
+    fluidStep(f, dt, deg);
+    fluidRender(f);
     tick.set(tick.get() + 1);
-    if (!pouring && f.calm > SLEEP_AFTER_S && !asleep.get()) {
+    if (f.calm > SLEEP_AFTER_S && !asleep.get()) {
       restDeg.set(deg);
       asleep.set(true); // the reaction below stops the loop
     }
@@ -141,10 +132,8 @@ export function WaterWave({
     fluid.modify((f) => {
       "worklet";
       fluidResize(f, width, height);
-      if (still) {
-        fluidSeed(f, target, 0, 1);
-        fluidField(f);
-      }
+      if (still) fluidSeed(f, target, 0);
+      fluidRender(f);
       return f;
     });
     tick.set(tick.get() + 1);
@@ -160,8 +149,8 @@ export function WaterWave({
       fluid.modify((f) => {
         "worklet";
         if (f.ready) {
-          fluidSeed(f, target, 0, 1);
-          fluidField(f);
+          fluidSeed(f, target, 0);
+          fluidRender(f);
         }
         return f;
       });
@@ -192,38 +181,37 @@ export function WaterWave({
   // Fill again from empty.
   useEffect(() => {
     if (reduce || replay === 0) return;
+    const deg = deviceTilt ? deviceTilt.get() : 0;
     fluid.modify((f) => {
       "worklet";
-      fluidSeed(f, 0, 0, 1);
+      fluidSeed(f, 0, deg);
       return f;
     });
     wake();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replay]);
 
-  // A tap or shake throws the water up (against gravity) and a little sideways.
+  // A tap or shake throws the water toward one wall (alternating) and heaves the middle up.
   useEffect(() => {
     if (reduce || slosh === 0) return;
     const dir = slosh % 2 === 0 ? 1 : -1;
-    const deg = deviceTilt ? deviceTilt.get() : 0;
+    const side = Math.min(width, height);
     fluid.modify((f) => {
       "worklet";
-      const [gx, gy] = gravityOf(deg);
-      fluidImpulse(f, -gx * 650 + gy * dir * 260, -gy * 650 - gx * dir * 260);
+      fluidImpulse(f, dir * side * 0.09, side * 0.05);
       return f;
     });
     wake();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slosh, reduce]);
 
-  // Water added: a small kick on top of the pour, so the surface reacts at once.
+  // Water added: the surface heaves a little at once, on top of the jet's ripples.
   useEffect(() => {
     if (reduce || bump === 0) return;
-    const deg = deviceTilt ? deviceTilt.get() : 0;
+    const side = Math.min(width, height);
     fluid.modify((f) => {
       "worklet";
-      const [gx, gy] = gravityOf(deg);
-      fluidImpulse(f, gx * 120, gy * 120);
+      fluidImpulse(f, 0, side * 0.03);
       return f;
     });
     wake();
@@ -232,19 +220,37 @@ export function WaterWave({
 
   const frontProps = useAnimatedProps(() => {
     tick.get();
-    return { d: fluidPath(fluid.get(), FRONT_LEVEL) };
+    return { d: fluid.get().front };
   });
   const backProps = useAnimatedProps(() => {
     tick.get();
-    return { d: fluidPath(fluid.get(), BACK_LEVEL) };
+    return { d: fluid.get().rim };
+  });
+  const shineProps = useAnimatedProps(() => {
+    tick.get();
+    return { d: fluid.get().shine };
+  });
+  const jetProps = useAnimatedProps(() => {
+    tick.get();
+    return { d: fluid.get().jet };
   });
 
   if (width <= 0) return null;
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: "hidden" }]} pointerEvents="none">
       <Svg width={width} height={height}>
-        <AnimatedPath animatedProps={backProps} fill={back} fillRule="evenodd" />
-        <AnimatedPath animatedProps={frontProps} fill={front} fillRule="evenodd" />
+        <AnimatedPath animatedProps={backProps} fill={back} />
+        <AnimatedPath animatedProps={frontProps} fill={front} />
+        <AnimatedPath animatedProps={jetProps} fill={front} />
+        <AnimatedPath
+          animatedProps={shineProps}
+          fill="none"
+          stroke={SHINE}
+          strokeOpacity={SHINE_OPACITY}
+          strokeWidth={1.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </Svg>
     </View>
   );
