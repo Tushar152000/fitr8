@@ -83,3 +83,8 @@ export function mealTitle(names: string[], fallback: string): string {
   const rest = names.length - 2;
   return sentenceCase(rest > 0 ? `${shown} +${rest} more` : shown);
 }
+
+/** 1499 → "₹1,499": a whole-unit price in the given currency (store prices, the Premium screen). */
+export function money(amount: number, currency: string): string {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+}

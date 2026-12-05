@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessFromEvent, dailyLimits, isPro, planOf } from "./index.js";
+import { bestAccess, dailyLimits, isPro, planOf, sourceOfStore } from "./index.js";
 
 const now = new Date("2026-10-14T10:00:00Z");
 const ms = (iso: string) => new Date(iso).getTime();
@@ -40,75 +40,44 @@ describe("dailyLimits", () => {
   });
 });
 
-describe("accessFromEvent", () => {
-  const exp = ms("2026-11-14T10:00:00Z");
+describe("sourceOfStore", () => {
+  it("maps the website, test purchases and the stores", () => {
+    expect(sourceOfStore("RAZORPAY")).toBe("WEB");
+    expect(sourceOfStore("TEST")).toBe("TEST");
+    expect(sourceOfStore("APP_STORE")).toBe("STORE");
+    expect(sourceOfStore("PLAY_STORE")).toBe("STORE");
+    expect(sourceOfStore(null)).toBe("STORE");
+  });
+});
 
-  it("grants access until expiry on purchases, renewals and extensions", () => {
-    for (const type of [
-      "INITIAL_PURCHASE",
-      "RENEWAL",
-      "UNCANCELLATION",
-      "PRODUCT_CHANGE",
-      "SUBSCRIPTION_EXTENDED",
-    ]) {
-      expect(
-        accessFromEvent({ type, expiration_at_ms: exp, entitlement_ids: ["pro"] }, "pro"),
-      ).toEqual({
-        proUntil: new Date(exp),
-        lifetime: false,
-        willRenew: true,
-      });
-    }
+describe("bestAccess", () => {
+  const now = new Date("2026-12-05T00:00:00Z");
+  const day = (n: number) => new Date(now.getTime() + n * 86_400_000);
+  const row = (id: string, proUntil: Date | null, lifetime = false) => ({ id, proUntil, lifetime });
+
+  it("is null without rows", () => {
+    expect(bestAccess([], now)).toBeNull();
   });
 
-  it("treats a non-expiring one-off purchase as lifetime", () => {
-    expect(
-      accessFromEvent({ type: "NON_RENEWING_PURCHASE", expiration_at_ms: null }, "pro"),
-    ).toEqual({
-      proUntil: null,
-      lifetime: true,
-      willRenew: false,
-    });
+  it("prefers an active entitlement over an ended one, whatever the order", () => {
+    const ended = row("web", day(-1));
+    const active = row("store", day(10));
+    expect(bestAccess([ended, active], now)?.id).toBe("store");
+    expect(bestAccess([active, ended], now)?.id).toBe("store");
   });
 
-  it("keeps access to the end of the period on cancellation, and ends it on expiration", () => {
-    expect(accessFromEvent({ type: "CANCELLATION", expiration_at_ms: exp }, "pro")).toMatchObject({
-      proUntil: new Date(exp),
-      willRenew: false,
-    });
-    const ended = accessFromEvent(
-      { type: "EXPIRATION", expiration_at_ms: ms("2026-10-14T09:00:00Z") },
-      "pro",
-    );
-    expect(isPro(ended, now)).toBe(false);
-    expect(isPro(accessFromEvent({ type: "EXPIRATION" }, "pro"), now)).toBe(false);
+  it("prefers lifetime, then the one that lasts longest", () => {
+    expect(bestAccess([row("a", day(300)), row("b", null, true)], now)?.id).toBe("b");
+    expect(bestAccess([row("a", day(30)), row("b", day(300))], now)?.id).toBe("b");
+    expect(bestAccess([row("a", day(300)), row("b", day(30))], now)?.id).toBe("a");
   });
 
-  it("keeps access through the grace period on a billing issue", () => {
-    const grace = ms("2026-10-20T00:00:00Z");
-    expect(
-      accessFromEvent(
-        {
-          type: "BILLING_ISSUE",
-          expiration_at_ms: ms("2026-10-13T00:00:00Z"),
-          grace_period_expiration_at_ms: grace,
-        },
-        "pro",
-      )?.proUntil,
-    ).toEqual(new Date(grace));
+  it("with none active, is the one that ended last", () => {
+    expect(bestAccess([row("a", day(-9)), row("b", day(-1)), row("c", null)], now)?.id).toBe("b");
   });
 
-  it("ignores test, transfer and pause events, and other entitlements", () => {
-    expect(accessFromEvent({ type: "TEST" }, "pro")).toBeNull();
-    expect(accessFromEvent({ type: "TRANSFER" }, "pro")).toBeNull();
-    expect(
-      accessFromEvent({ type: "SUBSCRIPTION_PAUSED", expiration_at_ms: exp }, "pro"),
-    ).toBeNull();
-    expect(
-      accessFromEvent(
-        { type: "INITIAL_PURCHASE", expiration_at_ms: exp, entitlement_ids: ["other"] },
-        "pro",
-      ),
-    ).toBeNull();
+  it("an ended entitlement never makes the user Premium", () => {
+    expect(planOf(bestAccess([row("a", day(-1))], now), now)).toBe("FREE");
+    expect(planOf(bestAccess([row("a", day(-1)), row("b", day(1))], now), now)).toBe("PRO");
   });
 });

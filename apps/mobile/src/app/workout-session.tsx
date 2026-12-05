@@ -14,7 +14,7 @@ import { RestDay } from "@/components/workout/session/rest-day";
 import { track } from "@/lib/analytics";
 import { api, errorMessage } from "@/lib/api";
 import { useEnergy } from "@/lib/energy";
-import { handlePremiumError } from "@/lib/premium";
+import { handlePremiumError, useWorkoutsGate } from "@/lib/premium";
 import { workoutQuery } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { showToast } from "@/lib/toast";
@@ -36,7 +36,9 @@ export default function WorkoutSessionScreen() {
   const workout = useQuery(workoutQuery(energy));
   const pull = usePullRefresh(() => workout.refetch());
 
-  if (workout.isPending) {
+  const gated = useWorkoutsGate();
+
+  if (workout.isPending || gated) {
     return (
       <Screen>
         <PageHeader onBack={backToWeek} eyebrow="Today's session" title="Workout" />

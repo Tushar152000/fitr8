@@ -1,10 +1,14 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import {
+  StorePurchaseSchema,
   TestPurchaseSchema,
   WebSubscribeSchema,
   WebVerifySchema,
   type BillingDto,
+  type StoreConfigDto,
+  type StorePurchaseDto,
+  type StorePurchaseInput,
   type TestPurchaseInput,
   type WebOfferDto,
   type WebSubscribeDto,
@@ -16,6 +20,8 @@ import { Public, UserId } from "../../common/auth/decorators.js";
 import { StrictRateLimit } from "../../common/http/rate-limit.js";
 import { ZodBody } from "../../common/http/zod.js";
 import { BillingService } from "./billing.service.js";
+import { StoreNotificationsService } from "./store-notifications.service.js";
+import { StoreBillingService } from "./store-billing.service.js";
 import { WebBillingService } from "./web-billing.service.js";
 
 /** Thin HTTP adapter for FITR8 Premium. */
@@ -24,6 +30,8 @@ export class BillingController {
   constructor(
     private readonly billing: BillingService,
     private readonly web: WebBillingService,
+    private readonly store: StoreBillingService,
+    private readonly notifications: StoreNotificationsService,
   ) {}
 
   /** The caller's plan, renewal and today's limits. */
@@ -56,15 +64,51 @@ export class BillingController {
     return this.billing.endTestPurchase(userId);
   }
 
+  // ── In-app Premium (App Store / Google Play, docs/PREMIUM.md) ──
+
+  /** Before selling: which stores the API can check, and this account's purchase token. */
+  @Get("store")
+  storeConfig(@UserId() userId: string): Promise<StoreConfigDto> {
+    return this.store.config(userId);
+  }
+
   /**
-   * RevenueCat → us. Public (no session), authenticated by the shared Authorization header,
-   * checked before the body is parsed. Always 200 once handled, so RevenueCat stops retrying.
+   * A purchase the app made or restored: verified with the store, then Premium. Idempotent. 422 not
+   * a genuine purchase, 409 owned by another account, 503 the store can't be reached (retry).
+   */
+  @Post("store/purchase")
+  @HttpCode(200)
+  async storePurchase(
+    @UserId() userId: string,
+    @ZodBody(StorePurchaseSchema) input: StorePurchaseInput,
+  ): Promise<StorePurchaseDto> {
+    const status = await this.store.submit(userId, input);
+    return { status, billing: await this.billing.billing(userId, { sync: false }) };
+  }
+
+  /**
+   * App Store Server Notifications V2 → us. Public: the body is Apple-signed (checked to Apple's
+   * root). 200 once handled or a duplicate; 5xx makes Apple retry.
    */
   @Public()
-  @Post("revenuecat")
+  @Post("apple")
   @HttpCode(200)
-  webhook(@Headers("authorization") authorization: string | undefined, @Body() body: unknown) {
-    return this.billing.handleWebhook(authorization, body);
+  appleNotification(@Body() body: unknown) {
+    return this.notifications.apple(body);
+  }
+
+  /**
+   * Google Play real-time developer notifications (Pub/Sub push) → us. Public: authenticated by
+   * Google's signed token for our push subscription. 2xx acknowledges; anything else is redelivered.
+   */
+  @Public()
+  @Post("google")
+  @HttpCode(200)
+  googleNotification(
+    @Headers("authorization") authorization: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.notifications.google(authorization, body);
   }
 
   // ── Website Premium (Razorpay; signed-in website users, docs/PREMIUM.md) ──
@@ -111,7 +155,7 @@ export class BillingController {
     @ZodBody(WebVerifySchema) input: WebVerifyInput,
   ): Promise<BillingDto> {
     await this.web.verify(userId, input);
-    return this.billing.billing(userId, { syncWeb: false });
+    return this.billing.billing(userId, { sync: false });
   }
 
   /** Stop renewing: Premium stays until the paid period (or the trial) ends. */
@@ -119,7 +163,7 @@ export class BillingController {
   @HttpCode(200)
   async cancel(@UserId() userId: string): Promise<BillingDto> {
     await this.web.cancel(userId);
-    return this.billing.billing(userId, { syncWeb: false });
+    return this.billing.billing(userId, { sync: false });
   }
 
   /**

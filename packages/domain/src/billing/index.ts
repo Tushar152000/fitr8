@@ -1,5 +1,5 @@
 /**
- * FITR8 Pro (docs/PREMIUM.md): who has Pro, how a RevenueCat event changes that, and the daily
+ * FITR8 Premium (docs/PREMIUM.md): who has Premium, which of several sources decides, and the daily
  * limits per plan. Pure: the API's billing module persists the result.
  */
 
@@ -18,6 +18,47 @@ export function isPro(access: ProAccess | null | undefined, now = new Date()): b
 
 export const planOf = (access: ProAccess | null | undefined, now = new Date()): Plan =>
   isPro(access, now) ? "PRO" : "FREE";
+
+/**
+ * Where a user's Premium comes from (2026-12-05): each source keeps its own entitlement, so the
+ * website and the stores never overwrite each other. STORE = App Store / Google Play,
+ * WEB = the website (Razorpay), TEST = one-tap test purchases (development only).
+ */
+export type EntitlementSource = "STORE" | "WEB" | "TEST";
+
+/** The source a stored `store` value belongs to (RAZORPAY → WEB, TEST → TEST, any store → STORE). */
+export function sourceOfStore(store: string | null | undefined): EntitlementSource {
+  if (store === "RAZORPAY") return "WEB";
+  if (store === "TEST") return "TEST";
+  return "STORE";
+}
+
+/**
+ * The entitlement that decides a user's Premium when they have several: lifetime first, then the
+ * active one that lasts longest. With none active, the one that ended last (for "Premium ended" /
+ * "a payment is due"). Null for no rows.
+ */
+export function bestAccess<T extends ProAccess>(rows: readonly T[], now = new Date()): T | null {
+  const until = (r: T) => r.proUntil?.getTime() ?? -Infinity;
+  let best: T | null = null;
+  for (const r of rows) {
+    if (!best) {
+      best = r;
+      continue;
+    }
+    const [a, b] = [isPro(r, now), isPro(best, now)];
+    if (a !== b) {
+      if (a) best = r;
+      continue;
+    }
+    if (r.lifetime !== best.lifetime) {
+      if (r.lifetime) best = r;
+      continue;
+    }
+    if (until(r) > until(best)) best = r;
+  }
+  return best;
+}
 
 // ── Limits ─────────────────────────────────────────────────────────────────
 
@@ -86,63 +127,8 @@ export function dailyLimits(plan: Plan, cfg: LimitConfig): DailyLimits {
       };
 }
 
-/** Days of Premium a test purchase gives (until store billing is connected). */
+/** Days of Premium a test purchase gives (development only, before real payments are connected). */
 export const TEST_PURCHASE_DAYS = { month: 30, year: 365 } as const;
 
-// ── RevenueCat events ──────────────────────────────────────────────────────
-
-/** The fields of a RevenueCat webhook event this logic reads. */
-export interface RevenueCatEvent {
-  type: string;
-  entitlement_ids?: string[] | null;
-  expiration_at_ms?: number | null;
-  grace_period_expiration_at_ms?: number | null;
-}
-
-export type AccessChange = ProAccess & { willRenew: boolean };
-
-/** Events that (re)grant access until `expiration_at_ms`. */
-const GRANTS = new Set([
-  "INITIAL_PURCHASE",
-  "RENEWAL",
-  "UNCANCELLATION",
-  "PRODUCT_CHANGE",
-  "SUBSCRIPTION_EXTENDED",
-  "TEMPORARY_ENTITLEMENT_GRANT",
-  "REFUND_REVERSED",
-  "NON_RENEWING_PURCHASE",
-]);
-
-/**
- * How one event changes Pro access, or null when it doesn't (TEST, TRANSFER, pauses, other
- * entitlements). Cancellation keeps access until the period ends (a refund's expiration is the
- * refund time); a billing issue keeps it through the store's grace period.
- */
-export function accessFromEvent(
-  event: RevenueCatEvent,
-  entitlementId: string,
-): AccessChange | null {
-  if (event.entitlement_ids && !event.entitlement_ids.includes(entitlementId)) return null;
-  const at = (ms: number | null | undefined) => (typeof ms === "number" ? new Date(ms) : null);
-  const expires = at(event.expiration_at_ms);
-
-  if (GRANTS.has(event.type)) {
-    const lifetime = event.type === "NON_RENEWING_PURCHASE" && expires === null;
-    return { proUntil: expires, lifetime, willRenew: event.type !== "NON_RENEWING_PURCHASE" };
-  }
-  switch (event.type) {
-    case "CANCELLATION":
-      return { proUntil: expires, lifetime: false, willRenew: false };
-    case "EXPIRATION":
-      return { proUntil: expires ?? new Date(0), lifetime: false, willRenew: false };
-    case "BILLING_ISSUE":
-      return {
-        proUntil: at(event.grace_period_expiration_at_ms) ?? expires,
-        lifetime: false,
-        willRenew: true,
-      };
-    default:
-      return null;
-  }
-}
 export * from "./razorpay.js";
+export * from "./store.js";

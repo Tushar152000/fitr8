@@ -41,7 +41,8 @@ function ConsentBanner() {
       ref={ref}
       role="region"
       aria-label="Analytics cookies"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-[520px] rounded-card border border-line bg-surface p-4 shadow-[0_8px_32px_rgba(20,20,40,0.12)]"
+      // `site-dark`: the website's dark look on every page (it renders outside the marketing layout).
+      className="site-dark fixed inset-x-4 bottom-4 z-50 mx-auto max-w-[520px] rounded-[20px] border border-white/10 bg-surface p-4 text-ink shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85)]"
     >
       <p className="text-sm text-ink-2">
         We&apos;d like to use Google Analytics cookies to see how people use FITR8 and improve it.
@@ -54,14 +55,14 @@ function ConsentBanner() {
         <button
           type="button"
           onClick={() => setConsent("denied")}
-          className="h-10 flex-1 rounded-button border border-line-strong bg-surface text-sm font-semibold text-ink hover:bg-sunken"
+          className="h-10 flex-1 rounded-full border border-white/15 text-sm font-semibold text-white transition-colors hover:border-white/40"
         >
           No thanks
         </button>
         <button
           type="button"
           onClick={() => setConsent("granted")}
-          className="h-10 flex-1 rounded-button bg-ink text-sm font-semibold text-white hover:bg-ink/85"
+          className="h-10 flex-1 rounded-full bg-fitr8 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover"
         >
           Allow
         </button>

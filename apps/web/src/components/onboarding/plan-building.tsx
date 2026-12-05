@@ -33,8 +33,13 @@ export function PlanBuilding({ done }: { done: boolean }) {
   return (
     <div
       role="status"
-      className="fixed inset-0 z-50 flex animate-[fade-in_200ms_ease] flex-col items-center justify-center gap-7 bg-fitr8 px-6 text-center text-white"
+      className="fixed inset-0 z-50 flex animate-[fade-in_200ms_ease] flex-col items-center justify-center gap-7 bg-black px-6 text-center text-white"
     >
+      {/* Olive light behind the ring, like the landing hero. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-1/2 h-[420px] w-[min(90vw,640px)] -translate-x-1/2 -translate-y-[70%] rounded-[50%] bg-[radial-gradient(ellipse,rgba(140,170,20,0.3),transparent_70%)] blur-2xl"
+      />
       <div className="relative">
         <svg viewBox="0 0 200 200" className="size-[200px] -rotate-90" aria-hidden>
           <circle
@@ -43,7 +48,7 @@ export function PlanBuilding({ done }: { done: boolean }) {
             r={R}
             fill="none"
             strokeWidth="12"
-            className="stroke-white/18"
+            className="stroke-white/10"
           />
           <circle
             cx="100"
@@ -54,32 +59,32 @@ export function PlanBuilding({ done }: { done: boolean }) {
             strokeLinecap="round"
             strokeDasharray={CIRC}
             strokeDashoffset={CIRC * (1 - shown / 3)}
-            className="stroke-white transition-[stroke-dashoffset] duration-[850ms] ease-out"
+            className="stroke-fitr8 transition-[stroke-dashoffset] duration-[850ms] ease-out"
           />
         </svg>
         <Dumbbell
-          className="absolute inset-0 m-auto size-16 text-fitr8-lilac motion-safe:animate-[pump_900ms_ease-in-out_infinite_alternate]"
+          className="absolute inset-0 m-auto size-16 text-fitr8 motion-safe:animate-[pump_900ms_ease-in-out_infinite_alternate]"
           aria-hidden
         />
       </div>
-      <h2 className="text-[26px] font-semibold tracking-[-0.02em]">
+      <h2 className="relative text-[26px] font-medium tracking-[-0.03em]">
         {done ? "Your plan is ready" : "Building your plan"}
       </h2>
-      <ul className="flex flex-col gap-2.5 text-left">
+      <ul className="relative flex flex-col gap-2.5 text-left">
         {STEPS.map((s, i) => (
           <li
             key={s}
             className={cn(
               "flex items-center gap-2.5 font-semibold transition-colors",
-              i < shown ? "text-white" : "text-white/55",
+              i < shown ? "text-white" : "text-white/50",
             )}
           >
             <span
               className={cn(
                 "grid size-6 place-items-center rounded-full",
                 i < shown
-                  ? "bg-white text-fitr8"
-                  : "shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.5)]",
+                  ? "bg-fitr8 text-on-brand"
+                  : "shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.35)]",
               )}
             >
               {i < shown && <Check className="size-3.5" strokeWidth={3} aria-hidden />}

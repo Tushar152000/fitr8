@@ -330,7 +330,7 @@ function Flow({
                 type="button"
                 onClick={() => (index > 0 ? go(index - 1) : router.back())}
                 aria-label="Back"
-                className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-white shadow-[inset_0_0_0_1px_var(--color-line-strong)] hover:bg-sunken"
+                className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full border border-white/15 text-white transition-colors hover:border-white/40"
               >
                 <ArrowLeft className="size-5" />
               </button>
@@ -399,7 +399,7 @@ function Flow({
           />
           <StepBody>
             {prefilled.size > 0 && (
-              <p className="flex items-start gap-3 rounded-2xl bg-fitr8-lilac-soft px-3.5 py-3 text-sm text-ink-2">
+              <p className="flex items-start gap-3 rounded-2xl border border-fitr8/20 bg-fitr8/[0.06] px-3.5 py-3 text-sm text-ink-2">
                 <Sparkles className="mt-0.5 size-[18px] shrink-0 text-fitr8" aria-hidden />
                 <span>
                   We filled in what you entered on the home page. Check it before you continue, or{" "}
@@ -435,7 +435,7 @@ function Flow({
                 type="button"
                 onClick={finishBody}
                 aria-disabled={!bodyDone}
-                className="inline-flex h-12 items-center justify-center gap-2 justify-self-start rounded-full bg-fitr8-lilac-soft px-5 font-semibold text-fitr8 hover:bg-fitr8-lilac-soft/70 aria-disabled:opacity-50 md:col-span-2"
+                className="inline-flex h-12 items-center justify-center gap-2 justify-self-start rounded-full border border-fitr8/25 bg-fitr8/10 px-5 font-semibold text-fitr8 transition-colors hover:bg-fitr8/15 aria-disabled:opacity-50 md:col-span-2"
               >
                 Next: Food and training
                 <ArrowRight className="size-4" aria-hidden />
@@ -501,7 +501,7 @@ function hintFor(key: string, message: string) {
 
 /** Continue while the step isn't valid yet: dimmed, no lift on hover, still clickable. */
 const NOT_READY =
-  "aria-disabled:opacity-60 aria-disabled:shadow-none aria-disabled:hover:translate-0 aria-disabled:hover:bg-fitr8";
+  "aria-disabled:opacity-60 aria-disabled:hover:translate-y-0 aria-disabled:hover:bg-fitr8";
 
 /** A step's fields: one child, so the shell's landscape layout puts them in the right column. */
 function StepBody({ children }: { children: React.ReactNode }) {
@@ -511,8 +511,8 @@ function StepBody({ children }: { children: React.ReactNode }) {
 function Heading({ kicker, title, lead }: { kicker: string; title: string; lead?: string }) {
   return (
     <div>
-      <p className="text-[13px] font-bold tracking-[0.08em] text-fitr8 uppercase">{kicker}</p>
-      <h1 className="mt-1.5 text-[30px] leading-[1.12] font-semibold tracking-[-0.025em] text-balance lg:text-[38px]">
+      <p className="text-[13px] font-semibold tracking-[0.08em] text-fitr8 uppercase">{kicker}</p>
+      <h1 className="mt-1.5 text-[30px] leading-[1.12] font-medium tracking-[-0.03em] text-balance lg:text-[38px]">
         {title}
       </h1>
       {lead && <p className="mt-2 text-ink-2">{lead}</p>}

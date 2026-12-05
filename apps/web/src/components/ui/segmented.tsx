@@ -35,7 +35,10 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               "min-h-11 flex-1 rounded-[11px] px-3 text-[15px] font-semibold transition-colors duration-150",
-              selected ? "bg-surface text-ink shadow-seg" : "text-ink-2 hover:text-ink",
+              // Under the dark site theme the surface is darker than the track, so lift it instead.
+              selected
+                ? "bg-surface text-ink shadow-seg in-[.site-dark]:bg-white/[0.14]"
+                : "text-ink-2 hover:text-ink",
             )}
           >
             {o.label}

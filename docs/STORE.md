@@ -69,7 +69,7 @@ that lack the native code and can crash them. 0.2.0 added `react-native-purchase
 - **Apple:** reviewers can tap **Continue with Apple** with their own Apple ID and complete
   onboarding. Add to Review Notes: "Sign in with Apple or Google. After a 4-step onboarding the
   app shows today's targets. Photo meal scanning needs a real meal photo; typing a meal (e.g. '2
-  roti, 1 bowl dal') works without one. Photo, barcode and label scanning and the AI coach are FITR8 Premium features; free accounts see what they do but can't use them."
+  roti, 1 bowl dal') works without one. Photo, barcode and label scanning, the AI coach and workouts are FITR8 Premium features; free accounts see what they do and can buy Premium (monthly or yearly auto-renewing subscription, 30-day free trial) from any locked feature or Profile → Get Premium. Sandbox purchases work; Restore is on the Premium screen."
 - **Google Play (App access):** create a Google account just for reviewers (e.g.
   `fitr8.review@gmail.com`, no 2-step verification, strong password), sign in once in the app and
   finish onboarding, then enter its email and password under App content → App access with the
@@ -100,7 +100,7 @@ that lack the native code and can crash them. 0.2.0 added `react-native-purchase
 
 ## 7. Privacy answers (from what the code collects)
 
-Keep this table aligned with `/privacy`. Nothing is used for tracking or advertising; nothing is sold. AI requests may be processed by the configured OpenAI or Anthropic provider. When subscriptions are enabled, RevenueCat and the relevant app store process purchase-related identifiers and subscription status. The in-product CSV export currently covers confirmed meal items and weigh-ins only; it is not a complete account export.
+Keep this table aligned with `/privacy`. Nothing is used for tracking or advertising; nothing is sold. AI requests may be processed by the configured OpenAI or Anthropic provider. In-app subscriptions (direct since 2026-12-06, no third party): the App Store / Google Play process the purchase; FITR8 stores the store's purchase id, plan, dates and status, linked to the FITR8 account (each purchase carries a random account code, no name or email). Apple App Privacy: add **Purchases → Purchase History**, linked to the user, purpose **App Functionality**. Play Data safety: **Financial info → Purchase history**, collected, app functionality, not shared for advertising. The in-product CSV export currently covers confirmed meal items and weigh-ins only; it is not a complete account export.
 
 | Data                                                                                     | Collected                                                                                                                                                                | Linked to user | Purpose                               |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------------------------------------- |
@@ -137,3 +137,57 @@ Health apps: Play **Health apps declaration** and HealthKit review notes are in 
 - [ ] Google OAuth consent screen **published** (Testing mode caps sign-in at 100 test users).
 - [ ] Reviewer Google account created and onboarded (§5).
 - [ ] Test on a real iPhone via TestFlight: Continue with Apple, Google, photo scan, delete account.
+
+## 9. In-app purchases (FITR8 Premium, direct, 2026-12-06)
+
+How it works and every rule: docs/PREMIUM.md "Buying (app)". The app sells only when the API says
+the store is connected (`GET /api/billing/store`), so builds can ship before any of this.
+
+**App Store Connect**
+
+1. Agreements, Tax, and Banking: **Paid Apps** agreement active. Join the **Small Business Program**.
+2. The app → Monetization → Subscriptions → create group **FITR8 Premium** → add
+   `fitr8_pro_monthly` (1 month, ₹219) and `fitr8_pro_yearly` (1 year, ₹2,299). For each:
+   display name, description, review screenshot (the Premium screen), Introductory Offer → **Free,
+   1 month** (all territories). Subscription group → **Billing Grace Period: 16 days**, for all renewals.
+3. Users and Access → Integrations → **In-App Purchase** → generate a key → download
+   `SubscriptionKey_<id>.p8` (only once) → note **Key ID** and **Issuer ID**.
+4. App Information → note the **Apple ID** (a number) → **App Store Server Notifications**: Version 2,
+   Production URL and Sandbox URL both `https://api.fitr8.com/api/billing/apple`.
+5. `APPLE_IAP_PRIVATE_KEY_FILE=~/Downloads/SubscriptionKey_<id>.p8 infra/gcp/setup.sh` (asks for the key
+   id, issuer id and Apple ID; never paste the key in chat). Deploy. `infra/release-check.sh` checks it.
+6. Users and Access → Sandbox → **Test Accounts**: one per teammate (an email that isn't an Apple ID).
+7. Submit the two subscriptions **with** the 0.7.0 build (first time only).
+
+**Google Play Console**
+
+1. Payments profile complete (merchant account).
+2. Monetize → Products → Subscriptions → create **`fitr8_pro`** → base plans **`monthly`**
+   (auto-renewing, 1 month, ₹219) and **`yearly`** (auto-renewing, 1 year, ₹2,299) → on each, add an
+   offer: free trial 30 days, eligibility **New customer acquisition** → activate. Grace period:
+   on (7 days), account hold: on.
+3. `GOOGLE_PLAY=1 infra/gcp/setup.sh` → creates the Pub/Sub topic and push subscription. Then
+   Monetize → Monetization setup → **Real-time developer notifications**: topic
+   `projects/fitlens-prod/topics/play-rtdn`, notifications for subscriptions and voided purchases →
+   **Send test notification** (the API logs "Google Play test notification").
+4. Users and permissions → Invite `fitlens-api@fitlens-prod.iam.gserviceaccount.com` → app permissions
+   for FITR8: **View financial data**, **Manage orders and subscriptions**. (Permissions can take up to
+   a day to apply; until then reads answer 403 and the app shows "can't reach Google Play".)
+5. Settings → **License testing**: add the team Gmail addresses (free test purchases, fast renewals).
+6. Upload the 0.7.0 build to internal testing (subscriptions can't be bought from a build without
+   the billing permission).
+
+**Test plan on devices** (TestFlight sandbox / Play license testers; sandbox renewals are minutes)
+
+- Buy yearly with the trial → Premium at once; Profile shows "Free trial…"/renewal; buy button gone.
+- Kill the app during the purchase sheet → reopen → Premium (the purchase is sent on launch).
+- Airplane mode right after paying → "Payment received… turning on" → back online → Premium.
+- Ask to Buy (iOS) / slow test card (Play "Test card, approves after a few minutes") → waiting note → Premium later.
+- Cancel in the store → still Premium, "Premium until …"; let it lapse → Free.
+- Declined renewal (Play test card "always declines"; Apple sandbox "fail to renew") → grace message →
+  on hold / billing retry → Free with "Manage subscription" → fix → Premium.
+- Restore on a second phone signed in to the same FITR8 account → Premium.
+- Sign in to another FITR8 account on the same store account → Restore → "belongs to another FITR8 account".
+- Switch plan in the store's subscription page (Play: base plan; Apple: other product) → plan updates.
+- Refund (Play Console order → refund + revoke; Apple: sandbox refund request) → Free at once.
+- Website + app on one account: the website refuses a second subscription.

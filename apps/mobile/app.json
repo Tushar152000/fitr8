@@ -2,7 +2,7 @@
   "expo": {
     "name": "FITR8",
     "slug": "fitlens",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fitlens",
@@ -50,7 +50,6 @@
         "com.google.android.gms.permission.AD_ID",
         "android.permission.ACCESS_ADSERVICES_AD_ID",
         "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
-        "com.android.vending.BILLING",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.USE_BIOMETRIC",
@@ -132,7 +131,8 @@
       "expo-image",
       "expo-sharing",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      ["expo-iap", { "android": { "store": "play" } }]
     ],
     "experiments": {
       "typedRoutes": true,

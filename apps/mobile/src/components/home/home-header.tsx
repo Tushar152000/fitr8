@@ -17,7 +17,7 @@ import { StreakSheet } from "./streak-sheet";
 
 /**
  * Figma "Profile header" (Home): avatar (→ Profile) with a crown badge for Premium users (nothing
- * extra for free users: the app sells nothing, lib/premium.ts), and the streak on the right (→ streak sheet): just the flame and the count (user
+ * extra for free users: lib/premium.ts), and the streak on the right (→ streak sheet): just the flame and the count (user
  * request 2026-11-30: no "day streak" text, week dots or pill). Between them, today's short fitness
  * line (`lib/daily-quote.ts`), centred, upright with the one key word in italics, up to two lines; it only shows when it has at least
  * QUOTE_MIN_WIDTH, so narrow phones are never squeezed. No date

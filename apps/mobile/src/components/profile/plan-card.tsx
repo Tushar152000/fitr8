@@ -4,16 +4,17 @@ import { Crown } from "lucide-react-native";
 import { View } from "react-native";
 import { MovingGradient, PillButton, ProgressFill, StatusPill, Text } from "@/components/ui";
 import { openPremiumScreen } from "@/lib/premium";
+import { manageSubscription, purchasesAvailable, thisStore } from "@/lib/purchases";
 import { threeLetterMonths } from "@/lib/profile-summary";
 import { billingQuery, usageQuery } from "@/lib/queries";
 import { makeStyles, radius, useColors } from "@/lib/theme";
 
 /**
- * Frame 8's plan card under the header (white card, Elevation/Card). Status only: the app sells
- * nothing (lib/premium.ts), so there is no upgrade, trial, restore or manage-subscription action and
- * no price. Free: crown tile, "Free plan", which features are Premium and "About Premium" (the
- * informational screen, with "Check again"). Premium: crown tile + "Fitr8 Premium" + an "Active" tag,
- * a neutral status line from `webStatus` / `proUntil`, the plan and today's photo scans.
+ * Frame 8's plan card under the header (white card, Elevation/Card). Free: crown tile, "Free plan",
+ * which features are Premium and "Get Premium" (the Premium screen; "About Premium" in a build that
+ * doesn't sell). Premium: crown tile + "Fitr8 Premium" + an "Active" tag, the status line, the plan,
+ * today's photo scans and, for Premium bought in this phone's store, "Manage subscription" (the
+ * store's own page; the stores require it to be easy to find). Nothing points to the website.
  * `pro` (from /api/me) is only the fallback until GET /api/billing has loaded.
  */
 export function PlanCard({ pro }: { pro: boolean }) {
@@ -38,9 +39,57 @@ function CrownTile() {
   );
 }
 
+/** "the App Store" / "Google Play" for the store that bills this account's store subscription. */
+const storeName = (store: string | null | undefined) => (store === "APP_STORE" ? "the App Store" : "Google Play");
+
+/**
+ * A store subscription that gives no Premium right now but isn't over: what to tell the user, and
+ * whether the fix is in the store (not a new purchase, which the store would refuse anyway).
+ */
+function storeIssue(b: BillingDto | undefined): string | null {
+  if (!b || (b.store !== "APP_STORE" && b.store !== "PLAY_STORE")) return null;
+  switch (b.storeStatus) {
+    case "BILLING_RETRY":
+    case "ON_HOLD":
+      return `Premium is paused: the payment didn't go through. Update your payment method in ${storeName(b.store)}.`;
+    case "PAUSED":
+      return "Premium is paused until your subscription resumes in Google Play.";
+    case "PENDING":
+      return `Your payment is still processing in ${storeName(b.store)}. Premium turns on when it goes through.`;
+    default:
+      return null;
+  }
+}
+
 function FreeCard({ billing }: { billing: BillingDto | undefined }) {
   const c = useColors();
   const styles = useStyles();
+  const issue = storeIssue(billing);
+  if (issue) {
+    return (
+      <View style={styles.card}>
+        <View style={styles.head}>
+          <CrownTile />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="heading3" color={c.ink} accessibilityRole="header">
+              Fitr8 Premium
+            </Text>
+            <Text variant="labelRegular" color={c.ink2} style={{ lineHeight: 18 }}>
+              {issue}
+            </Text>
+          </View>
+        </View>
+        {billing?.store === thisStore && (
+          <PillButton
+            variant="primary"
+            label="Manage subscription"
+            onPress={() => void manageSubscription()}
+            style={styles.action}
+          />
+        )}
+      </View>
+    );
+  }
   const due = billing?.webStatus === "due";
   return (
     <View style={styles.card}>
@@ -63,8 +112,8 @@ function FreeCard({ billing }: { billing: BillingDto | undefined }) {
         </Text>
       )}
       <PillButton
-        variant="soft"
-        label="About Premium"
+        variant={purchasesAvailable ? "primary" : "soft"}
+        label={purchasesAvailable ? "Get Premium" : "About Premium"}
         onPress={() => openPremiumScreen("profile")}
         style={styles.action}
       />
@@ -78,6 +127,9 @@ const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", y
 function premiumStatus(b: BillingDto | undefined, formatDate: (iso: string) => string): string {
   if (!b || b.lifetime || !b.proUntil) return "Premium";
   const until = formatDate(b.proUntil);
+  if (b.storeStatus === "GRACE") {
+    return `Payment problem: update it in ${storeName(b.store)} by ${until} to keep Premium`;
+  }
   switch (b.webStatus) {
     case "trial":
       return `Free trial until ${until}`;
@@ -130,6 +182,14 @@ function PremiumCard({ billing: b }: { billing: BillingDto | undefined }) {
             </View>
           )}
         </View>
+      )}
+      {b?.store === thisStore && (
+        <PillButton
+          variant="soft"
+          label="Manage subscription"
+          onPress={() => void manageSubscription()}
+          style={styles.action}
+        />
       )}
     </View>
   );

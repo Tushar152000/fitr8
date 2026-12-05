@@ -11,6 +11,19 @@ import { createTestApp, type TestApp } from "./support/app.js";
 const WEBHOOK_SECRET = "test-razorpay-webhook-secret";
 const TEAM = "team.member@test.fitlens";
 const DAY = 86_400_000;
+type Agent = Awaited<ReturnType<TestApp["signIn"]>>["agent"];
+
+/** Premium bought in the app through Google Play (the fake), sent by the app as it would. */
+async function storeBuy(agent: Agent) {
+  t.googlePlay.enabled = true;
+  const { accountToken } = (await agent.get("/api/billing/store").expect(200)).body;
+  const token = t.googlePlay.buy({ accountToken, basePlan: "monthly" });
+  await agent
+    .post("/api/billing/store/purchase")
+    .send({ platform: "android", purchaseToken: token })
+    .expect(200);
+  return token;
+}
 
 let t: TestApp;
 beforeAll(async () => {
@@ -27,6 +40,7 @@ afterAll(() => t.close());
 beforeEach(() => {
   t.razorpay.enabled = true;
   t.razorpay.down = false;
+  t.googlePlay.reset();
 });
 
 /** Checkout finished on Razorpay's side: the subscription is set up (and maybe charged). */
@@ -242,11 +256,14 @@ describe("website Premium: trial, charges and lock", () => {
     });
     await t.prisma.entitlement.update({
       where: {
-        userId: (
-          await t.prisma.razorpaySubscription.findUniqueOrThrow({
-            where: { id: sub.subscriptionId },
-          })
-        ).userId,
+        userId_source: {
+          userId: (
+            await t.prisma.razorpaySubscription.findUniqueOrThrow({
+              where: { id: sub.subscriptionId },
+            })
+          ).userId,
+          source: "WEB",
+        },
       },
       data: { proUntil: new Date(Date.now() - 1000) },
     });
@@ -315,6 +332,105 @@ describe("website Premium: cancel and come back", () => {
       (await t.prisma.razorpaySubscription.findUniqueOrThrow({ where: { id: sub.subscriptionId } }))
         .status,
     ).toBe("cancelled");
+  });
+});
+
+describe("website and app Premium on one account", () => {
+  it("an app purchase never ends website Premium, and the website refuses to charge twice", async () => {
+    const { agent } = await t.signIn();
+    // Premium bought in the app (Google Play), renewing.
+    const token = await storeBuy(agent);
+    expect((await agent.get("/api/billing").expect(200)).body).toMatchObject({
+      plan: "PRO",
+      store: "PLAY_STORE",
+    });
+    // The website won't sell a second subscription.
+    const refused = await agent
+      .post("/api/billing/web/subscribe")
+      .send({ period: "month" })
+      .expect(409);
+    expect(refused.body).toMatchObject({
+      error: "You already have FITR8 Premium through Google Play.",
+      details: { store: "PLAY_STORE" },
+    });
+
+    // Cancelled in Google Play (ends in 10 days): the website plan starts charging when it ends.
+    const storeEnds = Date.now() + 10 * DAY;
+    t.googlePlay.set(token, {
+      subscriptionState: "SUBSCRIPTION_STATE_CANCELED",
+      line: {
+        expiryTime: new Date(storeEnds).toISOString(),
+        autoRenewingPlan: { autoRenewEnabled: false },
+      },
+    });
+    await agent.post("/api/billing/refresh").expect(200);
+    const sub = await agent.post("/api/billing/web/subscribe").send({ period: "year" }).expect(201);
+    expect(sub.body).toMatchObject({ amountPaise: 0, trialDays: 0 });
+    const startAt = t.razorpay.subs.get(sub.body.subscriptionId)!.startAt!;
+    expect(Math.abs(startAt.getTime() - storeEnds)).toBeLessThan(60_000);
+  });
+
+  it("website Premium survives the store saying the app purchase ended", async () => {
+    const { userId, agent } = await t.signIn();
+    await checkout(agent, "month", (id) => {
+      t.razorpay.update(id, { status: "active", currentEnd: new Date(Date.now() + 40 * DAY) });
+      t.razorpay.pay(id, 18_900);
+    });
+    // A store purchase that later expires (refund): only the store's Premium ends.
+    const token = await storeBuy(agent);
+    t.googlePlay.set(token, { subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" });
+    await agent.post("/api/billing/refresh").expect(200);
+    const billing = (await agent.get("/api/billing").expect(200)).body;
+    expect(billing).toMatchObject({ plan: "PRO", store: "RAZORPAY", webStatus: "active" });
+    expect(await t.prisma.entitlement.count({ where: { userId } })).toBe(2);
+  });
+
+  it("buying in the app ends a website subscription stuck retrying a failed charge", async () => {
+    const { agent } = await t.signIn();
+    let subId = "";
+    await checkout(agent, "month", (id) => {
+      subId = id;
+      t.razorpay.update(id, { status: "active", currentEnd: new Date(Date.now() + 30 * DAY) });
+      t.razorpay.pay(id, 18_900);
+    });
+    // The renewal charge fails: Razorpay keeps retrying, Premium is locked.
+    t.razorpay.update(subId, { status: "pending", currentEnd: new Date(Date.now() - DAY) });
+    expect((await agent.post("/api/billing/refresh").expect(200)).body).toMatchObject({
+      plan: "FREE",
+      webStatus: "due",
+    });
+    // Bought in the app instead: the website subscription can never charge later.
+    await storeBuy(agent);
+    expect(t.razorpay.subs.get(subId)!.status).toBe("cancelled");
+    expect((await agent.get("/api/billing").expect(200)).body).toMatchObject({
+      plan: "PRO",
+      store: "PLAY_STORE",
+    });
+  });
+  it("the website won't charge while an app subscription is retrying a failed payment (no double charge)", async () => {
+    const { agent } = await t.signIn();
+    const token = await storeBuy(agent);
+    const cases = [
+      ["ON_HOLD", "is waiting on a payment"],
+      ["PAUSED", "is paused"],
+    ] as const;
+    for (const [state, says] of cases) {
+      t.googlePlay.set(token, { subscriptionState: `SUBSCRIPTION_STATE_${state}` });
+      expect((await agent.post("/api/billing/refresh").expect(200)).body).toMatchObject({
+        plan: "FREE",
+        storeStatus: state,
+      });
+      const refused = await agent
+        .post("/api/billing/web/subscribe")
+        .send({ period: "month" })
+        .expect(409);
+      expect(refused.body.error).toContain(says);
+      expect(refused.body.details).toEqual({ store: "PLAY_STORE", storeStatus: state });
+    }
+    // Once the store subscription has really ended, the website sells again.
+    t.googlePlay.set(token, { subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" });
+    await agent.post("/api/billing/refresh").expect(200);
+    await agent.post("/api/billing/web/subscribe").send({ period: "month" }).expect(201);
   });
 });
 

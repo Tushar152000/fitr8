@@ -27,7 +27,6 @@ import { recoveryAdvice } from "@fitr8/domain/health";
 import {
   burnKcal,
   fatKgFromKcal,
-  freeSampleDate,
   previewExercises,
   setupDefaults,
   MET_BY_TYPE,
@@ -81,9 +80,9 @@ export class TrainingService {
   ) {}
 
   /**
-   * Premium has the full Workout tab. The free plan gets a taste (product decision 2026-11-28): its
-   * training state and profile, the current week as a preview (`weekDto` with `premium` false) and
-   * logging its own sessions. Other weeks stay Premium.
+   * Premium has the full Workout tab. The free plan (2026-12-05: every workout is Premium) keeps its
+   * training state and profile and sees the current week as a read-only preview (`weekDto` with
+   * `premium` false); logging sessions and other weeks are Premium.
    */
   private async isPremium(userId: string): Promise<boolean> {
     return (await this.billing.limits(userId)).workouts;
@@ -175,7 +174,8 @@ export class TrainingService {
    * replaced once logged).
    */
   async log(userId: string, input: TrainingLogInput): Promise<TrainingLogDto> {
-    const today = await this.users.today(userId);
+    const [today, premium] = await Promise.all([this.users.today(userId), this.isPremium(userId)]);
+    if (!premium) throw proRequired("workouts", "Workouts are part of FITR8 Premium.");
     const date = parseDateOnly(input.date);
     if (Number.isNaN(date.getTime()) || ymdOf(date) !== input.date)
       throw new AppError(400, "Use a real date (YYYY-MM-DD)");
@@ -267,8 +267,7 @@ export class TrainingService {
       setsByDate.get(key)!.add(l.exerciseSlug);
     }
     const createdOn = ymdOf(profile.createdAt);
-    // Free preview: one full sample session; other gym days list only their first exercises.
-    const sampleDate = premium ? null : freeSampleDate(week.days);
+    // Free preview: gym days list only their first exercises (every session is Premium).
 
     const days: TrainingDayDto[] = week.days.map((d) => {
       const dayLogs = logsByDate.get(d.date) ?? [];
@@ -296,7 +295,7 @@ export class TrainingService {
         steps: gymDay
           ? premium
             ? gymSteps(gymDay)
-            : (previewExercises(gymSteps(gymDay), d.date === sampleDate).shown ?? [])
+            : (previewExercises(gymSteps(gymDay)).shown ?? [])
           : d.steps,
         status,
         session: d.session,
@@ -319,7 +318,7 @@ export class TrainingService {
                 targetKg: e.targetKg,
               }))
             : null,
-          premium || d.date === sampleDate,
+          premium,
         ),
       };
     });
@@ -340,7 +339,8 @@ export class TrainingService {
       plan: trainingPlanName(week.days),
       restDay: restDayCardio(deficit ? "deficit" : "maintenance"),
       preview: !premium,
-      sampleDate,
+      // No free sample session since 2026-12-05; kept null for app builds that still read it.
+      sampleDate: null,
     };
   }
 
@@ -390,7 +390,8 @@ function exerciseList<T>(
   list: T[] | null,
   full: boolean,
 ): { exercises: T[] | null; lockedExercises: number } {
-  const { shown, locked } = previewExercises(list, full);
+  if (full) return { exercises: list ? [...list] : null, lockedExercises: 0 };
+  const { shown, locked } = previewExercises(list);
   return { exercises: shown, lockedExercises: locked };
 }
 

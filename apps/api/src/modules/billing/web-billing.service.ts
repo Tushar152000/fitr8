@@ -89,6 +89,27 @@ export class WebBillingService {
     return trialEligible(await this.subscriptions(userId), team);
   }
 
+  /**
+   * Ends the user's website subscriptions whose charge failed and is still being retried (Razorpay
+   * pending, halted, paused), so they never charge later: before a new website subscription, and
+   * when Premium bought in the app turns on. Throws 502 when Razorpay can't be reached.
+   */
+  async endRetrying(userId: string, now = new Date(), loaded?: UserSubs) {
+    if (!this.enabled) return;
+    const subs = loaded ?? (await this.subscriptions(userId));
+    for (const s of subs.filter((h) => ["pending", "halted", "paused"].includes(h.status))) {
+      try {
+        await this.razorpay.cancelSubscription(s.id, false);
+      } catch (err) {
+        if (!(err instanceof RazorpayError && err.status === 400)) throw unavailable(err);
+      }
+      await this.prisma.razorpaySubscription.update({
+        where: { id: s.id },
+        data: { status: "cancelled", cancelAtPeriodEnd: true, endedAt: now },
+      });
+    }
+  }
+
   // ── Checkout ───────────────────────────────────────────────────────────
 
   /**
@@ -110,23 +131,47 @@ export class WebBillingService {
     if (current.proUntil && current.proUntil > now && current.willRenew) {
       throw new AppError(409, "You already have FITR8 Premium.");
     }
+    // Premium bought in the app (App Store / Google Play) that still renews: paying here too would
+    // charge twice. One that's ending: the website plan starts charging when it ends.
+    const store = await this.prisma.entitlement.findUnique({
+      where: { userId_source: { userId, source: "STORE" } },
+      select: { proUntil: true, lifetime: true, willRenew: true, store: true },
+    });
+    const storeActive = store && (store.lifetime || (store.proUntil && store.proUntil > now));
+    if (storeActive && (store.lifetime || store.willRenew)) {
+      throw new AppError(409, `You already have FITR8 Premium through ${storeName(store.store)}.`, {
+        store: store.store,
+      });
+    }
+    // A store subscription that gives no Premium right now but will charge again by itself (a failed
+    // renewal still retrying, paused, or a first payment still processing): paying here too would
+    // mean paying twice once the store's charge goes through. The fix is in the store.
+    const retrying = await this.prisma.storeSubscription.findFirst({
+      where: { userId, status: { in: ["BILLING_RETRY", "ON_HOLD", "PAUSED", "PENDING"] } },
+      select: { store: true, status: true },
+    });
+    if (retrying) {
+      const where = storeName(retrying.store);
+      throw new AppError(
+        409,
+        retrying.status === "PENDING"
+          ? `Your FITR8 Premium payment in ${where} is still processing. Premium turns on when it goes through.`
+          : retrying.status === "PAUSED"
+            ? `Your FITR8 Premium from ${where} is paused. Resume it in ${where}, or cancel it there before subscribing here.`
+            : `Your FITR8 Premium from ${where} is waiting on a payment. Update your payment method in ${where}, or cancel it there before subscribing here.`,
+        { store: retrying.store, storeStatus: retrying.status },
+      );
+    }
 
     // A subscription whose charge failed (still retrying) would charge again later: end it first,
     // so paying again never means paying twice.
-    for (const s of history.filter((h) => ["pending", "halted", "paused"].includes(h.status))) {
-      try {
-        await this.razorpay.cancelSubscription(s.id, false);
-      } catch (err) {
-        if (!(err instanceof RazorpayError && err.status === 400)) throw unavailable(err);
-      }
-      await this.prisma.razorpaySubscription.update({
-        where: { id: s.id },
-        data: { status: "cancelled", cancelAtPeriodEnd: true, endedAt: now },
-      });
-    }
+    await this.endRetrying(userId, now, history);
 
     // Premium that's ending: the new plan's first charge is when it ends (no gap, no double pay).
-    const continuesFrom = current.proUntil && current.proUntil > now ? current.proUntil : null;
+    const ends = [current.proUntil, storeActive ? store.proUntil : null].filter(
+      (d): d is Date => d !== null && d > now,
+    );
+    const continuesFrom = ends.length ? new Date(Math.max(...ends.map((d) => d.getTime()))) : null;
     const trial = !continuesFrom && trialEligible(history, team);
     const startAt =
       continuesFrom ?? (trial ? new Date(now.getTime() + WEB_TRIAL_DAYS * DAY) : null);
@@ -394,14 +439,14 @@ export class WebBillingService {
   }
 
   /**
-   * The user's entitlement from all their website subscriptions. Leaves a non-website entitlement
-   * alone when the website gives nothing (never downgrades another store's purchase).
+   * The user's website entitlement (their WEB row) from all their website subscriptions. Store and
+   * test Premium are separate rows and never touched here.
    */
   async recompute(userId: string, now = new Date()) {
     const subs = await this.subscriptions(userId);
     const access = accessFromSubscriptions(subs, now);
-    const current = await this.prisma.entitlement.findUnique({ where: { userId } });
-    if (!access.proUntil && current && current.store !== "RAZORPAY") return;
+    const key = { userId, source: "WEB" };
+    const current = await this.prisma.entitlement.findUnique({ where: { userId_source: key } });
     if (!access.proUntil && !current && !subs.some((s) => s.status !== "created")) return;
     const source = subs.find((s) => {
       const a = accessFromSubscription(s, now);
@@ -420,8 +465,8 @@ export class WebBillingService {
       syncedAt: now,
     };
     await this.prisma.entitlement.upsert({
-      where: { userId },
-      create: { userId, ...data },
+      where: { userId_source: key },
+      create: { ...key, ...data },
       update: data,
     });
   }
@@ -616,3 +661,10 @@ export class WebBillingService {
 
 /** A user's Razorpay subscription rows, newest first. */
 type UserSubs = Awaited<ReturnType<WebBillingService["subscriptions"]>>;
+
+/** "the App Store" / "Google Play", for messages about Premium bought in the app. */
+function storeName(store: string | null): string {
+  if (store === "APP_STORE" || store === "MAC_APP_STORE") return "the App Store";
+  if (store === "PLAY_STORE") return "Google Play";
+  return "the FITR8 app";
+}

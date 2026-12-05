@@ -80,14 +80,8 @@ export function TrainingWeekView({
 
         <TrainingStrip days={week.days} today={week.today} selected={day.date} onSelect={pick} />
 
-        <DayHero
-          day={day}
-          today={week.today}
-          restDay={week.restDay}
-          preview={week.preview}
-          sampleDate={week.sampleDate}
-        />
-        {week.preview && <PreviewNote week={week} />}
+        <DayHero day={day} today={week.today} restDay={week.restDay} preview={week.preview} />
+        {week.preview && <PreviewNote />}
       </View>
 
       {day.type === "gym" && day.exercises?.length ? (
@@ -109,12 +103,11 @@ export function TrainingWeekView({
 }
 
 /**
- * Free preview note under the day card: which day is this week's free full session, and that the
- * whole plan is part of Premium (tap: what Premium includes).
+ * Free preview note under the day card: the plan is a preview and every session is part of Premium
+ * (tap: what Premium includes).
  */
-function PreviewNote({ week }: { week: TrainingWeekDto }) {
+function PreviewNote() {
   const c = useColors();
-  const sample = week.days.find((d) => d.date === week.sampleDate);
   return (
     <PressableScale
       accessibilityRole="button"
@@ -135,10 +128,7 @@ function PreviewNote({ week }: { week: TrainingWeekDto }) {
           You&apos;re previewing your plan
         </Text>
         <Text variant="caption" color={c.ink2}>
-          {sample
-            ? `${sample.weekday}'s ${sample.title.toLowerCase()} is free in full this week.`
-            : "Log any workout for free."}{" "}
-          Every session is part of Premium.
+          Starting and logging workouts is part of Premium.
         </Text>
       </View>
     </PressableScale>

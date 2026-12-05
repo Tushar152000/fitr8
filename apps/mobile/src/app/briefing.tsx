@@ -14,6 +14,7 @@ import { track } from "@/lib/analytics";
 import { api, errorMessage } from "@/lib/api";
 import { weekdayName } from "@/lib/dates";
 import { setEnergy, useEnergy } from "@/lib/energy";
+import { useWorkoutsGate } from "@/lib/premium";
 import { workoutQuery } from "@/lib/queries";
 import { refreshDay } from "@/lib/query";
 import { makeStyles, radius, useColors } from "@/lib/theme";
@@ -25,7 +26,9 @@ export default function BriefingScreen() {
   const energy = useEnergy();
   const workout = useQuery({ ...workoutQuery(energy), placeholderData: keepPreviousData });
 
-  if (workout.isPending) {
+  const gated = useWorkoutsGate();
+
+  if (workout.isPending || gated) {
     return (
       <Screen>
         <PageHeader eyebrow="Coach briefing" title="Today" />

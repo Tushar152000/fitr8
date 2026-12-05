@@ -5,13 +5,40 @@ that comes next. App screens and tokens live in [DESIGN.md](DESIGN.md); architec
 [ARCHITECTURE.md](ARCHITECTURE.md). Approved prototype of the landing page:
 [FITR8 Website artifact](https://claude.ai/artifact/MuywVVqmy7Qy7k3CCNNVRF).
 
-| Part                         | Status                                       | Where                                                     |
-| ---------------------------- | -------------------------------------------- | --------------------------------------------------------- |
-| Landing page `/`             | Built                                        | `apps/web/src/app/(marketing)/`                           |
-| Desktop app shell (lg+)      | Built                                        | `apps/web/src/components/side-nav.tsx`, `(app)/(tabs)/`   |
-| Onboarding (`/login` → plan) | Implemented; verify end-to-end before launch | `apps/web/src/app/login/`, `(app)/onboarding/`            |
-| Legal pages                  | Built                                        | `(marketing)/privacy/`, `terms/`, `community-guidelines/` |
-| About and Contact pages      | Built                                        | `apps/web/src/app/(marketing)/about/`, `contact/`         |
+| Part                              | Status                                                   | Where                                                               |
+| --------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------- |
+| Landing page `/`                  | Built (dark theme, 2026-11-30)                           | `apps/web/src/app/(marketing)/`                                     |
+| About, Contact, Blog, Premium     | Built (dark theme)                                       | `(marketing)/about/`, `contact/`, `blog/`, `premium/`               |
+| Legal pages                       | Built (dark theme)                                       | `(marketing)/privacy/`, `terms/`, `community-guidelines/`           |
+| 404 / error pages                 | Built (dark theme)                                       | `app/not-found.tsx`, `error.tsx`, `global-error.tsx` (`StatusPage`) |
+| Signed-in home `/home`            | Built (dark theme, 2026-12-05)                           | `apps/web/src/app/(app)/home/`                                      |
+| Onboarding (`/onboarding` → plan) | Dark theme (2026-12-05); verify end-to-end before launch | `(app)/onboarding/`, `src/components/onboarding/`                   |
+| Login `/login` and popup          | Light on purpose (matches the app's login)               | `apps/web/src/app/login/`, `src/components/login/`                  |
+| Cookie banner                     | Dark theme (2026-12-05), every page                      | `src/components/analytics.tsx`                                      |
+| Desktop app shell (lg+)           | Built, not reachable on the web (§2)                     | `apps/web/src/components/side-nav.tsx`, `(app)/(tabs)/`             |
+
+### Current look (supersedes the light/purple notes in §1)
+
+Since 2026-11-30 every public page uses the dark site theme: the `site-dark` class (`globals.css`)
+re-points the shared tokens (ground/surface/line/ink → black and white, `fitr8`/`brand` → lime
+`#d4f54a`, `on-brand` → black; status colours `protein`, `water`, `caution-text`, `caution-soft`
+readable on black). Plus Jakarta Sans. Marketing pages, `/home` and onboarding set it on their
+layout; `StatusPage` and the cookie banner set it themselves.
+
+- **Frame:** `GlassNav` (fixed frosted pill; pages pad the top ~`pt-32`/`pt-36`) and `SiteFooter`.
+  `/home` uses both (the account spot shows the person's name, My plan, Premium, Log out).
+  Onboarding keeps its own focused shell: a dark rail (`#0b0b0b`, olive glow, `Wordmark`, lime step
+  badges) on desktop, wordmark + estimate chip + progress bar on phones.
+- **Cards:** `rounded-[20px] border border-white/[0.06] bg-surface`. Featured card (daily target,
+  estimate, best plan): `border-fitr8/35` + the olive gradient `linear-gradient(160deg,#1e250a,#131510
+55%,#0f0f0f)` with a soft lime glow.
+- **Buttons:** primary = lime pill `bg-fitr8 text-on-brand` (lifts 1 px, presses in); secondary =
+  `border border-white/15 text-white`. No hard purple shadow on dark pages.
+- **Type:** kicker 13 px semibold, `tracking-[0.08em]`, lime, uppercase; headings medium (500),
+  `tracking-[-0.03em]`.
+- **Olive light:** a blurred radial `rgba(140,170,20,…)` at the top of a page.
+- Use `text-on-brand` on brand fills, never literal `text-white`; literal white/black utilities are
+  not themed.
 
 ## 1. Landing page
 
@@ -118,7 +145,7 @@ are in DESIGN.md → "Desktop app shell".
 ## 3. Onboarding
 
 Built. Prototype: [FITR8 Onboarding artifact](https://claude.ai/artifact/47PvZuio6rfYMLr1o16LFp).
-One flow in the landing page's look (Plus Jakarta Sans, FITR8 purple, hard-shadow buttons) for
+One flow in the website's dark look (Plus Jakarta Sans, lime on black, see "Current look") for
 every entry point. Code: `src/components/onboarding/` (shell, steps, flow, building animation),
 `src/lib/onboarding/` (draft rules, live estimate, calculator handoff), pages under
 `(app)/onboarding/`.
@@ -161,8 +188,8 @@ onboarding: `/welcome` and `/welcome/name` redirect to `/login`, `/welcome/done`
 
 ### Layout
 
-- **Desktop (lg):** 340 px purple rail (logo, steps with ticks, reached form steps clickable, live
-  estimate card with the hard shadow, "Log in" link) + one question column (640 px; 860 px on the
+- **Desktop (lg):** 340 px dark rail (wordmark, steps with ticks, reached form steps clickable, live
+  estimate card on the olive gradient, "Log in" link) + one question column (640 px; 860 px on the
   plan and app screens). **Wide (xl, 1280 px+):** form steps go landscape: kicker, title and a
   one-line description on the left (stays in view), the fields on the right, the footer under the
   fields (max 1160 px). The footer button sits under the content and sticks to the bottom only when
@@ -196,9 +223,10 @@ sessionStorage. The flow prefills those fields, marks them "From the home page" 
 ## 4. Signed-in web home (`/home`)
 
 What a returning user sees after signing in on the web: basic information, read-only, in the
-website's look (no sidebar, no logging). `/login` (members), `/welcome/done` and the PWA start URL all land here.
+website's dark look (glass nav and footer, no sidebar, no logging). `/login` (members), `/welcome/done` and the PWA start URL all land here.
 
-- **Header:** logo → `/`, name and initial.
+- **Header:** the site's `GlassNav` (logo → `/`; account spot with the name and initial, My plan,
+  Premium, Log out) and `SiteFooter` at the bottom.
 - **Hi, {name}** with today's date and one line: log in the app, your numbers show up here.
 - **Today so far:** kcal left and meals logged; calories, protein and water bars vs target
   (`GET /api/dashboard`, `GET /api/water`).

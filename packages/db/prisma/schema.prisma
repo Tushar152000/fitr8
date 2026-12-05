@@ -124,36 +124,38 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  identities        AuthIdentity[]
-  sessions          Session[]
-  authCodes         AuthCode[]
-  authEvents        AuthEvent[]
-  profile           Profile?
-  goals             Goal[]
-  dailyTargets      DailyTarget[]
-  bodyMetrics       BodyMetric[]
-  mealLogs          MealLog[]
-  workoutPlans      WorkoutPlan[]
-  workoutLogs       WorkoutLog[]
-  checkins          Checkin[]
-  aiCalls           AiCall[]
-  labelScans        LabelScan[]
-  waterLogs         WaterLog[]
+  identities            AuthIdentity[]
+  sessions              Session[]
+  authCodes             AuthCode[]
+  authEvents            AuthEvent[]
+  profile               Profile?
+  goals                 Goal[]
+  dailyTargets          DailyTarget[]
+  bodyMetrics           BodyMetric[]
+  mealLogs              MealLog[]
+  workoutPlans          WorkoutPlan[]
+  workoutLogs           WorkoutLog[]
+  checkins              Checkin[]
+  aiCalls               AiCall[]
+  labelScans            LabelScan[]
+  waterLogs             WaterLog[]
   razorpaySubscriptions RazorpaySubscription[]
-  coachChats        CoachConversation[]
-  coachMemories     CoachMemory[]
-  entitlement       Entitlement?
-  savedMeals        SavedMeal[]
-  reminders         Reminder[]
-  staffMember       StaffMember?
-  trainingProfile   TrainingProfile?
-  trainingWeeks     TrainingWeek[]
-  trainingLogs      TrainingLog[]
-  healthConnections HealthConnection[]
-  healthSamples     HealthSample[]
-  healthDaily       HealthDaily[]
-  feedback          Feedback[]
-  usageWindows      UsageWindow[]
+  coachChats            CoachConversation[]
+  coachMemories         CoachMemory[]
+  entitlements          Entitlement[]
+  storeSubscriptions    StoreSubscription[]
+  storeAccountToken     StoreAccountToken?
+  savedMeals            SavedMeal[]
+  reminders             Reminder[]
+  staffMember           StaffMember?
+  trainingProfile       TrainingProfile?
+  trainingWeeks         TrainingWeek[]
+  trainingLogs          TrainingLog[]
+  healthConnections     HealthConnection[]
+  healthSamples         HealthSample[]
+  healthDaily           HealthDaily[]
+  feedback              Feedback[]
+  usageWindows          UsageWindow[]
 
   @@index([deleteAfter])
   @@map("users")
@@ -940,9 +942,13 @@ model SupportQuestion {
   @@map("support_questions")
 }
 
-/// FITR8 Pro access from RevenueCat, one row per user who has ever subscribed. Owned by `billing`.
+/// FITR8 Premium access per user and source (2026-12-05), owned by `billing`: the website (Razorpay)
+/// and the stores (App Store / Google Play, from store_subscriptions) each write their own row, so one
+/// never overwrites the other. The user is Premium when any row is.
 model Entitlement {
-  userId      String    @id
+  userId      String
+  /// STORE (App Store / Google Play, from store_subscriptions), WEB (Razorpay) or TEST (test purchases)
+  source      String
   /// Pro until this moment (store expiry, or the billing grace period). Ignored when `lifetime`.
   proUntil    DateTime?
   lifetime    Boolean   @default(false)
@@ -961,10 +967,75 @@ model Entitlement {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@id([userId, source])
   @@map("entitlements")
 }
 
-/// RevenueCat webhook deliveries already handled (retries reuse the event id). Owned by `billing`.
+/// A subscription bought in the app through the App Store or Google Play (docs/PREMIUM.md). The store
+/// is the source of truth: every change re-reads it (App Store Server API, Google Play Developer API)
+/// and the user's STORE entitlement is recomputed from these rows. Kept when the account is deleted
+/// (userId set null), so the same store subscription can be restored to a new account.
+model StoreSubscription {
+  id               String    @id @default(cuid())
+  /// APP_STORE | PLAY_STORE
+  store            String
+  /// Apple: originalTransactionId (one per Apple ID and subscription group). Google: purchaseToken
+  /// (a new one for each purchase, plan change or resubscribe).
+  externalId       String
+  userId           String?
+  /// Apple product id, or Google `fitr8_pro`.
+  productId        String
+  /// month | year (Apple product, Google base plan); null when unknown.
+  period           String?
+  /// ACTIVE, GRACE, BILLING_RETRY, ON_HOLD, PAUSED, PENDING, EXPIRED, REVOKED, REPLACED (domain StoreStatus).
+  status           String
+  /// Premium until this moment (paid period or grace period); null = no Premium from this row.
+  accessUntil      DateTime?
+  /// End of the current period, as the store reports it.
+  expiresAt        DateTime?
+  willRenew        Boolean   @default(false)
+  trial            Boolean   @default(false)
+  /// The plan it switches to at the next renewal (Apple downgrade), if any.
+  nextPeriod       String?
+  /// SANDBOX (TestFlight, App Review, license testers) or PRODUCTION.
+  environment      String
+  /// The account token on the purchase (Apple appAccountToken / Google obfuscatedAccountId).
+  accountToken     String?
+  /// Google: the purchase this one replaced (linkedPurchaseToken).
+  linkedExternalId String?
+  /// Google: the order Google voided (refund, chargeback); no Premium while it's the latest order.
+  revokedOrderId   String?
+  /// Google: we acknowledged the purchase (unacknowledged purchases are refunded after 3 days).
+  acknowledged     Boolean   @default(true)
+  /// Version of the stored state (when the store data was read), so a slower, older read never
+  /// overwrites a newer one.
+  storeUpdatedAt   DateTime
+  /// Last time the store was asked about it.
+  checkedAt        DateTime
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([store, externalId])
+  @@index([userId])
+  @@index([status, accessUntil])
+  @@map("store_subscriptions")
+}
+
+/// The random id the app puts on every store purchase (Apple appAccountToken, Google
+/// obfuscatedAccountId), so the store's notifications name the FITR8 account that bought. Not
+/// personal data: a UUID with no link to the user outside this table.
+model StoreAccountToken {
+  userId    String   @id
+  token     String   @unique @db.Uuid
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("store_account_tokens")
+}
+
 /// Razorpay plans we created (one per period and price), so each price is created once.
 model RazorpayPlan {
   /// Razorpay's plan id (plan_…).
@@ -1018,18 +1089,18 @@ model RazorpaySubscription {
 /// their account (userId set null), for accounts and tax.
 model RazorpayPayment {
   /// Razorpay's payment id (pay_…).
-  id             String    @id
+  id             String   @id
   subscriptionId String?
   userId         String?
   invoiceId      String?
   amountPaise    Int
-  currency       String    @default("INR")
+  currency       String   @default("INR")
   /// Razorpay payment status: captured, refunded…
   status         String
   method         String?
   paidAt         DateTime
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   subscription RazorpaySubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
 
@@ -1038,8 +1109,9 @@ model RazorpayPayment {
   @@map("razorpay_payments")
 }
 
+/// Store and payment notifications already handled (deliveries retry and repeat). Owned by `billing`.
 model BillingEvent {
-  /// RevenueCat's event id.
+  /// apple:<notificationUUID>, google:<Pub/Sub messageId>, razorpay:<event id>.
   id         String   @id
   type       String
   userId     String?

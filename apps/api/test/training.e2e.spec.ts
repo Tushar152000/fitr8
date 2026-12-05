@@ -27,8 +27,8 @@ describe("training (Workout tab)", () => {
     await t.http().delete("/api/training/logs/x").expect(401);
   });
 
-  it("gives the free plan a taste: its own week as a preview, logging, no other weeks", async () => {
-    const { agent } = await t.signIn();
+  it("shows the free plan its own week as a read-only preview: no logging, no other weeks", async () => {
+    const { userId, agent } = await t.signIn();
     await onboard(agent, { experience: "INTERMEDIATE" });
     // The plan still tells the app the full Workout tab is Premium.
     expect((await agent.get("/api/billing").expect(200)).body.limits.workouts).toBe(false);
@@ -48,22 +48,16 @@ describe("training (Workout tab)", () => {
       steps: unknown[];
     };
     const days = week.days as Day[];
-    const firstSession = days.find((d) => d.type !== "rest")!;
-    expect(week.sampleDate).toBe(firstSession.date);
+    // No free sample session: every gym day is cut to its first two exercises.
+    expect(week.sampleDate).toBeNull();
 
     const gymDays = days.filter((d) => d.type === "gym");
     expect(gymDays.length).toBeGreaterThan(1);
     for (const d of gymDays) {
       const total = d.gym!.exercises;
-      if (d.date === week.sampleDate) {
-        // The sample session is shown in full.
-        expect(d.exercises).toHaveLength(total);
-        expect(d.lockedExercises).toBe(0);
-      } else {
-        expect(d.exercises).toHaveLength(2);
-        expect(d.lockedExercises).toBe(total - 2);
-        expect(d.steps.length).toBeLessThanOrEqual(2);
-      }
+      expect(d.exercises).toHaveLength(2);
+      expect(d.lockedExercises).toBe(total - 2);
+      expect(d.steps.length).toBeLessThanOrEqual(2);
     }
     // Titles, minutes and statuses stay visible on every day.
     for (const d of days)
@@ -78,12 +72,15 @@ describe("training (Workout tab)", () => {
     await agent.get(`/api/training/week?start=${ymd(plusDays(monday(), 7))}`).expect(402, locked);
     await agent.get(`/api/training/week?start=${ymd(plusDays(monday(), -7))}`).expect(402, locked);
 
-    // Logging a session (and undoing it) is free.
-    const log = await agent
+    // Logging any session is Premium.
+    await agent
       .post("/api/training/logs")
       .send({ date: ymd(today()), type: "run", minutes: 30 })
-      .expect(201);
-    await agent.delete(`/api/training/logs/${log.body.id}`).expect(204);
+      .expect(402, {
+        error: "Workouts are part of FITR8 Premium.",
+        details: { reason: "pro_required", feature: "workouts" },
+      });
+    expect(await t.prisma.trainingLog.count({ where: { userId } })).toBe(0);
     await agent.delete("/api/training/logs/x").expect(404);
   });
 
@@ -431,7 +428,7 @@ describe("training (Workout tab)", () => {
       .send({ date: ymd(today()), type: "walk", minutes: 20 })
       .expect(201);
 
-    await t.prisma.entitlement.delete({ where: { userId } });
+    await t.prisma.entitlement.deleteMany({ where: { userId } });
     expect((await agent.get("/api/training/week").expect(200)).body.preview).toBe(true);
     await agent.get(`/api/training/week?start=${ymd(plusDays(monday(), 7))}`).expect(402);
     expect(await t.prisma.trainingProfile.count({ where: { userId } })).toBe(1);

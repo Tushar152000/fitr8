@@ -8,7 +8,9 @@ import { FakeApple } from "./fake-apple.js";
 import { FakeGoogle } from "./fake-google.js";
 import { FakeMailer } from "./fake-mailer.js";
 import { FakeRazorpay } from "./fake-razorpay.js";
-import { FakeRevenueCat } from "./fake-revenuecat.js";
+import { FakeAppleStore } from "./fake-app-store.js";
+import { FakeGooglePlay } from "./fake-google-play.js";
+import { FakePubSub } from "./fake-pubsub.js";
 
 applyTestEnv();
 const { AppModule } = await import("../../src/app.module.js");
@@ -16,7 +18,9 @@ const { responseCompression } = await import("../../src/common/http/compression.
 const { PrismaService } = await import("../../src/infra/prisma/prisma.service.js");
 const { GOOGLE_OIDC } = await import("../../src/modules/auth/google/oidc.js");
 const { APPLE_ID, APPLE_WEB_ID } = await import("../../src/modules/auth/apple/apple-id.js");
-const { REVENUECAT } = await import("../../src/modules/billing/revenuecat.js");
+const { APPLE_STORE } = await import("../../src/modules/billing/apple-store.js");
+const { GOOGLE_PLAY } = await import("../../src/modules/billing/google-play.js");
+const { PUBSUB_PUSH } = await import("../../src/modules/billing/pubsub-push.js");
 const { RAZORPAY } = await import("../../src/modules/billing/razorpay.js");
 const { MAILER } = await import("../../src/infra/mail/mailer.js");
 
@@ -32,8 +36,12 @@ export interface TestApp {
   apple: FakeApple;
   /** The website's Sign in with Apple (Services ID client). */
   appleWeb: FakeApple;
-  /** RevenueCat's REST API, as far as the API can tell. */
-  revenueCat: FakeRevenueCat;
+  /** The App Store (signed data + App Store Server API), as far as the API can tell. Off unless `enabled`. */
+  appStore: FakeAppleStore;
+  /** The Google Play Developer API, as far as the API can tell. Off unless `enabled`. */
+  googlePlay: FakeGooglePlay;
+  /** Pub/Sub push signing for Google Play notifications (the real verifier, a local key). */
+  pubsub: FakePubSub;
   /** Razorpay's REST API (website Premium), as far as the API can tell. Off unless `enabled`. */
   razorpay: FakeRazorpay;
   /** Outgoing email (the contact form), as far as the API can tell. */
@@ -59,7 +67,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const google = new FakeGoogle();
   const apple = new FakeApple();
   const appleWeb = new FakeApple();
-  const revenueCat = new FakeRevenueCat();
+  const appStore = new FakeAppleStore();
+  const googlePlay = new FakeGooglePlay();
+  const pubsub = await FakePubSub.create();
   const razorpay = new FakeRazorpay();
   const mail = new FakeMailer();
   const saved = { ...process.env };
@@ -73,8 +83,12 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       .useValue(apple)
       .overrideProvider(APPLE_WEB_ID)
       .useValue(appleWeb)
-      .overrideProvider(REVENUECAT)
-      .useValue(revenueCat)
+      .overrideProvider(APPLE_STORE)
+      .useValue(appStore)
+      .overrideProvider(GOOGLE_PLAY)
+      .useValue(googlePlay)
+      .overrideProvider(PUBSUB_PUSH)
+      .useValue(pubsub.verifier)
       .overrideProvider(RAZORPAY)
       .useValue(razorpay)
       .overrideProvider(MAILER)
@@ -94,8 +108,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   /** A lifetime entitlement: the user has FITR8 Premium. */
   const premium = async (userId: string) => {
     await prisma.entitlement.upsert({
-      where: { userId },
-      create: { userId, lifetime: true, store: "TEST", syncedAt: new Date() },
+      where: { userId_source: { userId, source: "TEST" } },
+      create: { userId, source: "TEST", lifetime: true, store: "TEST", syncedAt: new Date() },
       update: { lifetime: true },
     });
   };
@@ -108,7 +122,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     google,
     apple,
     appleWeb,
-    revenueCat,
+    appStore,
+    googlePlay,
+    pubsub,
     razorpay,
     mail,
     async signIn(name = "Test User") {

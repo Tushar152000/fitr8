@@ -45,7 +45,7 @@ const ic = "size-5";
 /** Marks an answer carried over from the landing-page calculator. */
 function FromHome() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-fitr8-lilac-soft px-2 py-0.5 text-[11px] font-bold text-fitr8">
+    <span className="inline-flex items-center gap-1 rounded-full bg-fitr8/10 px-2 py-0.5 text-[11px] font-bold text-fitr8">
       <Sparkles className="size-3" aria-hidden />
       From the home page
     </span>
@@ -125,7 +125,7 @@ function PhoneField({
         <div
           className={cn(
             inputBox,
-            "relative flex shrink-0 items-center gap-1.5 px-3.5 focus-within:border-fitr8 focus-within:ring-3 focus-within:ring-fitr8-lilac-soft",
+            "relative flex shrink-0 items-center gap-1.5 px-3.5 focus-within:border-fitr8 focus-within:ring-3 focus-within:ring-fitr8/20",
           )}
         >
           <span aria-hidden className="text-[22px] leading-none">
@@ -162,7 +162,7 @@ function PhoneField({
           aria-describedby={described}
           className={cn(
             inputBox,
-            "w-full min-w-0 px-4 tabular-nums placeholder:font-medium placeholder:text-ink-3/60 focus:border-fitr8 focus:ring-3 focus:ring-fitr8-lilac-soft",
+            "w-full min-w-0 px-4 tabular-nums placeholder:font-medium placeholder:text-ink-3/60 focus:border-fitr8 focus:ring-3 focus:ring-fitr8/20",
           )}
         />
       </div>
@@ -210,7 +210,7 @@ function TextField({
         aria-describedby={error ? `${id}-error` : undefined}
         className={cn(
           inputBox,
-          "min-w-0 px-4 placeholder:font-medium placeholder:text-ink-3/60 focus:border-fitr8 focus:ring-3 focus:ring-fitr8-lilac-soft",
+          "min-w-0 px-4 placeholder:font-medium placeholder:text-ink-3/60 focus:border-fitr8 focus:ring-3 focus:ring-fitr8/20",
         )}
       />
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}

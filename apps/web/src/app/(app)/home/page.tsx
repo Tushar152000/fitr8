@@ -1,6 +1,5 @@
 import { ChevronRight, Download, Flame, Pencil } from "lucide-react";
 import Link from "next/link";
-import { LogoMark } from "@/components/logo";
 import { GetAppCard } from "@/components/onboarding/get-app";
 import { storeLinks } from "@/components/store-links";
 import { dateLabel } from "@/components/onboarding/steps-meta";
@@ -11,6 +10,8 @@ import { formatPhone } from "@fitr8/domain/person";
 import type { BillingDto, DashboardDto, PlanDto, WaterDayDto } from "@fitr8/contracts";
 import { DangerZone, SignOutButton } from "../(tabs)/profile/profile-controls";
 import { apiUrl } from "@/lib/api-url";
+import { GlassNav } from "../../(marketing)/_components/glass-nav";
+import { SiteFooter } from "../../(marketing)/_components/site-footer";
 
 export const metadata = { title: "Your plan | FITR8" };
 
@@ -22,7 +23,9 @@ const GOAL_LABEL = {
 
 /**
  * What a signed-in user sees on the web (docs/WEBSITE.md §4): their plan and today's numbers,
- * read-only, plus where to get the app. Logging happens in the phone app.
+ * read-only, plus where to get the app. Logging happens in the phone app. Dark site look
+ * (2026-12-05): the marketing pages' glass nav (their name and menu live in its account spot) and
+ * footer, `bg-surface` cards and the lime-lit target card.
  */
 export default async function HomePage() {
   const { name, lastName, phone, email, timezone } = await requireOnboardedViewer();
@@ -44,94 +47,92 @@ export default async function HomePage() {
   }).format(new Date());
 
   return (
-    <div className="min-h-dvh bg-fitr8-soft">
-      <header className="mx-auto flex max-w-[1100px] items-center justify-between px-5 py-5 lg:px-10">
-        <Link href="/" className="flex items-center gap-2" aria-label="FITR8 home">
-          <LogoMark size={32} />
-          <span className="text-[21px] font-extrabold tracking-[-0.02em]">
-            FIT<span className="text-fitr8">R8</span>
-          </span>
-        </Link>
-        <span className="flex items-center gap-2.5 text-sm font-semibold">
-          <span className="hidden sm:inline">{display}</span>
-          <span className="grid size-9 place-items-center rounded-full bg-fitr8-ink text-sm text-white">
-            {display.charAt(0).toUpperCase()}
-          </span>
-        </span>
-      </header>
+    <>
+      <GlassNav />
+      <main className="relative isolate flex-1 overflow-hidden">
+        {/* Olive light from the top, like the landing hero. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-40 left-1/2 -z-10 h-[420px] w-[80%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(140,170,20,0.3),transparent_70%)] blur-2xl"
+        />
+        <div className="mx-auto flex max-w-[1100px] flex-col gap-6 px-5 pt-32 pb-20 sm:px-8 sm:pt-40">
+          <div>
+            <p className="text-[13px] font-semibold tracking-[0.08em] text-fitr8 uppercase">
+              {today}
+            </p>
+            <h1 className="mt-3 text-[36px] leading-[1.1] font-medium tracking-[-0.03em] sm:text-[48px]">
+              Hi{first ? `, ${first}` : ""}
+            </h1>
+            <p className="mt-2 max-w-[38em] text-ink-2">
+              Here’s your plan at a glance.{" "}
+              {storeLinks().live
+                ? "Log meals, water and workouts in the FITR8 app; your numbers show up here too."
+                : "Logging happens in the FITR8 app, coming soon to iPhone and Android."}
+            </p>
+          </div>
 
-      <main className="mx-auto flex max-w-[1100px] flex-col gap-6 px-5 pb-16 lg:px-10">
-        <div>
-          <p className="text-[13px] font-semibold text-ink-3">{today}</p>
-          <h1 className="mt-1 text-[32px] leading-[1.1] font-semibold tracking-[-0.025em] lg:text-[40px]">
-            Hi{first ? `, ${first}` : ""}
-          </h1>
-          <p className="mt-2 max-w-[38em] text-ink-2">
-            Here’s your plan at a glance.{" "}
-            {storeLinks().live
-              ? "Log meals, water and workouts in the FITR8 app; your numbers show up here too."
-              : "Logging happens in the FITR8 app, coming soon to iPhone and Android."}
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="flex flex-col gap-6">
+              {day?.target && <TodayCard day={day} water={water} />}
+              {plan && <PlanSummary plan={plan} />}
+            </div>
+
+            <div className="flex flex-col gap-6">
+              <section className="flex flex-col gap-3" aria-labelledby="app-heading">
+                <h2 id="app-heading" className="text-xl font-semibold tracking-[-0.02em]">
+                  {storeLinks().live ? "Log in the app" : "The app is coming soon"}
+                </h2>
+                <GetAppCard email={email} />
+              </section>
+
+              <section className="flex flex-col gap-3" aria-labelledby="account-heading">
+                <h2 id="account-heading" className="text-xl font-semibold tracking-[-0.02em]">
+                  Account
+                </h2>
+                <div className="flex flex-col divide-y divide-line rounded-[20px] border border-white/[0.06] bg-surface">
+                  <div className="px-4 py-3.5">
+                    <p className="font-semibold">{display}</p>
+                    {email && <p className="text-sm text-ink-3">{email}</p>}
+                    {phone && (
+                      <p className="text-sm text-ink-3 tabular-nums">{formatPhone(phone)}</p>
+                    )}
+                  </div>
+                  <AccountLink href="/onboarding" icon={<Pencil className="size-5 text-ink-2" />}>
+                    Edit my plan
+                  </AccountLink>
+                  {canExport ? (
+                    <AccountLink
+                      href={apiUrl("/api/export")}
+                      icon={<Download className="size-5 text-ink-2" />}
+                      plain
+                    >
+                      Export my data (CSV)
+                    </AccountLink>
+                  ) : (
+                    <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+                      <span className="flex items-center gap-2.5 font-semibold text-ink-3">
+                        <Download className="size-5" aria-hidden />
+                        Export my data (CSV)
+                      </span>
+                      <span className="text-right text-xs text-ink-3">
+                        Premium: upgrade in the FITR8 app
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <SignOutButton />
+                <DangerZone />
+              </section>
+            </div>
+          </div>
+
+          <p className="text-center text-xs text-ink-3">
+            FITR8 gives general fitness guidance, not medical advice.
           </p>
         </div>
-
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="flex flex-col gap-6">
-            {day?.target && <TodayCard day={day} water={water} />}
-            {plan && <PlanSummary plan={plan} />}
-          </div>
-
-          <div className="flex flex-col gap-6">
-            <section className="flex flex-col gap-3" aria-labelledby="app-heading">
-              <h2 id="app-heading" className="text-xl font-semibold tracking-[-0.02em]">
-                {storeLinks().live ? "Log in the app" : "The app is coming soon"}
-              </h2>
-              <GetAppCard email={email} />
-            </section>
-
-            <section className="flex flex-col gap-3" aria-labelledby="account-heading">
-              <h2 id="account-heading" className="text-xl font-semibold tracking-[-0.02em]">
-                Account
-              </h2>
-              <div className="flex flex-col divide-y divide-line rounded-[20px] bg-white">
-                <div className="px-4 py-3.5">
-                  <p className="font-semibold">{display}</p>
-                  {email && <p className="text-sm text-ink-3">{email}</p>}
-                  {phone && <p className="text-sm text-ink-3 tabular-nums">{formatPhone(phone)}</p>}
-                </div>
-                <AccountLink href="/onboarding" icon={<Pencil className="size-5 text-ink-2" />}>
-                  Edit my plan
-                </AccountLink>
-                {canExport ? (
-                  <AccountLink
-                    href={apiUrl("/api/export")}
-                    icon={<Download className="size-5 text-ink-2" />}
-                    plain
-                  >
-                    Export my data (CSV)
-                  </AccountLink>
-                ) : (
-                  <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
-                    <span className="flex items-center gap-2.5 font-semibold text-ink-3">
-                      <Download className="size-5" aria-hidden />
-                      Export my data (CSV)
-                    </span>
-                    <span className="text-right text-xs text-ink-3">
-                      Premium: upgrade in the FITR8 app
-                    </span>
-                  </div>
-                )}
-              </div>
-              <SignOutButton />
-              <DangerZone />
-            </section>
-          </div>
-        </div>
-
-        <p className="text-center text-xs text-ink-3">
-          FITR8 gives general fitness guidance, not medical advice.
-        </p>
       </main>
-    </div>
+      <SiteFooter />
+    </>
   );
 }
 
@@ -162,14 +163,17 @@ function TodayCard({ day, water }: { day: DashboardDto; water: WaterDayDto | nul
   ];
   const left = t.kcal - day.eaten.kcal;
   return (
-    <section className="rounded-[20px] bg-white p-5 lg:p-6" aria-labelledby="today-heading">
+    <section
+      className="rounded-[20px] border border-white/[0.06] bg-surface p-5 lg:p-6"
+      aria-labelledby="today-heading"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="today-heading" className="text-xl font-semibold tracking-[-0.02em]">
           Today so far
         </h2>
         {day.streak > 0 && (
           <span className="inline-flex items-center gap-1 text-[13px] font-semibold tabular-nums">
-            <Flame className="size-4 fill-brand-glow text-brand-glow" aria-hidden />
+            <Flame className="size-4 fill-fitr8 text-fitr8" aria-hidden />
             {day.streak}-day streak
           </span>
         )}
@@ -217,16 +221,23 @@ function PlanSummary({ plan }: { plan: PlanDto }) {
   const recomp = goal.type === "RECOMPOSITION";
   return (
     <section
-      className="rounded-3xl bg-fitr8-ink p-5 text-white shadow-[6px_6px_0_var(--color-fitr8-deep)] lg:p-6"
+      className="relative overflow-hidden rounded-3xl border border-fitr8/35 bg-[linear-gradient(160deg,#1e250a,#131510_55%,#0f0f0f)] p-5 text-white lg:p-6"
       aria-labelledby="plan-heading"
     >
-      <h2 id="plan-heading" className="text-[13px] font-semibold text-white/70">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,rgba(212,245,74,0.18),transparent_70%)] blur-2xl"
+      />
+      <h2
+        id="plan-heading"
+        className="relative text-[13px] font-semibold tracking-[0.08em] text-fitr8 uppercase"
+      >
         Your daily target
       </h2>
-      <p className="mt-1.5 text-[52px] leading-none font-semibold tracking-[-0.035em] tabular-nums">
+      <p className="relative mt-1.5 text-[52px] leading-none font-semibold tracking-[-0.035em] tabular-nums">
         {formatInt(kcal)} <span className="text-base tracking-normal text-white/70">kcal</span>
       </p>
-      <dl className="mt-4 grid grid-cols-3 gap-2 text-[13px]">
+      <dl className="relative mt-4 grid grid-cols-3 gap-2 text-[13px]">
         {(
           [
             ["Protein", proteinG],
@@ -240,7 +251,7 @@ function PlanSummary({ plan }: { plan: PlanDto }) {
           </div>
         ))}
       </dl>
-      <dl className="mt-5 grid gap-3 border-t border-white/15 pt-4 text-sm sm:grid-cols-3">
+      <dl className="relative mt-5 grid gap-3 border-t border-white/10 pt-4 text-sm sm:grid-cols-3">
         <Fact label="Goal" value={GOAL_LABEL[goal.type]} />
         <Fact
           label={recomp ? "Weight" : "Weight now → goal"}
@@ -286,7 +297,7 @@ function AccountLink({
   children: React.ReactNode;
 }) {
   const cls =
-    "flex min-h-12 items-center justify-between px-4 font-semibold transition-colors hover:bg-fitr8-soft";
+    "flex min-h-12 items-center justify-between px-4 font-semibold transition-colors hover:bg-white/[0.04]";
   const inner = (
     <>
       <span className="flex items-center gap-2.5">

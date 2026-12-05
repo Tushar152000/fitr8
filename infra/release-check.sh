@@ -65,7 +65,7 @@ if [ "$HAVE_GH" = 1 ]; then
     value="$(var "$v")"
     if [ -n "$value" ]; then ok "$v = $value"; else bad "$v is not set"; fi
   done
-  for v in AI_PROVIDER API_MIN_INSTANCES APPLE_CLIENT_ID REVENUECAT_ENABLED; do
+  for v in AI_PROVIDER API_MIN_INSTANCES APPLE_CLIENT_ID APP_STORE_IAP_ENABLED GOOGLE_PLAY_ENABLED; do
     value="$(var "$v")"
     if [ -n "$value" ]; then ok "$v = $value"; else warn "$v not set (default applies)"; fi
   done
@@ -85,7 +85,8 @@ fi
 PUBLIC_URL="${PUBLIC_URL:-$(var PUBLIC_URL)}"
 API_PUBLIC_URL="${API_PUBLIC_URL:-$(var API_PUBLIC_URL)}"
 APPLE_CLIENT_ID="$(var APPLE_CLIENT_ID)"
-REVENUECAT_ENABLED="$(var REVENUECAT_ENABLED)"
+APP_STORE_IAP_ENABLED="$(var APP_STORE_IAP_ENABLED)"
+GOOGLE_PLAY_ENABLED="$(var GOOGLE_PLAY_ENABLED)"
 GEMINI_PHOTOS_ENABLED="$(var GEMINI_PHOTOS_ENABLED)"
 SUPPORT_GEMINI_MODEL="$(var SUPPORT_GEMINI_MODEL)"
 SMTP_USER="$(var SMTP_USER)"
@@ -98,7 +99,7 @@ RUNTIME_SA="fitlens-api@$PROJECT_ID.iam.gserviceaccount.com"
 required=(DATABASE_URL AUTH_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET S3_ENDPOINT S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY)
 if [ "$AI_PROVIDER" = anthropic ]; then required+=(ANTHROPIC_API_KEY); else required+=(OPENAI_API_KEY); fi
 [ -n "$APPLE_CLIENT_ID" ] && required+=(APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY)
-[ "$REVENUECAT_ENABLED" = true ] && required+=(REVENUECAT_SECRET_KEY REVENUECAT_WEBHOOK_AUTH)
+[ "$APP_STORE_IAP_ENABLED" = true ] && required+=(APPLE_IAP_KEY_ID APPLE_IAP_ISSUER_ID APPLE_IAP_PRIVATE_KEY)
 { [ "$GEMINI_PHOTOS_ENABLED" = true ] || [ -n "$SUPPORT_GEMINI_MODEL" ]; } && required+=(GEMINI_API_KEY)
 [ -n "$SMTP_USER" ] && required+=(SMTP_PASS)
 for s in "${required[@]}"; do
@@ -111,8 +112,13 @@ for s in "${required[@]}"; do
   fi
 done
 [ -z "$APPLE_CLIENT_ID" ] && warn "Sign in with Apple off (APPLE_CLIENT_ID unset): needed before an iOS App Store release"
-[ "$REVENUECAT_ENABLED" != true ] &&
-  warn "Store billing off (REVENUECAT_ENABLED unset): Premium is a free one-tap test purchase for everyone"
+[ "$APP_STORE_IAP_ENABLED" != true ] &&
+  warn "App Store purchases off (APP_STORE_IAP_ENABLED unset): the iPhone app sells nothing"
+[ "$GOOGLE_PLAY_ENABLED" != true ] &&
+  warn "Google Play purchases off (GOOGLE_PLAY_ENABLED unset): the Android app sells nothing"
+if [ "$APP_STORE_IAP_ENABLED" = true ] && [ -z "$(var APPLE_APP_APPLE_ID)" ]; then
+  bad "APPLE_APP_APPLE_ID not set: the API refuses to start with App Store purchases on and no app Apple ID"
+fi
 
 # ---------- Cloud SQL ----------
 section "Cloud SQL"
@@ -220,8 +226,9 @@ fi
 section "Can't be checked from here (docs/RELEASE.md)"
 echo "  • Google OAuth client lists $API_PUBLIC_URL/api/auth/callback/google"
 echo "  • Vercel project env NEXT_PUBLIC_API_URL=$API_PUBLIC_URL (Production)"
-echo "  • EAS environment variables per profile (EXPO_PUBLIC_REVENUECAT_IOS_KEY / _ANDROID_KEY)"
-echo "  • RevenueCat webhook → $API_PUBLIC_URL/api/billing/revenuecat with the REVENUECAT_WEBHOOK_AUTH value"
+echo "  • App Store Server Notifications V2 (Production and Sandbox) → $API_PUBLIC_URL/api/billing/apple"
+echo "  • Play Console real-time developer notifications → topic play-rtdn; runtime service account invited"
+echo "  • Subscription products: fitr8_pro_monthly / fitr8_pro_yearly (App Store), fitr8_pro with base plans monthly / yearly (Play)"
 echo "  • eas.json submit.production (App Store Connect app id, Play service account) before store submits"
 
 echo

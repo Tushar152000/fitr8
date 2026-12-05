@@ -3,7 +3,8 @@
 import { Calculator, Check } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { BareMark, LogoMark } from "@/components/logo";
+import { BareMark } from "@/components/logo";
+import { Wordmark } from "@/components/wordmark";
 import { cn } from "@/lib/cn";
 import { formatInt } from "@fitr8/domain/format";
 
@@ -28,7 +29,8 @@ export interface ShellEstimate {
 }
 
 /**
- * Onboarding layout (docs/WEBSITE.md §3). Desktop: purple rail with the steps and a live
+ * Onboarding layout (docs/WEBSITE.md §3), in the site's dark look. Desktop: dark rail with the
+ * steps and a live
  * estimate, the question on the right. With `split`, wide screens (xl) lay a form step out in
  * landscape: exactly two children, the heading (left, stays in view) and the fields (right), with
  * the footer under the fields. Phones: progress bar and an estimate chip on top, the footer
@@ -74,15 +76,19 @@ export function OnboardingShell({
     "xl:grid xl:max-w-[1160px] xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)] xl:gap-x-16 2xl:gap-x-24";
 
   return (
-    <div className="min-h-dvh bg-fitr8-soft text-fitr8-ink lg:grid lg:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-black text-white lg:grid lg:grid-cols-[340px_minmax(0,1fr)]">
       <aside
         aria-label="Your progress"
-        className="relative hidden h-dvh flex-col gap-7 overflow-hidden bg-fitr8 px-7 py-8 text-white lg:sticky lg:top-0 lg:flex"
+        className="relative hidden h-dvh flex-col gap-7 overflow-hidden border-r border-white/[0.06] bg-[#0b0b0b] px-7 py-8 text-white lg:sticky lg:top-0 lg:flex"
       >
-        <BareMark className="pointer-events-none absolute -right-20 -bottom-16 w-[340px] opacity-[0.07]" />
-        <Link href="/" className="flex items-center gap-2.5 self-start" aria-label="FITR8 home">
-          <BareMark className="w-[26px]" />
-          <span className="text-[22px] font-extrabold tracking-[-0.02em]">FITR8</span>
+        {/* Olive light from the top, like the landing hero; faint mark at the bottom. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-32 -left-24 h-[320px] w-[420px] rounded-[50%] bg-[radial-gradient(ellipse,rgba(140,170,20,0.28),transparent_70%)] blur-2xl"
+        />
+        <BareMark className="pointer-events-none absolute -right-20 -bottom-16 w-[340px] text-white opacity-[0.04]" />
+        <Link href="/" className="relative self-start text-white" aria-label="FITR8 home">
+          <Wordmark className="h-[18px] w-auto" />
         </Link>
 
         <ol className="relative flex flex-col gap-0.5">
@@ -95,8 +101,8 @@ export function OnboardingShell({
                   className={cn(
                     "grid size-[26px] shrink-0 place-items-center rounded-full text-xs font-bold",
                     i === current || done
-                      ? "bg-white text-fitr8"
-                      : "shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.45)]",
+                      ? "bg-fitr8 text-on-brand"
+                      : "shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.3)]",
                   )}
                 >
                   {done && i !== current ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
@@ -106,8 +112,8 @@ export function OnboardingShell({
             );
             const cls = cn(
               "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-[15px] font-semibold",
-              i === current ? "bg-white/14 text-white" : "text-white/70",
-              can && "hover:bg-white/8 hover:text-white",
+              i === current ? "bg-white/[0.08] text-white" : "text-white/60",
+              can && "hover:bg-white/[0.05] hover:text-white",
             );
             return (
               <li key={label}>
@@ -121,7 +127,7 @@ export function OnboardingShell({
                   </span>
                 )}
                 {i === current && substeps && substeps.length > 0 && (
-                  <ol className="mt-1 mb-1.5 ml-[22px] flex flex-col gap-0.5 border-l border-white/25 pl-3">
+                  <ol className="mt-1 mb-1.5 ml-[22px] flex flex-col gap-0.5 border-l border-white/15 pl-3">
                     {substeps.map((sub) => (
                       <li key={sub.label}>
                         <button
@@ -131,8 +137,8 @@ export function OnboardingShell({
                           className={cn(
                             "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm font-semibold transition-colors",
                             sub.current
-                              ? "bg-white/14 text-white"
-                              : "text-white/65 hover:bg-white/8 hover:text-white",
+                              ? "bg-white/[0.08] text-white"
+                              : "text-white/60 hover:bg-white/[0.05] hover:text-white",
                           )}
                         >
                           {/* Done: tick. Current: filled dot. Not yet: hollow dot. */}
@@ -141,14 +147,14 @@ export function OnboardingShell({
                             className={cn(
                               "grid size-[18px] shrink-0 place-items-center rounded-full",
                               sub.done && !sub.current
-                                ? "bg-white text-fitr8"
-                                : "shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.55)]",
+                                ? "bg-fitr8 text-on-brand"
+                                : "shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.4)]",
                             )}
                           >
                             {sub.done && !sub.current ? (
                               <Check className="size-3" strokeWidth={3} />
                             ) : (
-                              sub.current && <span className="size-2 rounded-full bg-white" />
+                              sub.current && <span className="size-2 rounded-full bg-fitr8" />
                             )}
                           </span>
                           {sub.label}
@@ -163,24 +169,21 @@ export function OnboardingShell({
         </ol>
 
         <EstimateCard estimate={estimate} />
-        {railFooter && <div className="relative text-sm text-white/80">{railFooter}</div>}
+        {railFooter && <div className="relative text-sm text-white/70">{railFooter}</div>}
       </aside>
 
       <div className="flex min-h-dvh flex-col">
-        <header className="sticky top-0 z-10 flex flex-col gap-3 bg-fitr8-soft/92 px-5 pt-4 pb-3 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-10 flex flex-col gap-3 border-b border-white/[0.06] bg-black/80 px-5 pt-4 pb-3 backdrop-blur-xl lg:hidden">
           <div className="flex items-center justify-between gap-3">
-            <Link href="/" className="flex items-center gap-2" aria-label="FITR8 home">
-              <LogoMark size={30} />
-              <span className="text-[19px] font-extrabold tracking-[-0.02em]">
-                FIT<span className="text-fitr8">R8</span>
-              </span>
+            <Link href="/" className="text-white" aria-label="FITR8 home">
+              <Wordmark className="h-4 w-auto" />
             </Link>
             <button
               type="button"
               onClick={() => setEstOpen((v) => !v)}
               aria-expanded={estOpen}
               aria-controls="estimate-pop"
-              className="inline-flex items-center gap-1.5 rounded-full bg-fitr8-lilac-soft px-3 py-1.5 text-[13px] font-bold text-fitr8"
+              className="inline-flex items-center gap-1.5 rounded-full border border-fitr8/25 bg-fitr8/10 px-3 py-1.5 text-[13px] font-bold text-fitr8"
             >
               <Calculator className="size-3.5" aria-hidden />
               {estimate ? (
@@ -193,7 +196,7 @@ export function OnboardingShell({
           {estOpen && (
             <div
               id="estimate-pop"
-              className="rounded-2xl bg-white px-3.5 py-3 text-sm shadow-[0_0_0_1px_var(--color-line)]"
+              className="rounded-2xl border border-white/[0.06] bg-surface px-3.5 py-3 text-sm"
             >
               {estimate ? (
                 <>
@@ -216,7 +219,7 @@ export function OnboardingShell({
                     key={i}
                     className={cn(
                       "h-1.5 flex-1 rounded-full transition-colors",
-                      i <= current ? "bg-fitr8" : "bg-line",
+                      i <= current ? "bg-fitr8" : "bg-white/10",
                     )}
                   />
                 ))}
@@ -251,7 +254,7 @@ export function OnboardingShell({
         </main>
 
         {footer && (
-          <footer className="sticky bottom-0 z-10 bg-gradient-to-t from-fitr8-soft from-70% to-transparent pt-5 pb-[max(16px,env(safe-area-inset-bottom))] lg:pt-2 lg:pb-14">
+          <footer className="sticky bottom-0 z-10 bg-gradient-to-t from-black from-70% to-transparent pt-5 pb-[max(16px,env(safe-area-inset-bottom))] lg:pt-2 lg:pb-14">
             <div
               className={cn(
                 // Same column as <main> (max width includes its 20 / 40 px gutters).
@@ -273,9 +276,9 @@ function EstimateCard({ estimate }: { estimate: ShellEstimate | null }) {
   return (
     <div
       aria-live="polite"
-      className="relative mt-auto rounded-[20px] bg-white p-[18px] text-fitr8-ink shadow-hard"
+      className="relative mt-auto overflow-hidden rounded-[20px] border border-fitr8/25 bg-[linear-gradient(160deg,#1e250a,#131510_55%,#0f0f0f)] p-[18px] text-white"
     >
-      <p className="text-xs font-bold tracking-[0.06em] text-ink-3 uppercase">
+      <p className="text-xs font-bold tracking-[0.08em] text-fitr8 uppercase">
         {estimate && !estimate.exact ? "Estimated daily target" : "Your daily target"}
       </p>
       {estimate ? (

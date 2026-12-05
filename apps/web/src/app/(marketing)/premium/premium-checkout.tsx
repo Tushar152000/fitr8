@@ -528,7 +528,31 @@ function CurrentPlan({
       <p className="mt-2 text-[15px] leading-relaxed text-white/65">{line}</p>
       {billing.store && billing.store !== "RAZORPAY" && !due && (
         <p className="mt-2 text-[13px] text-white/45">
-          Not bought on this website, so it&apos;s managed where you got it.
+          {billing.store === "APP_STORE" ? (
+            <>
+              Bought in the FITR8 app through the App Store, so manage or cancel it in your{" "}
+              <a
+                className="underline underline-offset-4 hover:text-white"
+                href="https://apps.apple.com/account/subscriptions"
+              >
+                Apple subscriptions
+              </a>
+              .
+            </>
+          ) : billing.store === "PLAY_STORE" ? (
+            <>
+              Bought in the FITR8 app through Google Play, so manage or cancel it in your{" "}
+              <a
+                className="underline underline-offset-4 hover:text-white"
+                href="https://play.google.com/store/account/subscriptions"
+              >
+                Google Play subscriptions
+              </a>
+              .
+            </>
+          ) : (
+            "Not bought on this website, so it's managed where you got it."
+          )}
         </p>
       )}
       {cancellable &&
